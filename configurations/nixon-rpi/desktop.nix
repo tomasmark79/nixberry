@@ -1,4 +1,4 @@
-# Base GNOME desktop, graphics, audio, Bluetooth and fonts for Raspberry Pi 5.
+# Lightweight XFCE desktop, graphics, audio, Bluetooth and fonts for Raspberry Pi 5.
 { lib, pkgs, ... }:
 {
   hardware.graphics.enable = true;
@@ -13,54 +13,39 @@
     };
   };
 
-  # GTK4's default Vulkan backend hits VK_ERROR_OUT_OF_POOL_MEMORY on RPi5 v3dv;
-  # ngl uses hardware V3D OpenGL cleanly. Pin Vulkan ICD to Broadcom to avoid
-  # probing unrelated AMD/Intel drivers on every app launch.
+  # Pin Vulkan ICD to Broadcom V3D to avoid probing unrelated AMD/Intel drivers.
   environment.sessionVariables = {
-    GSK_RENDERER = "ngl";
     VK_ICD_FILENAMES = "/run/opengl-driver/share/vulkan/icd.d/broadcom_icd.aarch64.json";
   };
 
-  # Keep networking under NixBerry's systemd-networkd declaration; GNOME enables
-  # NetworkManager by default, which would compete for wan0/lan0.
+  # Keep networking under NixBerry's systemd-networkd declaration.
   networking.networkmanager.enable = false;
 
-  # Display manager and GNOME desktop. Setting services.xserver.enable also
-  # activates the RPi5 VC4 display and Bluetooth platform modules by default.
-  services.xserver.enable = true;
-  services.displayManager.gdm.enable = true;
-  services.desktopManager.gnome = {
+  # X11 + LightDM + XFCE desktop. Enabling services.xserver also activates the
+  # RPi5 VC4 display and Bluetooth platform modules by default.
+  services.xserver = {
     enable = true;
-    sessionPath = [ pkgs.gtk3 ];
+    displayManager.lightdm.enable = true;
+    desktopManager.xfce.enable = true;
+    xkb = {
+      layout = "us,cz";
+      variant = ",qwerty";
+      options = "grp:alt_shift_toggle,eurosign:e,caps:escape";
+    };
   };
+
+  services.displayManager.defaultSession = "xfce";
 
   # Avoid killing an active desktop session during online nixberry updates.
   systemd.services.display-manager = {
     restartIfChanged = false;
     stopIfChanged = false;
   };
-  systemd.user.services."org.gnome.Shell@" = {
-    restartIfChanged = false;
-    stopIfChanged = false;
-    environment.PATH = lib.mkForce null;
-  };
-  systemd.user.services."gnome-session-manager@" = {
-    restartIfChanged = false;
-    stopIfChanged = false;
-    environment.PATH = lib.mkForce null;
-  };
 
-  environment.gnome.excludePackages = with pkgs; [
-    gnome-tour
-    totem
-  ];
-
-  # Keyboard layouts (US + Czech QWERTY) for initial bring-up.
-  services.xserver.xkb = {
-    layout = "us,cz";
-    variant = ",qwerty";
-    options = "grp:alt_shift_toggle,eurosign:e,caps:escape";
-  };
+  # File manager mounting, thumbnails and Bluetooth tray support.
+  services.gvfs.enable = true;
+  services.tumbler.enable = true;
+  services.blueman.enable = true;
 
   # PipeWire audio with Bluetooth quality enhancements.
   security.rtkit.enable = true;
@@ -85,8 +70,12 @@
   ];
 
   environment.systemPackages = with pkgs; [
-    gnome-tweaks
-    gnome-extension-manager
+    xfce4-whiskermenu-plugin
+    xfce4-pulseaudio-plugin
+    xfce4-clipman-plugin
+    xfce4-screenshooter
+    pavucontrol
+    file-roller
     ffmpegthumbnailer
     libheif
     mesa-demos

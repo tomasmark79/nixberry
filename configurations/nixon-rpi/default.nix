@@ -1,4 +1,4 @@
-# Raspberry Pi 5 GNOME development workstation configuration.
+# Raspberry Pi 5 XFCE development workstation configuration.
 { ... }:
 {
   imports = [
@@ -6,9 +6,9 @@
     ./memory.nix
     ./user.nix
     ./desktop.nix
-    ./desktop-compare.nix
     ./remote-desktop.nix
     ./applications.nix
+    ./development.nix
   ];
 
   # Keep the 64 GiB SSD store bounded during iterative workstation experiments.
