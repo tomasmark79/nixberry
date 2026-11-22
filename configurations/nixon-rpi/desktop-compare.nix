@@ -4,6 +4,7 @@
 {
   # 1. labwc (lightweight wlroots stacking compositor, same base as RPi OS)
   services.displayManager.sessionPackages = [ pkgs.labwc ];
+  environment.systemPackages = [ pkgs.labwc ];
 
   # Minimal usable labwc defaults: top bar, launcher and terminal shortcuts.
   environment.etc."xdg/labwc/autostart".text = ''
