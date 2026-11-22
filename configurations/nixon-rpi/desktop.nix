@@ -4,9 +4,14 @@
   hardware.graphics.enable = true;
   hardware.bluetooth.powerOnBoot = true;
 
-  # Reserve enough contiguous DMA memory for V3D/VC4 on 4K displays.
-  # Unused CMA remains available to the kernel for movable allocations.
-  boot.kernelParams = [ "cma=384M" ];
+  # Reserve contiguous DMA memory via the RPi5 vc4-kms-v3d DT overlay rather
+  # than the kernel cmdline (cma= fails under RPi5's numa=fake=8 layout).
+  hardware.raspberry-pi.config.all.dt-overlays.vc4-kms-v3d.params = {
+    cma-384 = {
+      enable = true;
+      value = null;
+    };
+  };
 
   # GTK4's default Vulkan backend hits VK_ERROR_OUT_OF_POOL_MEMORY on RPi5 v3dv;
   # ngl uses hardware V3D OpenGL cleanly. Pin Vulkan ICD to Broadcom to avoid
