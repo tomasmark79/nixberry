@@ -8,8 +8,26 @@
     ELECTRON_OZONE_PLATFORM_HINT = "wayland";
   };
 
-  environment.systemPackages = with pkgs; [
-    firefox
-    chromium
+  # Force hardware WebRender and Wayland DMABUF on RPi5 V3D 7.1 so Firefox
+  # does not fall back to software compositing.
+  programs.firefox = {
+    enable = true;
+    preferences = {
+      "gfx.webrender.all" = true;
+      "widget.dmabuf.force-enabled" = true;
+    };
+  };
+
+  environment.systemPackages = [
+    # Broadcom V3D is often software-fallback blocklisted in Chromium; enable
+    # Wayland Ozone and GPU rasterization explicitly in the launcher wrapper.
+    (pkgs.chromium.override {
+      commandLineArgs = [
+        "--ozone-platform-hint=auto"
+        "--ignore-gpu-blocklist"
+        "--enable-gpu-rasterization"
+        "--enable-zero-copy"
+      ];
+    })
   ];
 }
