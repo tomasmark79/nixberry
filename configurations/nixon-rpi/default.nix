@@ -6,6 +6,7 @@
     ./memory.nix
     ./user.nix
     ./desktop.nix
+    ./desktop-compare.nix
     ./applications.nix
   ];
 
