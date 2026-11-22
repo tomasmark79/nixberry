@@ -26,11 +26,11 @@
     "vm.watermark_scale_factor" = 125;
   };
 
-  # Reclaim memory cleanly under heavy desktop/build pressure instead of freezing.
-  systemd.oomd = {
+  # RPi5 kernel cmdline disables memory cgroups (no /proc/pressure/memory for
+  # systemd-oomd), so use earlyoom which monitors /proc/meminfo directly.
+  services.earlyoom = {
     enable = true;
-    enableRootSlice = true;
-    enableUserSlices = true;
-    enableSystemSlice = true;
+    freeMemThreshold = 5;
+    freeSwapThreshold = 10;
   };
 }

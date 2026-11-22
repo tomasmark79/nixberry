@@ -4,6 +4,18 @@
   hardware.graphics.enable = true;
   hardware.bluetooth.powerOnBoot = true;
 
+  # Reserve enough contiguous DMA memory for V3D/VC4 on 4K displays.
+  # Unused CMA remains available to the kernel for movable allocations.
+  boot.kernelParams = [ "cma=384M" ];
+
+  # GTK4's default Vulkan backend hits VK_ERROR_OUT_OF_POOL_MEMORY on RPi5 v3dv;
+  # ngl uses hardware V3D OpenGL cleanly. Pin Vulkan ICD to Broadcom to avoid
+  # probing unrelated AMD/Intel drivers on every app launch.
+  environment.sessionVariables = {
+    GSK_RENDERER = "ngl";
+    VK_ICD_FILENAMES = "/run/opengl-driver/share/vulkan/icd.d/broadcom_icd.aarch64.json";
+  };
+
   # Keep networking under NixBerry's systemd-networkd declaration; GNOME enables
   # NetworkManager by default, which would compete for wan0/lan0.
   networking.networkmanager.enable = false;
@@ -72,5 +84,7 @@
     gnome-extension-manager
     ffmpegthumbnailer
     libheif
+    mesa-demos
+    vulkan-tools
   ];
 }
