@@ -6,6 +6,7 @@
     ./memory.nix
     ./user.nix
     ./desktop.nix
+    ./applications.nix
   ];
 
   # Keep the 64 GiB SSD store bounded during iterative workstation experiments.
