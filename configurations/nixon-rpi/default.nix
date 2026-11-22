@@ -7,6 +7,7 @@
     ./user.nix
     ./desktop.nix
     ./desktop-compare.nix
+    ./remote-desktop.nix
     ./applications.nix
   ];
 
