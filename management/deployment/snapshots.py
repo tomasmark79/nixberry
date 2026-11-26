@@ -269,12 +269,65 @@ def writers(settings):
     return sorted({unit for app in settings['applications'].values() for unit in app['stopUnits']})
 
 
-def service_state(unit, *, timeout=120):
+def systemd_values(property_name, units, *, timeout=120):
+    if not units:
+        return set()
+    return set(run(['systemctl', 'show', '--property=' + property_name, '--value', '--', *units],
+                   timeout=timeout).split())
+
+
+def capture_writers(configured, *, timeout=120):
+    services = [unit for unit in configured if unit.endswith('.service')]
+    triggers = systemd_values('TriggeredBy', services, timeout=timeout)
+    return sorted(set(configured) | {unit_name(unit) for unit in triggers if unit.endswith('.timer')})
+
+
+def service_state(unit, *, timeout=120, allow_running_oneshot=False):
     fields = dict(line.split('=', 1) for line in run(
-        ['systemctl', 'show', '--property=LoadState,ActiveState', unit], timeout=timeout).splitlines() if '=' in line)
-    if fields.get('LoadState') != 'loaded' or fields.get('ActiveState') not in ('active', 'inactive', 'failed'):
+        ['systemctl', 'show', '--property=LoadState,ActiveState,Type,RemainAfterExit', unit],
+        timeout=timeout).splitlines() if '=' in line)
+    state = fields.get('ActiveState')
+    running_oneshot = (allow_running_oneshot and state == 'activating'
+                       and fields.get('Type') == 'oneshot' and fields.get('RemainAfterExit') == 'no')
+    if fields.get('LoadState') != 'loaded' or (state not in ('active', 'inactive', 'failed') and not running_oneshot):
         raise RuntimeError(_("A capture writer is missing or changing state; no consistent capture is available."))
-    return fields['ActiveState']
+    return state
+
+
+def capture_deadline(settings):
+    deadline = time.monotonic() + settings['timeoutSeconds']
+
+    def remaining():
+        seconds = deadline - time.monotonic()
+        if seconds <= 0:
+            raise TimeoutError(_("Snapshot capture exceeded its configured time limit."))
+        return seconds
+
+    return remaining
+
+
+@contextlib.contextmanager
+def paused_writers(settings, state, identifier, source, remaining):
+    configured = capture_writers(writers(settings), timeout=remaining())
+    activators = [unit for unit in configured if unit.endswith(('.timer', '.socket'))]
+    services = [unit for unit in configured if unit.endswith('.service')]
+    active = [unit for unit in configured
+              if service_state(unit, timeout=remaining(), allow_running_oneshot=True) == 'active']
+    write_record(state / 'pending.json', {'version': 1, 'machineId': source,
+                 'snapshotId': identifier, 'activeUnits': active})
+    try:
+        # Prevent new scheduled or socket-triggered jobs while running oneshots finish.
+        if activators:
+            run(['systemctl', 'stop', *activators], timeout=remaining())
+        for unit in services:
+            while service_state(unit, timeout=remaining(), allow_running_oneshot=True) == 'activating':
+                time.sleep(min(0.25, remaining()))
+        # Include initially inactive services to cancel intervening activation jobs.
+        if services:
+            run(['systemctl', 'stop', *services], timeout=remaining())
+        yield configured
+    finally:
+        resume_locked(settings, state)
 
 
 def pending(settings, state):
@@ -288,9 +341,18 @@ def pending(settings, state):
             or value.get('machineId') != machine_id()):
         raise RuntimeError(_("Capture recovery state does not match this machine identity."))
     active = value['activeUnits']
-    if (not isinstance(active, list) or any(not isinstance(unit, str) for unit in active)
-            or len(set(active)) != len(active) or any(unit not in writers(settings) for unit in active)):
+    if (not isinstance(active, list) or any(not unit_names.valid(unit) for unit in active)
+            or len(set(active)) != len(active)):
         raise RuntimeError(_("Capture recovery names writers outside the current configuration."))
+    configured = writers(settings)
+    discovered = set(active).difference(configured)
+    if discovered:
+        # A stopped timer may not be loaded after reboot. Resolve its forward
+        # relationship by name and compare canonical service IDs, including aliases.
+        services = systemd_values('Id', [unit for unit in configured if unit.endswith('.service')])
+        for unit in sorted(discovered):
+            if not unit.endswith('.timer') or not systemd_values('Triggers', [unit]) & services:
+                raise RuntimeError(_("Capture recovery names writers outside the current configuration."))
     return value
 
 
@@ -349,13 +411,7 @@ def cold(settings, state):
     if pending(settings, state):
         raise RuntimeError(_("Interrupted capture needs writer recovery before another snapshot."))
     before = cold_identity(settings)
-    configured = writers(settings)
-    active = [unit for unit in configured if service_state(unit) == 'active']
-    write_record(state / 'pending.json', {'version': 1, 'machineId': machine_id(),
-                 'snapshotId': uuid.uuid4().hex, 'activeUnits': active})
-    try:
-        if configured:
-            run(['systemctl', 'stop', *configured], timeout=settings['timeoutSeconds'])
+    with paused_writers(settings, state, uuid.uuid4().hex, machine_id(), capture_deadline(settings)) as configured:
         def stopped():
             if any(service_state(unit) not in ('inactive', 'failed') for unit in configured):
                 raise RuntimeError(_("Capture writers did not stop; refusing to publish a snapshot."))
@@ -366,8 +422,6 @@ def cold(settings, state):
         stopped()
         if cold_identity(settings) != before:
             raise RuntimeError(_("Snapshot source identity changed after writer shutdown."))
-    finally:
-        resume_locked(settings, state)
 
 
 def running_system():
@@ -382,7 +436,7 @@ def capture(settings, *, apply=False, expected_system=None):
         state = secure_directory(settings['stateDirectory'])
         if state.exists() and pending(settings, state):
             raise RuntimeError(_("Interrupted capture needs writer recovery before another snapshot."))
-        return {'applied': False, **topology, 'writers': writers(settings)}
+        return {'applied': False, **topology, 'writers': capture_writers(writers(settings))}
     with lock(settings) as state:
         if running_system() != expected:
             raise RuntimeError(_("The running system changed before snapshot capture."))
@@ -407,25 +461,9 @@ def capture_locked(settings, state, topology):
         destinations[name] = str(directory / name)
         root['snapshot'] = destinations[name]
     write_record(records / (identifier + '.json'), record)
-    deadline = time.monotonic() + settings['timeoutSeconds']
-
-    def remaining():
-        seconds = deadline - time.monotonic()
-        if seconds <= 0:
-            raise TimeoutError(_("Snapshot capture exceeded its configured time limit."))
-        return seconds
-
-    active = [unit for unit in writers(settings) if service_state(unit, timeout=remaining()) == 'active']
-    write_record(state / 'pending.json', {'version': 1, 'machineId': record['machineId'],
-                 'snapshotId': identifier, 'activeUnits': active})
+    remaining = capture_deadline(settings)
     try:
-        try:
-            configured = writers(settings)
-            if configured:
-                # Stop even initially inactive units to cancel intervening
-                # activation jobs; resume still uses only the original set.
-                run(['systemctl', 'stop', *configured], timeout=remaining())
-
+        with paused_writers(settings, state, identifier, record['machineId'], remaining) as configured:
             def require_stopped():
                 if any(service_state(unit, timeout=remaining()) not in ('inactive', 'failed') for unit in configured):
                     raise RuntimeError(_("Capture writers did not stop; refusing to publish a snapshot."))
@@ -449,8 +487,6 @@ def capture_locked(settings, state, topology):
                 root['snapshotUuid'] = identity['uuid']
                 write_record(records / (identifier + '.json'), record)
             require_stopped()
-        finally:
-            resume_locked(settings, state)
     except BaseException:
         record['state'] = 'failed'
         write_record(records / (identifier + '.json'), record)

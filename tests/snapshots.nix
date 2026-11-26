@@ -22,6 +22,7 @@ pkgs.testers.runNixOSTest {
         stopUnits = [
           "writer.service"
           "idle-writer.service"
+          "feed-updater.service"
         ];
       };
       roots.system = {
@@ -40,6 +41,20 @@ pkgs.testers.runNixOSTest {
     };
     systemd.services.idle-writer = {
       script = "sleep infinity";
+    };
+    systemd.timers.feed-updater.timerConfig.OnActiveSec = "1h";
+    systemd.services.feed-updater = {
+      serviceConfig = {
+        Type = "oneshot";
+        TimeoutStartSec = "30s";
+      };
+      script = ''
+        touch /run/feed-update-started
+        while systemctl is-active --quiet feed-updater.timer; do
+          sleep 0.1
+        done
+        echo feed-data > /data/live/web/feed
+      '';
     };
     specialisation.next.configuration.nixberry.backup.stateDirectory =
       lib.mkForce "/var/lib/nixberry-capture-next";
@@ -60,10 +75,16 @@ pkgs.testers.runNixOSTest {
     machine.fail("nixberry-capture snapshot --system /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system-wrong --apply --json")
     assert machine.succeed("find /data -mindepth 1 -maxdepth 1 | sort") == before
     machine.succeed("systemctl is-active writer.service")
+    machine.succeed("systemctl start feed-updater.timer; systemctl start --no-block feed-updater.service")
+    machine.wait_until_succeeds("test -e /run/feed-update-started")
+    assert machine.succeed("systemctl show feed-updater.service -p ActiveState --value").strip() == "activating"
     report = json.loads(machine.succeed("nixberry-capture snapshot --apply --json"))
     snapshot = report["roots"]["system"]["snapshot"]
     machine.succeed("systemctl is-active writer.service")
     machine.fail("systemctl is-active idle-writer.service")
+    machine.succeed("systemctl is-active feed-updater.timer")
+    assert machine.succeed("systemctl show feed-updater.service -p ActiveState --value").strip() == "inactive"
+    assert machine.succeed("cat " + snapshot + "/web/feed").strip() == "feed-data"
     assert machine.succeed("btrfs property get -ts " + snapshot + " ro").strip() == "ro=true"
     frozen = machine.succeed("cat " + snapshot + "/web/value")
     machine.wait_until_succeeds("test \"$(cat /data/live/web/value)\" != \"$(cat " + snapshot + "/web/value)\"")

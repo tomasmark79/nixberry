@@ -124,7 +124,7 @@ msgstr ""
 msgid "--snapshot only applies to Restic backup verification."
 msgstr ""
 
-#: deployment/snapshots.py:604
+#: deployment/snapshots.py:640
 msgid "--snapshot only applies to snapshot-remove in the capture tool."
 msgstr ""
 
@@ -144,7 +144,7 @@ msgstr ""
 msgid "--system only applies to recovery archive staging or Restic retention."
 msgstr ""
 
-#: deployment/snapshots.py:606
+#: deployment/snapshots.py:642
 msgid "--system only applies to snapshot in the capture tool."
 msgstr ""
 
@@ -168,7 +168,7 @@ msgstr ""
 msgid "A backing disk cycle was detected."
 msgstr ""
 
-#: deployment/snapshots.py:276
+#: deployment/snapshots.py:293
 msgid "A capture writer is missing or changing state; no consistent capture is available."
 msgstr ""
 
@@ -377,7 +377,7 @@ msgstr ""
 msgid "Application data crosses an undeclared mount or nested subvolume."
 msgstr ""
 
-#: deployment/snapshots.py:183 deployment/snapshots.py:331
+#: deployment/snapshots.py:183 deployment/snapshots.py:393
 msgid "Application paths must not traverse symbolic-link directories."
 msgstr ""
 
@@ -405,7 +405,7 @@ msgstr ""
 msgid "Apply changes for update and deployment/recovery operations"
 msgstr ""
 
-#: deployment/snapshots.py:596
+#: deployment/snapshots.py:632
 msgid "Apply snapshot capture or writer recovery"
 msgstr ""
 
@@ -640,7 +640,7 @@ msgstr ""
 msgid "Cannot write to bundle location {path}. Relative paths are resolved from the working directory. Choose a writable directory, for example --output ~/{target}-offline."
 msgstr ""
 
-#: deployment/snapshots.py:589
+#: deployment/snapshots.py:625
 msgid "Capture configured application data in read-only Btrfs snapshots."
 msgstr ""
 
@@ -648,11 +648,11 @@ msgstr ""
 msgid "Capture paths must be normalized absolute paths without control characters."
 msgstr ""
 
-#: deployment/snapshots.py:293
+#: deployment/snapshots.py:346 deployment/snapshots.py:355
 msgid "Capture recovery names writers outside the current configuration."
 msgstr ""
 
-#: deployment/snapshots.py:289
+#: deployment/snapshots.py:342
 msgid "Capture recovery state does not match this machine identity."
 msgstr ""
 
@@ -672,15 +672,15 @@ msgstr ""
 msgid "Capture writers and activation units must be services, sockets or timers outside networking and management."
 msgstr ""
 
-#: deployment/snapshots.py:303
+#: deployment/snapshots.py:365
 msgid "Capture writers did not resume; retain the recovery record."
 msgstr ""
 
-#: deployment/snapshots.py:361 deployment/snapshots.py:431
+#: deployment/snapshots.py:417 deployment/snapshots.py:469
 msgid "Capture writers did not stop; refusing to publish a snapshot."
 msgstr ""
 
-#: deployment/snapshots.py:448
+#: deployment/snapshots.py:486
 msgid "Captured snapshot identity does not match its declared source."
 msgstr ""
 
@@ -738,7 +738,7 @@ msgstr ""
 msgid "Closure size"
 msgstr ""
 
-#: deployment/snapshots.py:340
+#: deployment/snapshots.py:402
 msgid "Cold capture requires ext4 or Btrfs application data."
 msgstr ""
 
@@ -796,7 +796,7 @@ msgstr ""
 msgid "Configuration-owned backup maintenance policy file"
 msgstr ""
 
-#: deployment/snapshots.py:591
+#: deployment/snapshots.py:627
 msgid "Configuration-owned capture policy file"
 msgstr ""
 
@@ -935,7 +935,7 @@ msgstr ""
 msgid "Declaration plan: {path}"
 msgstr ""
 
-#: deployment/snapshots.py:336
+#: deployment/snapshots.py:398
 msgid "Declare mounted application data as an explicit backup path."
 msgstr ""
 
@@ -1236,11 +1236,11 @@ msgstr ""
 msgid "Expected running NixOS generation for recovery staging or retention"
 msgstr ""
 
-#: deployment/restore_target.py:160 deployment/snapshots.py:594 deployment/update_guard.py:86
+#: deployment/restore_target.py:160 deployment/snapshots.py:630 deployment/update_guard.py:86
 msgid "Expected running NixOS system generation"
 msgstr ""
 
-#: deployment/snapshots.py:593
+#: deployment/snapshots.py:629
 msgid "Explicit local Btrfs snapshot ID"
 msgstr ""
 
@@ -1393,7 +1393,7 @@ msgstr ""
 msgid "Include erasing unmounted partitions in the plan; only executed with --apply"
 msgstr ""
 
-#: deployment/snapshots.py:185 deployment/snapshots.py:333
+#: deployment/snapshots.py:185 deployment/snapshots.py:395
 msgid "Include the resolved target of each application symbolic link explicitly."
 msgstr ""
 
@@ -1430,7 +1430,7 @@ msgstr ""
 msgid "Inspect backup readiness without stopping writers"
 msgstr ""
 
-#: deployment/snapshots.py:597
+#: deployment/snapshots.py:633
 msgid "Inspect capture readiness without changing files or services"
 msgstr ""
 
@@ -1549,7 +1549,7 @@ msgstr ""
 msgid "Interrupted capture needs writer recovery before Restic retention."
 msgstr ""
 
-#: deployment/restic_backup.py:313 deployment/restic_backup.py:465 deployment/snapshots.py:350 deployment/snapshots.py:384 deployment/snapshots.py:394 deployment/snapshots.py:527
+#: deployment/restic_backup.py:313 deployment/restic_backup.py:465 deployment/snapshots.py:412 deployment/snapshots.py:438 deployment/snapshots.py:448 deployment/snapshots.py:563
 msgid "Interrupted capture needs writer recovery before another snapshot."
 msgstr ""
 
@@ -1724,7 +1724,7 @@ msgstr ""
 msgid "Invalid snapshot capture policy."
 msgstr ""
 
-#: deployment/snapshots.py:482 deployment/snapshots.py:492 deployment/snapshots.py:498 deployment/snapshots.py:502 deployment/snapshots.py:505 deployment/snapshots.py:511 deployment/snapshots.py:514 deployment/snapshots.py:525
+#: deployment/snapshots.py:518 deployment/snapshots.py:528 deployment/snapshots.py:534 deployment/snapshots.py:538 deployment/snapshots.py:541 deployment/snapshots.py:547 deployment/snapshots.py:550 deployment/snapshots.py:561
 msgid "Invalid snapshot inventory record."
 msgstr ""
 
@@ -2237,7 +2237,7 @@ msgstr ""
 msgid "Print technical backup metadata as JSON"
 msgstr ""
 
-#: deployment/snapshots.py:592
+#: deployment/snapshots.py:628
 msgid "Print technical capture metadata as JSON"
 msgstr ""
 
@@ -2862,7 +2862,7 @@ msgstr ""
 msgid "Select a whole SSD using its local /dev/disk/by-id/ path."
 msgstr ""
 
-#: deployment/snapshots.py:519
+#: deployment/snapshots.py:555
 msgid "Select an explicit snapshot ID from the local snapshot inventory."
 msgstr ""
 
@@ -2929,7 +2929,7 @@ msgstr ""
 msgid "Snapshot"
 msgstr ""
 
-#: deployment/snapshots.py:415
+#: deployment/snapshots.py:303
 msgid "Snapshot capture exceeded its configured time limit."
 msgstr ""
 
@@ -2937,7 +2937,7 @@ msgstr ""
 msgid "Snapshot capture requires Btrfs at every declared source and destination."
 msgstr ""
 
-#: deployment/snapshots.py:609
+#: deployment/snapshots.py:645
 msgid "Snapshot capture was interrupted; checking writer recovery."
 msgstr ""
 
@@ -2949,19 +2949,19 @@ msgstr ""
 msgid "Snapshot command failed; inspect the external tool diagnostics."
 msgstr ""
 
-#: deployment/snapshots.py:602
+#: deployment/snapshots.py:638
 msgid "Snapshot inventory is read-only."
 msgstr ""
 
-#: deployment/snapshots.py:600
+#: deployment/snapshots.py:636
 msgid "Snapshot operations require root on the declared source."
 msgstr ""
 
-#: deployment/snapshots.py:533
+#: deployment/snapshots.py:569
 msgid "Snapshot record does not match the configured source and storage paths."
 msgstr ""
 
-#: deployment/snapshots.py:545 deployment/snapshots.py:552
+#: deployment/snapshots.py:581 deployment/snapshots.py:588
 msgid "Snapshot removal identity check failed; retain uncertain remnants."
 msgstr ""
 
@@ -2969,7 +2969,7 @@ msgstr ""
 msgid "Snapshot roots must name distinct source subvolumes."
 msgstr ""
 
-#: deployment/snapshots.py:364 deployment/snapshots.py:368 deployment/snapshots.py:440
+#: deployment/snapshots.py:420 deployment/snapshots.py:424 deployment/snapshots.py:478
 msgid "Snapshot source identity changed after writer shutdown."
 msgstr ""
 
@@ -3664,7 +3664,7 @@ msgstr ""
 msgid "The capture source has no valid machine identity."
 msgstr ""
 
-#: deployment/snapshots.py:445
+#: deployment/snapshots.py:483
 msgid "The captured subvolume is not read-only."
 msgstr ""
 
@@ -4316,7 +4316,7 @@ msgstr ""
 msgid "The running destination differs from this recipe; prepare it before restoration."
 msgstr ""
 
-#: deployment/snapshots.py:388
+#: deployment/snapshots.py:442
 msgid "The running system changed before snapshot capture."
 msgstr ""
 
@@ -4726,7 +4726,7 @@ msgstr ""
 msgid "Unexpected diagnostic response."
 msgstr ""
 
-#: deployment/snapshots.py:472
+#: deployment/snapshots.py:508
 msgid "Unexpected file in snapshot inventory."
 msgstr ""
 

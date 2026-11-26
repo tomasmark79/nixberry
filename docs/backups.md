@@ -53,10 +53,13 @@ and all units that can write or reactivate those writers:
 ```
 
 Replace the example service and paths with the configuration's actual data.
-The catalogue does not discover unlisted applications or writers. Include
-activating sockets and timers in `stopUnits`; an empty list explicitly permits
-live reads. Declare symbolic-link targets as explicit data paths. Keep capture
-state and snapshot storage outside application data.
+Declare every writer service and any sockets that can activate it in
+`stopUnits`. Capture also discovers loaded systemd timers that directly
+trigger the declared services. It stops these timers and the listed activators
+first, then waits within the capture time limit for running oneshot services
+with `RemainAfterExit=no` to finish before stopping the other writers. An empty
+list explicitly permits live reads. Declare symbolic-link targets as explicit
+data paths. Keep capture state and snapshot storage outside application data.
 
 Before relying on backups:
 

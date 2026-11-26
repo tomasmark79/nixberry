@@ -25,6 +25,8 @@ def settings(directory):
 class Host:
     def __init__(self):
         self.units = {'web.service': 'active', 'worker.service': 'inactive'}
+        self.oneshots = set()
+        self.timer_targets = {}
         self.commands = []
         self.fail_snapshot = False
         self.fail_start = False
@@ -34,7 +36,20 @@ class Host:
     def __call__(self, command, **kwargs):
         self.commands.append(command)
         if command[:2] == ['systemctl', 'show']:
-            return 'LoadState=loaded\nActiveState=' + self.units[command[-1]] + '\n'
+            if command[3] == '--value':
+                property_name = command[2].split('=', 1)[1]
+                units = command[5:]
+                if property_name == 'TriggeredBy':
+                    return ' '.join(timer for timer, target in self.timer_targets.items() if target in units)
+                if property_name == 'Triggers':
+                    return self.timer_targets.get(units[0], '')
+                if property_name == 'Id':
+                    return ' '.join(units)
+            unit = command[-1]
+            output = 'LoadState=loaded\nActiveState=' + self.units[unit] + '\n'
+            if unit in self.oneshots:
+                output += 'Type=oneshot\nRemainAfterExit=no\n'
+            return output
         if command[:2] == ['systemctl', 'stop']:
             for unit in command[2:]:
                 self.units[unit] = 'inactive'
@@ -164,6 +179,66 @@ class SnapshotTests(unittest.TestCase):
         for unit in ('sshd.socket', 'NetworkManager.timer', 'network.target'):
             with self.assertRaises(ValueError):
                 snapshots.unit_name(unit)
+
+    def test_running_oneshot_finishes_after_its_timer_stops_and_before_capture(self):
+        for method in ('snapshot', 'cold'):
+            with self.subTest(method=method):
+                self.policy['applications']['web']['stopUnits'] = ['worker.service']
+                self.host.units.update({'worker.service': 'activating', 'worker.timer': 'active',
+                                        'alternate.timer': 'active', 'unrelated.timer': 'active'})
+                self.host.oneshots.add('worker.service')
+                self.host.timer_targets.update({'worker.timer': 'worker.service', 'alternate.timer': 'worker.service',
+                                                'unrelated.timer': 'other.service'})
+
+                def finish_update(_seconds):
+                    self.assertEqual(self.host.units['worker.timer'], 'inactive')
+                    self.assertEqual(self.host.units['alternate.timer'], 'inactive')
+                    self.assertEqual(self.host.units['unrelated.timer'], 'active')
+                    self.assertEqual(self.host.units['worker.service'], 'activating')
+                    self.host.units['worker.service'] = 'inactive'
+
+                with (patch('snapshots.cold_identity', return_value=[]),
+                      patch('snapshots.time.sleep', side_effect=finish_update) as wait):
+                    if method == 'snapshot':
+                        self.assertEqual(snapshots.capture(self.policy, apply=True)['state'], 'ready')
+                    else:
+                        with snapshots.lock(self.policy) as state, snapshots.cold(self.policy, state):
+                            self.assertEqual(self.host.units['worker.service'], 'inactive')
+                            self.assertEqual(self.host.units['worker.timer'], 'inactive')
+                    wait.assert_called_once()
+                self.assertEqual(self.host.units['worker.timer'], 'active')
+                self.assertEqual(self.host.units['alternate.timer'], 'active')
+                self.assertEqual(self.host.units['worker.service'], 'inactive')
+                self.assertFalse((self.root / 'state/pending.json').exists())
+
+    def test_oneshot_timeout_restores_timer_without_stopping_running_services(self):
+        self.host.units.update({'worker.service': 'activating', 'worker.timer': 'active'})
+        self.host.oneshots.add('worker.service')
+        self.host.timer_targets['worker.timer'] = 'worker.service'
+        clock = unittest.mock.Mock(return_value=0)
+
+        def expire(_seconds):
+            clock.return_value = self.policy['timeoutSeconds']
+
+        with (patch('snapshots.time.monotonic', clock),
+              patch('snapshots.time.sleep', side_effect=expire), self.assertRaises(TimeoutError)):
+            snapshots.capture(self.policy, apply=True)
+
+        self.assertEqual(self.host.units['worker.service'], 'activating')
+        self.assertEqual(self.host.units['worker.timer'], 'active')
+        stops = [command[2:] for command in self.host.commands if command[:2] == ['systemctl', 'stop']]
+        self.assertEqual(stops, [['worker.timer']])
+        self.assertFalse((self.root / 'state/pending.json').exists())
+        self.assertEqual(snapshots.inventory(self.policy)['snapshots'], [])
+
+    def test_recovery_refuses_a_timer_that_no_longer_triggers_a_capture_writer(self):
+        self.host.timer_targets['worker.timer'] = 'other.service'
+        with snapshots.lock(self.policy) as state:
+            snapshots.write_record(state / 'pending.json', {'version': 1, 'machineId': 'a' * 32,
+                'snapshotId': 'b' * 32, 'activeUnits': ['worker.timer']})
+        with self.assertRaisesRegex(RuntimeError, 'outside the current configuration'):
+            snapshots.resume(self.policy, apply=True)
+        self.assertFalse(any(c[:2] == ['systemctl', 'start'] for c in self.host.commands))
 
     def test_writer_reactivation_prevents_ready_publication(self):
         original = self.host.__call__
