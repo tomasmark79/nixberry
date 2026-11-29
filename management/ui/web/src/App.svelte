@@ -17,8 +17,13 @@
   let targetDetail = $state(null);
   let searchQuery = $state("");
   let activeTab = $state("overview");
+  const THEME_STORAGE_KEY = "nixberry_ui_theme_mode";
   let lang = $state("cs");
-  let theme = $state("dark");
+  let themeMode = $state("system");
+  let systemTheme = $state(
+    typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark"
+  );
+  let theme = $derived(themeMode === "system" ? systemTheme : themeMode);
   let loadingFleet = $state(true);
   let fleetError = $state("");
 
@@ -298,10 +303,33 @@
     await loadTargetDetail(name);
   }
 
-  function toggleTheme() {
-    theme = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = theme;
+  function applyTheme(mode, effective) {
+    if (mode === "system") {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = effective;
+    }
   }
+
+  function toggleTheme() {
+    const order = ["system", "light", "dark"];
+    themeMode = order[(order.indexOf(themeMode) + 1) % order.length];
+    try {
+      if (themeMode === "system") {
+        localStorage.removeItem(THEME_STORAGE_KEY);
+      } else {
+        localStorage.setItem(THEME_STORAGE_KEY, themeMode);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    const label = themeMode === "system" ? `systém (${systemTheme === "dark" ? "tmavý" : "světlý"})` : themeMode === "dark" ? "tmavý" : "světlý";
+    showToast(`Motiv: ${label}`);
+  }
+
+  $effect(() => {
+    applyTheme(themeMode, theme);
+  });
 
   function toggleLang() {
     lang = lang === "cs" ? "en" : "cs";
@@ -360,7 +388,23 @@
   }
 
   onMount(() => {
-    document.documentElement.dataset.theme = theme;
+    try {
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === "light" || savedTheme === "dark") {
+        themeMode = savedTheme;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    const media = window.matchMedia?.("(prefers-color-scheme: light)");
+    const onSchemeChange = (event) => {
+      systemTheme = event.matches ? "light" : "dark";
+    };
+    if (media) {
+      systemTheme = media.matches ? "light" : "dark";
+      media.addEventListener("change", onSchemeChange);
+    }
+    applyTheme(themeMode, themeMode === "system" ? systemTheme : themeMode);
     try {
       const saved = JSON.parse(localStorage.getItem(BACKUP_ACCESS_STORAGE_KEY) || "{}");
       if (saved && typeof saved === "object" && !Array.isArray(saved)) {
@@ -371,7 +415,10 @@
     }
     window.addEventListener("keydown", onKeydown);
     loadFleet();
-    return () => window.removeEventListener("keydown", onKeydown);
+    return () => {
+      media?.removeEventListener("change", onSchemeChange);
+      window.removeEventListener("keydown", onKeydown);
+    };
   });
 
   function statusDot(name) {
@@ -410,7 +457,11 @@
       </button>
       <button class="btn" onclick={refreshFleetStatus}>Obnovit stav</button>
       <button class="btn ghost uppercase" onclick={toggleLang} title="NIXBERRY_LANG">{lang}</button>
-      <button class="btn ghost" onclick={toggleTheme} title="Přepnout motiv">{theme === "dark" ? "☾" : "☀"}</button>
+      <button
+        class="btn ghost"
+        onclick={toggleTheme}
+        title={themeMode === "system" ? `Motiv: systém (${systemTheme === "dark" ? "tmavý" : "světlý"})` : themeMode === "dark" ? "Motiv: tmavý" : "Motiv: světlý"}
+      >{themeMode === "system" ? "◐" : themeMode === "dark" ? "☾" : "☀"}</button>
     </div>
   </header>
 
