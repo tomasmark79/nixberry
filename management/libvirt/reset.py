@@ -115,6 +115,7 @@ def main():
     modes.add_argument("--apply", action="store_true",
                        help=_("Remove the verified VM; directory symlinks require interactive confirmation"))
     modes.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     manifest = json.loads(Path(os.environ["NIXBERRY_MANIFEST"]).read_text())
     policy.validate(manifest)
@@ -160,10 +161,30 @@ def main():
     info(_("VM: {value1}; UUID: {value2}; state: {state}"), value1=manifest['name'], value2=manifest['uuid'], state=state)
     info(_("Remove only: {disk} and {nvram}"), disk=disk, nvram=nvram)
     linked = any(file["links"] for file in files)
+    def report_json(*, removed, cancelled=False):
+        if not args.json:
+            return
+        payload = {
+            "backend": "libvirt",
+            "name": manifest["name"],
+            "uuid": manifest["uuid"],
+            "state": state,
+            "apply": bool(args.apply),
+            "removed": removed,
+            "disk": disk,
+            "nvram": nvram,
+            "resolvedPaths": {"disk": files[0]["resolved"], "nvram": files[1]["resolved"]},
+            "directorySymlinks": [list(link) for link in sorted({link for file in files for link in file["links"]})],
+        }
+        if cancelled:
+            payload["cancelled"] = True
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
     if not args.apply:
         info(_("Removal plan verified. Nothing was changed."))
+        report_json(removed=False)
         return
     if linked and not confirm_paths():
+        report_json(removed=False, cancelled=True)
         return
     # Recheck after the user's response, before even requesting shutdown.
     state, unused, unused, current = validate()
@@ -193,6 +214,7 @@ def main():
     require(not os.path.lexists(nvram) and not os.path.lexists(files[1]["resolved"]),
             _("NVRAM still exists after removal."))
     info(_("Only the dedicated test VM, its disk and NVRAM were removed."))
+    report_json(removed=True)
 
 
 if __name__ == "__main__":

@@ -15,11 +15,15 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--apply", action="store_true")
     modes.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     create = os.environ["NIXBERRY_CREATE"]
     install = os.environ["NIXBERRY_INSTALL"]
     if not args.apply:
-        subprocess.run([create, "--dry-run"], check=True)
+        command = [create, "--dry-run"]
+        if args.json:
+            command.append("--json")
+        subprocess.run(command, check=True)
         info(_("With --apply: create the VM and complete the selected deployment method, including verified boot from disk."))
         return
     subprocess.run([create, "--apply"], check=True)

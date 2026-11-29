@@ -210,6 +210,7 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--apply", action="store_true")
     modes.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true")
     parser.add_argument("--expected", help=__import__("argparse").SUPPRESS)
     args = parser.parse_args(argv)
     require(sys.platform == "linux", _("Direct RPi SSD installation requires a Linux workstation."))
@@ -226,6 +227,8 @@ def main(argv=None):
                    "--local-disk", device, "--apply" if args.apply else "--dry-run"]
         if args.erase_existing:
             command.append("--erase-existing")
+        if args.json:
+            command.append("--json")
         return subprocess.run(command, check=False).returncode
     snapshot = probe(device)
     disk = validate_disk(snapshot, target, erase_existing=args.erase_existing)
@@ -236,6 +239,18 @@ def main(argv=None):
         info(_("Local SSD installation plan verified; nothing was changed. No RPi connection was made."))
         if args.erase_existing:
             warning(_("The plan includes erasing existing partitions; this only happens with --apply."))
+        if args.json:
+            print(json.dumps({
+                "backend": "rpi",
+                "mode": "local-disk-plan",
+                "localDisk": device,
+                "serial": disk["serial"],
+                "capacityBytes": disk["size"],
+                "systemPath": target.get("systemPath"),
+                "eraseExisting": bool(args.erase_existing),
+                "readOnly": True,
+                "verified": True,
+            }, ensure_ascii=False, indent=2))
         return 0
     if args.expected:
         require(os.geteuid() == 0, _("The local installation worker requires root."))

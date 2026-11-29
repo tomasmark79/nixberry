@@ -182,7 +182,7 @@ See [bundle contents and handoff](offline.md).
 | `--erase-existing` | Only RPi `plan` and `reproduce`. |
 | `--key-file FILE` | VM `prepare-image`, or encrypted RPi `plan`/`reproduce`; otherwise prompt on execution. |
 | `--initrd-key-file FILE` | Encrypted RPi `plan`/`reproduce`; private SSH key matching `security.initrdHostKey`. |
-| `--json` | `list`, `show`, `status`, `verify`, `update`, `diff`, `diffg`, `new-*`, `doctor`, `cleanup`, `export`, `prepare-image`, and all snapshot and backup commands described above. |
+| `--json` | `list`, `show`, `status`, `probe`, `plan`, `reset`, `verify`, `update`, `diff`, `diffg`, `new-*`, `doctor`, `cleanup`, `export`, `prepare-image`, and all snapshot and backup commands described above. |
 
 `--apply` and `--dry-run` are mutually exclusive. Read-only diagnostics
 (`status`, `probe`, `doctor`, `verify`, `cleanup`) still query hosts with

@@ -201,6 +201,17 @@ class CreationChecks(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertFalse(self.log.exists())
 
+    def test_dry_run_json_outputs_single_valid_plan_object(self):
+        result = self.run_command("--dry-run", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["backend"], "libvirt")
+        self.assertEqual(data["mode"], "plan")
+        self.assertTrue(data["readOnly"])
+        self.assertTrue(data["verified"])
+        self.assertEqual(data["name"], "nixberry-repro-test")
+        self.assertEqual(self.mutations(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

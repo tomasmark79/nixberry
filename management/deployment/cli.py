@@ -320,7 +320,7 @@ def main(argv=None):
             args.action in ("plan", "reproduce") and args.target in registry
             and registry[args.target]["backend"] == "rpi"):
         parser.error(_("--address applies to RPi plan/reproduce or unlock; --erase-existing only applies to RPi plan/reproduce."))
-    if args.json and args.action not in ("list", "show", "status", "verify", "update", "diff", "diffg", "export", "doctor", "cleanup", "prepare-image", *BACKUP_ACTIONS, *SNAPSHOT_ACTIONS):
+    if args.json and args.action not in ("list", "show", "status", "probe", "plan", "reset", "verify", "update", "diff", "diffg", "export", "doctor", "cleanup", "prepare-image", *BACKUP_ACTIONS, *SNAPSHOT_ACTIONS):
         parser.error(_("This operation does not accept --json."))
     if args.action in ("list", "show", "status", "ssh", "probe", "plan", "verify", "export", "diff", "diffg", "doctor", "cleanup", "prepare-image", "unlock") and args.apply:
         parser.error(_("This operation does not accept --apply."))
@@ -530,6 +530,8 @@ def main(argv=None):
             command += ["--key-file", args.key_file]
         if args.initrd_key_file:
             command += ["--initrd-key-file", args.initrd_key_file]
+        if args.json:
+            command.append("--json")
         with materialized_recipe(recipe) as source:
             command[3] = recipe_uri(source) + "#nixberry-rpi-install"
             if args.local_disk:
@@ -538,6 +540,8 @@ def main(argv=None):
                                "--apply" if args.apply else "--dry-run"]
                 if args.erase_existing:
                     command.append("--erase-existing")
+                if args.json:
+                    command.append("--json")
             return subprocess.run(command, check=False).returncode
     if args.action == "show":
         if args.json:
@@ -613,6 +617,8 @@ def main(argv=None):
         info(_("Deployment method: {method}"), method=args.method or deployment_method(target))
     if action != "probe":
         command.append("--apply" if args.apply else "--dry-run")
+    if args.json:
+        command.append("--json")
     return subprocess.run(command, check=False).returncode
 
 

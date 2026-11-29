@@ -276,7 +276,7 @@ NIXBERRY_RECIPE=/missing-nixberry-recipe
             self.assertIn("--json", options)
             for invalid in ("--apply", "--ssh", "--output"):
                 self.assertNotIn(invalid, options)
-        for action in ("update", "diff", "diffg"):
+        for action in ("update", "diff", "diffg", "probe", "plan", "reset"):
             self.assertIn("--json", self.complete(action, "kozlonix", "--"))
         self.assertNotIn("--apply", self.complete("diffg", "kozlonix", "--"))
         self.assertNotIn("--dry-run", self.complete("ssh", "kozlonix", "--"))

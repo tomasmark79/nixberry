@@ -68,7 +68,7 @@ msgstr ""
 msgid "--dry-run only applies to Restic backup capture, staging, maintenance or repository initialization."
 msgstr ""
 
-#: rpi/install.py:102
+#: rpi/install.py:103
 msgid "--erase-existing cannot be combined with --stage."
 msgstr ""
 
@@ -266,16 +266,16 @@ msgstr ""
 msgid "Adapter names must be unique Linux interface names of 1–15 lowercase characters."
 msgstr ""
 
-#: libvirt/create.sh:108
+#: libvirt/create.sh:119
 #, c-format
 msgid "Adapter: %s; network: %s"
 msgstr ""
 
-#: libvirt/create.sh:84
+#: libvirt/create.sh:95
 msgid "Additional libvirt networks must use NAT or isolated forwarding."
 msgstr ""
 
-#: libvirt/create.sh:131
+#: libvirt/create.sh:165
 #, c-format
 msgid "Address: virsh --connect %s domifaddr %s --source lease"
 msgstr ""
@@ -295,7 +295,7 @@ msgstr ""
 msgid "After reviewing: {command}"
 msgstr ""
 
-#: deployment/reset.py:43
+#: deployment/reset.py:44
 msgid "After verification, the running VM will be shut down gracefully and only its own resources removed."
 msgstr ""
 
@@ -521,7 +521,7 @@ msgstr ""
 msgid "Build/export"
 msgstr ""
 
-#: deployment/cli.py:555
+#: deployment/cli.py:559
 #, python-brace-format
 msgid "Build/export: yes; system management: {value1}"
 msgstr ""
@@ -618,7 +618,7 @@ msgstr ""
 msgid "Cannot verify another VM's volume path; refusing writes or removal."
 msgstr ""
 
-#: libvirt/reset.py:143
+#: libvirt/reset.py:144
 #, python-brace-format
 msgid "Cannot verify disk image {path}. Check read access and qemu-img diagnostics; nothing was removed."
 msgstr ""
@@ -701,11 +701,11 @@ msgstr ""
 msgid "Check failed: {check}"
 msgstr ""
 
-#: libvirt/provision.py:26
+#: libvirt/provision.py:30
 msgid "Checking VM readiness to complete the selected deployment method."
 msgstr ""
 
-#: deployment/reset.py:41
+#: deployment/reset.py:42
 msgid "Checking owner, disks, snapshots and VM state before removal…"
 msgstr ""
 
@@ -713,7 +713,7 @@ msgstr ""
 msgid "Checking target absence and host resources…"
 msgstr ""
 
-#: libvirt/create.sh:112
+#: libvirt/create.sh:123
 msgid "Checks passed. No disk or VM was created."
 msgstr ""
 
@@ -804,7 +804,7 @@ msgstr ""
 msgid "Configuration-owned destination restore policy file"
 msgstr ""
 
-#: deployment/cli.py:550 deployment/updater.py:122
+#: deployment/cli.py:554 deployment/updater.py:122
 #, python-brace-format
 msgid "Configuration: {configuration}"
 msgstr ""
@@ -829,12 +829,12 @@ msgstr ""
 msgid "Conflicting logical application paths in the captured backup."
 msgstr ""
 
-#: deployment/cli.py:598
+#: deployment/cli.py:602
 #, python-brace-format
 msgid "Connecting: {command}"
 msgstr ""
 
-#: libvirt/create.sh:130
+#: libvirt/create.sh:164
 #, c-format
 msgid "Console: virsh --connect %s console %s"
 msgstr ""
@@ -909,7 +909,7 @@ msgstr ""
 msgid "Created (UTC)"
 msgstr ""
 
-#: libvirt/provision.py:39
+#: libvirt/provision.py:43
 msgid "Creation completed and verified: the VM is running the declared system from disk."
 msgstr ""
 
@@ -917,7 +917,7 @@ msgstr ""
 msgid "Creation did not return a verified powered-off VM."
 msgstr ""
 
-#: deployment/cli.py:597
+#: deployment/cli.py:601
 msgid "Ctrl+C interrupts a remote command. Disconnect a stuck session with Enter, then ~."
 msgstr ""
 
@@ -959,7 +959,7 @@ msgstr ""
 msgid "Deployment method must be iso or image."
 msgstr ""
 
-#: deployment/cli.py:553 deployment/cli.py:613
+#: deployment/cli.py:557 deployment/cli.py:617
 #, python-brace-format
 msgid "Deployment method: {method}"
 msgstr ""
@@ -1008,11 +1008,11 @@ msgstr ""
 msgid "Diagnose loading the RPi recovery kernel without rebooting or writing partitions."
 msgstr ""
 
-#: rpi/disk_install.py:215
+#: rpi/disk_install.py:216
 msgid "Direct RPi SSD installation requires a Linux workstation."
 msgstr ""
 
-#: rpi/disk_install.py:220
+#: rpi/disk_install.py:221
 msgid "Direct SSD installation currently supports unencrypted RPi targets only; use recovery media for LUKS."
 msgstr ""
 
@@ -1114,12 +1114,12 @@ msgstr ""
 msgid "Disk size does not match."
 msgstr ""
 
-#: libvirt/create.sh:106
+#: libvirt/create.sh:117
 #, c-format
 msgid "Disk: %s (%s GiB); network: %s"
 msgstr ""
 
-#: rpi/install.py:137
+#: rpi/install.py:138
 #, python-brace-format
 msgid "Disk: {value1}; serial: {value2}; root: {value3}"
 msgstr ""
@@ -1248,7 +1248,7 @@ msgstr ""
 msgid "Explicit verified destination machine ID"
 msgstr ""
 
-#: deployment/cli.py:585
+#: deployment/cli.py:589
 #, python-brace-format
 msgid "Export: {command}"
 msgstr ""
@@ -1297,7 +1297,7 @@ msgstr ""
 msgid "Guest shutdown failed."
 msgstr ""
 
-#: deployment/cli.py:576
+#: deployment/cli.py:580
 #, python-brace-format
 msgid "Host key alias: {alias}"
 msgstr ""
@@ -1326,7 +1326,7 @@ msgstr ""
 msgid "Hypervisor host for new-*; direct SSH root@HOST[:PORT] for VM management"
 msgstr ""
 
-#: deployment/cli.py:551
+#: deployment/cli.py:555
 #, python-brace-format
 msgid "Hypervisor: {value1}"
 msgstr ""
@@ -1376,7 +1376,7 @@ msgstr ""
 msgid "Import would overwrite an existing volume."
 msgstr ""
 
-#: deployment/cli.py:566
+#: deployment/cli.py:570
 #, python-brace-format
 msgid "Import: VMID {value1}, storage {value2}, bridge {value3}"
 msgstr ""
@@ -1454,7 +1454,7 @@ msgstr ""
 msgid "Installation DVD does not match."
 msgstr ""
 
-#: libvirt/create.sh:129
+#: libvirt/create.sh:163
 msgid "Installation ISO started. The target NixOS is not installed yet."
 msgstr ""
 
@@ -1499,7 +1499,7 @@ msgstr ""
 msgid "Installation failed; the ISO remains attached and no automatic retry is performed."
 msgstr ""
 
-#: rpi/install.py:139
+#: rpi/install.py:140
 msgid "Installation plan verified; nothing was changed."
 msgstr ""
 
@@ -1784,11 +1784,11 @@ msgstr ""
 msgid "Keep the runtime password file outside the recipe and Nix store."
 msgstr ""
 
-#: deployment/cli.py:572
+#: deployment/cli.py:576
 msgid "Key verification: strict known_hosts"
 msgstr ""
 
-#: deployment/cli.py:574
+#: deployment/cli.py:578
 #, python-brace-format
 msgid "Known-hosts file: {path}"
 msgstr ""
@@ -1805,7 +1805,7 @@ msgstr ""
 msgid "Libvirt cleanup only supports local qemu:///system."
 msgstr ""
 
-#: libvirt/create.sh:119
+#: libvirt/create.sh:153
 #, c-format
 msgid "Libvirt created the disk at a different path: %s"
 msgstr ""
@@ -1829,7 +1829,7 @@ msgstr ""
 msgid "Linked configuration is not a directory with a regular default.nix: {path}."
 msgstr ""
 
-#: deployment/cli.py:587
+#: deployment/cli.py:591
 #, python-brace-format
 msgid "Live status: {command}"
 msgstr ""
@@ -1850,15 +1850,15 @@ msgstr ""
 msgid "Local Restic repositories do not accept SFTP settings."
 msgstr ""
 
-#: rpi/disk_install.py:236
+#: rpi/disk_install.py:239
 msgid "Local SSD installation plan verified; nothing was changed. No RPi connection was made."
 msgstr ""
 
-#: rpi/disk_install.py:245
+#: rpi/disk_install.py:260
 msgid "Local SSD installation requires util-linux unshare."
 msgstr ""
 
-#: rpi/disk_install.py:233
+#: rpi/disk_install.py:236
 #, python-brace-format
 msgid "Local SSD: {device}; serial: {serial}; capacity: {capacity} bytes."
 msgstr ""
@@ -1892,7 +1892,7 @@ msgstr ""
 msgid "MemAvailable={available}; conservative requirement={needed}"
 msgstr ""
 
-#: libvirt/create.sh:110
+#: libvirt/create.sh:121
 #, c-format
 msgid "Method: %s; ISO: %s; disk image: %s"
 msgstr ""
@@ -1902,7 +1902,7 @@ msgstr ""
 msgid "Missing Czech translations: {messages}"
 msgstr ""
 
-#: libvirt/create.sh:105
+#: libvirt/create.sh:116
 #, c-format
 msgid "Mode: %s; URI: %s; VM: %s"
 msgstr ""
@@ -1911,7 +1911,7 @@ msgstr ""
 msgid "Multicast MAC addresses are not allowed."
 msgstr ""
 
-#: libvirt/reset.py:188 libvirt/reset.py:194
+#: libvirt/reset.py:209 libvirt/reset.py:215
 msgid "NVRAM still exists after removal."
 msgstr ""
 
@@ -1931,11 +1931,11 @@ msgstr ""
 msgid "Network adapter names and MAC addresses must be unique within a VM."
 msgstr ""
 
-#: deployment/cli.py:581
+#: deployment/cli.py:585
 msgid "Network: DHCP"
 msgstr ""
 
-#: deployment/cli.py:579
+#: deployment/cli.py:583
 #, python-brace-format
 msgid "Network: {value1}, gateway {value2}, DNS {value3}"
 msgstr ""
@@ -2044,7 +2044,7 @@ msgstr ""
 msgid "Only an unpublished staging transaction can be aborted; partial application data is never deleted."
 msgstr ""
 
-#: libvirt/create.sh:45 libvirt/policy.py:25
+#: libvirt/create.sh:56 libvirt/policy.py:25
 msgid "Only local qemu:///system is allowed."
 msgstr ""
 
@@ -2052,7 +2052,7 @@ msgstr ""
 msgid "Only report selected VM status without inspecting disks or snapshots"
 msgstr ""
 
-#: libvirt/reset.py:195
+#: libvirt/reset.py:216
 msgid "Only the dedicated test VM, its disk and NVRAM were removed."
 msgstr ""
 
@@ -2068,12 +2068,12 @@ msgstr ""
 msgid "Operation unavailable. Set access or use --ssh root@HOST:PORT for system management; hypervisor management requires a declared host."
 msgstr ""
 
-#: deployment/cli.py:608
+#: deployment/cli.py:612
 #, python-brace-format
 msgid "Operation {action} is not implemented for {value2}. Available: {value3}"
 msgstr ""
 
-#: deployment/cli.py:583
+#: deployment/cli.py:587
 #, python-brace-format
 msgid "Operation: {value1}"
 msgstr ""
@@ -2097,7 +2097,7 @@ msgstr ""
 msgid "Options {option} and {other} cannot be combined."
 msgstr ""
 
-#: rpi/install.py:156
+#: rpi/install.py:174
 msgid "Outputs transferred and verified. Partitions, the active system and RPi boot state were not changed."
 msgstr ""
 
@@ -2164,7 +2164,7 @@ msgstr ""
 msgid "Platform"
 msgstr ""
 
-#: deployment/cli.py:556
+#: deployment/cli.py:560
 #, python-brace-format
 msgid "Platform profile: {value1}"
 msgstr ""
@@ -2333,7 +2333,7 @@ msgstr ""
 msgid "RPi verified: {value1}; recovery: {value2}"
 msgstr ""
 
-#: deployment/cli.py:560
+#: deployment/cli.py:564
 #, python-brace-format
 msgid "RPi: {value1}\nAddress: {value2}"
 msgstr ""
@@ -2343,7 +2343,7 @@ msgstr ""
 msgid "RPi: {value1}; SSD: {value2}; serial: {value3}"
 msgstr ""
 
-#: rpi/install.py:136
+#: rpi/install.py:137
 #, python-brace-format
 msgid "RPi: {value1}; serial: {value2}; address: {address}"
 msgstr ""
@@ -2438,7 +2438,7 @@ msgstr ""
 msgid "Regenerate shell catalogue with compile_locales.py"
 msgstr ""
 
-#: deployment/cli.py:558
+#: deployment/cli.py:562
 #, python-brace-format
 msgid "Removal allowed: {value}"
 msgstr ""
@@ -2451,15 +2451,15 @@ msgstr ""
 msgid "Removal is not allowed. Set allowReset = true; in this VM's declaration in machines/vm/, then review reset TARGET without --apply."
 msgstr ""
 
-#: libvirt/reset.py:121
+#: libvirt/reset.py:122
 msgid "Removal of this instance is not declaratively allowed."
 msgstr ""
 
-#: libvirt/reset.py:164
+#: libvirt/reset.py:183
 msgid "Removal plan verified. Nothing was changed."
 msgstr ""
 
-#: deployment/reset.py:50
+#: deployment/reset.py:51
 msgid "Removal plan verified; nothing was shut down or deleted. With --apply, the VM is gracefully shut down and removed after revalidation."
 msgstr ""
 
@@ -2467,7 +2467,7 @@ msgstr ""
 msgid "Remove only the dedicated test VM and its disk; the default mode changes nothing."
 msgstr ""
 
-#: libvirt/reset.py:161
+#: libvirt/reset.py:162
 #, python-brace-format
 msgid "Remove only: {disk} and {nvram}"
 msgstr ""
@@ -2534,11 +2534,11 @@ msgstr ""
 msgid "Reset paths changed since verification; refusing further changes. Inspect VM and storage state before retrying."
 msgstr ""
 
-#: libvirt/reset.py:123
+#: libvirt/reset.py:124
 msgid "Reset requires a declared NixBerry owner; a known UUID alone is not enough."
 msgstr ""
 
-#: deployment/reset.py:40
+#: deployment/reset.py:41
 msgid "Reset requires allowReset = true; for this instance and a declared hypervisor host."
 msgstr ""
 
@@ -2563,7 +2563,7 @@ msgstr ""
 msgid "Resolved reset path: {path} → {resolved}"
 msgstr ""
 
-#: deployment/cli.py:564
+#: deployment/cli.py:568
 #, python-brace-format
 msgid "Resources: {value1} CPUs, {value2} MiB RAM, {value3} GiB disk"
 msgstr ""
@@ -2783,7 +2783,7 @@ msgstr ""
 msgid "Runtime LUKS and initrd SSH secrets are missing; the disk was not changed."
 msgstr ""
 
-#: deployment/cli.py:416 rpi/install.py:107 rpi/local-install.py:33
+#: deployment/cli.py:416 rpi/install.py:108 rpi/local-install.py:33
 msgid "Runtime encryption keys require an encrypted RPi target."
 msgstr ""
 
@@ -2791,7 +2791,7 @@ msgstr ""
 msgid "SFTP backups require an explicit SSH key, host-key file and port."
 msgstr ""
 
-#: rpi/disk_install.py:243
+#: rpi/disk_install.py:258
 msgid "SSD installation completed and unmounted. Connect it to the declared RPi and verify boot; application data restoration is separate."
 msgstr ""
 
@@ -2835,7 +2835,7 @@ msgstr ""
 msgid "Secure Boot is not disabled."
 msgstr ""
 
-#: deployment/cli.py:554
+#: deployment/cli.py:558
 #, python-brace-format
 msgid "Security: {mode}; unlock: {unlock}"
 msgstr ""
@@ -2878,12 +2878,12 @@ msgstr ""
 msgid "Sequential NixBerry integration campaign following docs/test-plan.md."
 msgstr ""
 
-#: deployment/cli.py:561
+#: deployment/cli.py:565
 #, python-brace-format
 msgid "Serial number: {value1}\nDisk: {value2}"
 msgstr ""
 
-#: deployment/cli.py:571
+#: deployment/cli.py:575
 #, python-brace-format
 msgid "Server SSH: {value1}@{value2}:{value3}"
 msgstr ""
@@ -2917,7 +2917,7 @@ msgstr ""
 msgid "Set security.initrdHostKey to the trusted RPi boot SSH public key before unlocking."
 msgstr ""
 
-#: rpi/install.py:115
+#: rpi/install.py:116
 msgid "Set security.recoveryHostKey to the trusted recovery medium SSH public key before connecting."
 msgstr ""
 
@@ -3176,7 +3176,7 @@ msgstr ""
 msgid "Target: Proxmox lab {address}; preparing the dedicated data disk and staging directory."
 msgstr ""
 
-#: deployment/cli.py:549
+#: deployment/cli.py:553
 #, python-brace-format
 msgid "Target: {value1}\nPlatform: {value2}"
 msgstr ""
@@ -3197,7 +3197,7 @@ msgstr ""
 msgid "The Hyper-V VM does not match the declared adapter and generation."
 msgstr ""
 
-#: hyperv/manage.py:258
+#: hyperv/manage.py:259
 msgid "The Hyper-V operation timed out. Check the target's status and probe before retrying."
 msgstr ""
 
@@ -3217,11 +3217,11 @@ msgstr ""
 msgid "The LVM group uses another disk."
 msgstr ""
 
-#: libvirt/create.sh:88
+#: libvirt/create.sh:99
 msgid "The MAC address already has a declaration in this network."
 msgstr ""
 
-#: libvirt/create.sh:100
+#: libvirt/create.sh:111
 #, c-format
 msgid "The MAC address is already used by %s."
 msgstr ""
@@ -3335,7 +3335,7 @@ msgstr ""
 msgid "The VM contains unexpected disks; cleanup was stopped."
 msgstr ""
 
-#: libvirt/reset.py:181
+#: libvirt/reset.py:202
 msgid "The VM definition and NVRAM were removed; verifying the disk before removal."
 msgstr ""
 
@@ -3355,7 +3355,7 @@ msgstr ""
 msgid "The VM did not shut down gracefully; the next step was stopped."
 msgstr ""
 
-#: libvirt/reset.py:175
+#: libvirt/reset.py:196
 msgid "The VM did not shut down; nothing will be deleted."
 msgstr ""
 
@@ -3443,7 +3443,7 @@ msgstr ""
 msgid "The VM has snapshots."
 msgstr ""
 
-#: libvirt/reset.py:154
+#: libvirt/reset.py:155
 msgid "The VM has snapshots; refusing removal."
 msgstr ""
 
@@ -3459,7 +3459,7 @@ msgstr ""
 msgid "The VM is missing the declared owner marker."
 msgstr ""
 
-#: libvirt/reset.py:150
+#: libvirt/reset.py:151
 msgid "The VM is not in a supported state."
 msgstr ""
 
@@ -3467,7 +3467,7 @@ msgstr ""
 msgid "The VM is not in the required state for ISO operations."
 msgstr ""
 
-#: libvirt/reset.py:179
+#: libvirt/reset.py:200
 msgid "The VM is not powered off; nothing will be deleted."
 msgstr ""
 
@@ -3589,7 +3589,7 @@ msgstr ""
 msgid "The active system is not the expected pinned system."
 msgstr ""
 
-#: libvirt/reset.py:148
+#: libvirt/reset.py:149
 msgid "The actual image has a different format, capacity, backing image or internal snapshot; refusing reset."
 msgstr ""
 
@@ -3650,7 +3650,7 @@ msgstr ""
 msgid "The build result is missing the expected image: {value1}"
 msgstr ""
 
-#: libvirt/create.sh:49
+#: libvirt/create.sh:60
 #, c-format
 msgid "The built installation ISO is missing: %s"
 msgstr ""
@@ -3685,7 +3685,7 @@ msgstr ""
 msgid "The checksum did not detect the corrupted copy."
 msgstr ""
 
-#: libvirt/create.sh:22
+#: libvirt/create.sh:16 libvirt/create.sh:21
 msgid "The command accepts at most one option."
 msgstr ""
 
@@ -3737,7 +3737,7 @@ msgstr ""
 msgid "The dedicated storageDirectory must be an existing absolute directory outside the drive root."
 msgstr ""
 
-#: libvirt/create.sh:16
+#: libvirt/create.sh:30
 msgid "The default mode only verifies the plan. --apply creates a VM using the selected image or iso method."
 msgstr ""
 
@@ -3789,7 +3789,7 @@ msgstr ""
 msgid "The disk does not belong to the declared storage."
 msgstr ""
 
-#: libvirt/reset.py:192
+#: libvirt/reset.py:213
 msgid "The disk file still exists after removal."
 msgstr ""
 
@@ -3821,7 +3821,7 @@ msgstr ""
 msgid "The disk listing is not a tree; partitions cannot be assigned safely."
 msgstr ""
 
-#: libvirt/create.sh:47
+#: libvirt/create.sh:58
 msgid "The disk name does not match the test VM."
 msgstr ""
 
@@ -4011,7 +4011,7 @@ msgstr ""
 msgid "The installation VM did not boot through UEFI."
 msgstr ""
 
-#: libvirt/provision.py:36
+#: libvirt/provision.py:40
 #, python-brace-format
 msgid "The installation environment is not ready: {value1}"
 msgstr ""
@@ -4045,7 +4045,7 @@ msgstr ""
 msgid "The installer is running. The password is in {path}; verify the installation result separately."
 msgstr ""
 
-#: deployment/portable.py:279
+#: deployment/portable.py:286
 msgid "The iso method creates a new VM with a blank disk; install verifies the installation environment, writes the system and detaches the ISO."
 msgstr ""
 
@@ -4094,7 +4094,7 @@ msgstr ""
 msgid "The loaded writer lacks the expected destination restore guard."
 msgstr ""
 
-#: rpi/disk_install.py:217
+#: rpi/disk_install.py:218
 msgid "The local SSD target manifest is missing."
 msgstr ""
 
@@ -4106,7 +4106,7 @@ msgstr ""
 msgid "The local installation worker requires a private mount namespace."
 msgstr ""
 
-#: rpi/disk_install.py:241
+#: rpi/disk_install.py:256
 msgid "The local installation worker requires root."
 msgstr ""
 
@@ -4166,7 +4166,7 @@ msgstr ""
 msgid "The network has no NAT."
 msgstr ""
 
-#: libvirt/create.sh:78
+#: libvirt/create.sh:89
 msgid "The network is inactive."
 msgstr ""
 
@@ -4187,7 +4187,7 @@ msgstr ""
 msgid "The operational target has findings: {checks}. All checks were read-only."
 msgstr ""
 
-#: deployment/cli.py:568
+#: deployment/cli.py:572
 msgid "The operator creates the VM; prepare the image through offline export."
 msgstr ""
 
@@ -4235,7 +4235,7 @@ msgstr ""
 msgid "The plan changed hypervisor state."
 msgstr ""
 
-#: rpi/disk_install.py:238 rpi/install.py:141
+#: rpi/disk_install.py:241 rpi/install.py:142
 msgid "The plan includes erasing existing partitions; this only happens with --apply."
 msgstr ""
 
@@ -4243,7 +4243,7 @@ msgstr ""
 msgid "The prebuilt image is missing."
 msgstr ""
 
-#: libvirt/create.sh:51
+#: libvirt/create.sh:62
 #, c-format
 msgid "The prebuilt system disk is missing: %s"
 msgstr ""
@@ -4418,11 +4418,11 @@ msgstr ""
 msgid "The storage is a reparse point."
 msgstr ""
 
-#: libvirt/create.sh:64
+#: libvirt/create.sh:75
 msgid "The storage is inactive."
 msgstr ""
 
-#: libvirt/create.sh:67
+#: libvirt/create.sh:78
 msgid "The storage path does not match the manifest."
 msgstr ""
 
@@ -4472,11 +4472,11 @@ msgstr ""
 msgid "The target declaration differs from the running CLI. Run the command again through the current nixberry launcher."
 msgstr ""
 
-#: libvirt/create.sh:70
+#: libvirt/create.sh:81
 msgid "The target disk already exists in storage."
 msgstr ""
 
-#: libvirt/create.sh:73
+#: libvirt/create.sh:84
 msgid "The target disk already exists. It will not be overwritten."
 msgstr ""
 
@@ -4565,7 +4565,7 @@ msgstr ""
 msgid "The target's managed ISO already exists; nothing will be overwritten."
 msgstr ""
 
-#: libvirt/create.sh:60
+#: libvirt/create.sh:71
 msgid "The test VM already exists. It will not be overwritten or rebooted."
 msgstr ""
 
@@ -4577,7 +4577,7 @@ msgstr ""
 msgid "The test name exceeds the CLI limit."
 msgstr ""
 
-#: libvirt/create.sh:82
+#: libvirt/create.sh:93
 msgid "The test network must use NAT."
 msgstr ""
 
@@ -4625,7 +4625,7 @@ msgstr ""
 msgid "The volume did not report a size in bytes."
 msgstr ""
 
-#: libvirt/reset.py:125
+#: libvirt/reset.py:126
 msgid "The volume does not have the dedicated test VM name."
 msgstr ""
 
@@ -4750,7 +4750,7 @@ msgstr ""
 msgid "Unknown RPi security mode."
 msgstr ""
 
-#: rpi/install.py:104
+#: rpi/install.py:105
 msgid "Unknown RPi target."
 msgstr ""
 
@@ -4776,7 +4776,7 @@ msgstr ""
 msgid "Unknown df format: {line}"
 msgstr ""
 
-#: libvirt/create.sh:19
+#: libvirt/create.sh:33
 #, c-format
 msgid "Unknown option: %s"
 msgstr ""
@@ -4869,7 +4869,7 @@ msgstr ""
 msgid "Usage: nixberry export TARGET --output NEW_DIRECTORY."
 msgstr ""
 
-#: libvirt/create.sh:15
+#: libvirt/create.sh:29
 msgid "Usage: nixberry-vm-create [--dry-run|--apply]"
 msgstr ""
 
@@ -4910,7 +4910,7 @@ msgstr ""
 msgid "VM created and booted from the installation ISO."
 msgstr ""
 
-#: libvirt/create.sh:125
+#: libvirt/create.sh:159
 msgid "VM created with a prebuilt disk; install will start and verify it."
 msgstr ""
 
@@ -4959,7 +4959,7 @@ msgstr ""
 msgid "VM {value1}; IP {address}; SSH available."
 msgstr ""
 
-#: deployment/cli.py:563
+#: deployment/cli.py:567
 #, python-brace-format
 msgid "VM: {value1}"
 msgstr ""
@@ -4969,7 +4969,7 @@ msgstr ""
 msgid "VM: {value1}; UUID: {value2}; IP: {address}"
 msgstr ""
 
-#: libvirt/reset.py:160
+#: libvirt/reset.py:161
 #, python-brace-format
 msgid "VM: {value1}; UUID: {value2}; state: {state}"
 msgstr ""
@@ -4982,7 +4982,7 @@ msgstr ""
 msgid "VMware adapters require nat or a named vmnet0–vmnet19 attachment."
 msgstr ""
 
-#: deployment/reset.py:48
+#: deployment/reset.py:49
 msgid "Verified VM removal completed. The instance declaration was preserved."
 msgstr ""
 
@@ -5052,12 +5052,12 @@ msgstr ""
 msgid "When convenient: {command}"
 msgstr ""
 
-#: hyperv/probe.py:83
+#: hyperv/probe.py:84
 #, python-brace-format
 msgid "Windows and Hyper-V discovery did not finish within {seconds} seconds; check host availability."
 msgstr ""
 
-#: hyperv/probe.py:73
+#: hyperv/probe.py:74
 msgid "Windows discovery failed."
 msgstr ""
 
@@ -5065,11 +5065,11 @@ msgstr ""
 msgid "Windows host does not match."
 msgstr ""
 
-#: deployment/portable.py:283
+#: deployment/portable.py:290
 msgid "With --apply, a prebuilt disk is imported; no existing VM is formatted. install starts and verifies the prebuilt system."
 msgstr ""
 
-#: libvirt/provision.py:23
+#: libvirt/provision.py:27
 msgid "With --apply: create the VM and complete the selected deployment method, including verified boot from disk."
 msgstr ""
 
@@ -5109,7 +5109,7 @@ msgstr ""
 msgid "backup.afterUpdate must be a boolean."
 msgstr ""
 
-#: deployment/cli.py:367 deployment/cli.py:555
+#: deployment/cli.py:367 deployment/cli.py:559
 msgid "configured"
 msgstr ""
 
@@ -5137,7 +5137,7 @@ msgstr ""
 msgid "new-* only creates a local declaration; it does not accept these options."
 msgstr ""
 
-#: deployment/cli.py:558 rpi/local-install.py:42
+#: deployment/cli.py:562 rpi/local-install.py:42
 msgid "no"
 msgstr ""
 
@@ -5145,7 +5145,7 @@ msgstr ""
 msgid "prepare-image requires security.mode = luks."
 msgstr ""
 
-#: deployment/portable.py:267
+#: deployment/portable.py:268
 msgid "probe is read-only."
 msgstr ""
 
@@ -5169,7 +5169,7 @@ msgstr ""
 msgid "snapshot-remove requires a full local capture ID from snapshots TARGET."
 msgstr ""
 
-#: deployment/cli.py:591
+#: deployment/cli.py:595
 msgid "ssh does not accept --dry-run; use status to check the state."
 msgstr ""
 
@@ -5181,7 +5181,7 @@ msgstr ""
 msgid "transport must be local or ssh."
 msgstr ""
 
-#: deployment/cli.py:367 deployment/cli.py:555
+#: deployment/cli.py:367 deployment/cli.py:559
 msgid "unconfigured"
 msgstr ""
 
@@ -5193,11 +5193,11 @@ msgstr ""
 msgid "unlock requires security.mode = luks."
 msgstr ""
 
-#: deployment/cli.py:368 deployment/cli.py:44 deployment/cli.py:551
+#: deployment/cli.py:368 deployment/cli.py:44 deployment/cli.py:555
 msgid "unmanaged"
 msgstr ""
 
-#: deployment/cli.py:367 deployment/cli.py:558 rpi/local-install.py:42
+#: deployment/cli.py:367 deployment/cli.py:562 rpi/local-install.py:42
 msgid "yes"
 msgstr ""
 
@@ -5206,7 +5206,7 @@ msgstr ""
 msgid "{actual} (expected {value2})"
 msgstr ""
 
-#: deployment/reset.py:57
+#: deployment/reset.py:58
 #, python-brace-format
 msgid "{error} After interruption or partial removal, inspect status and storage first; the operation will not be retried automatically."
 msgstr ""

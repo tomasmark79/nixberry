@@ -256,6 +256,7 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--apply", action="store_true")
     modes.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     manifest = json.loads(Path(os.environ["NIXBERRY_PORTABLE_MANIFEST"]).read_text())
     from security import validate_manifest
@@ -268,13 +269,19 @@ def main(argv=None):
         print(json.dumps(snapshot(target), ensure_ascii=False, indent=2))
         return 0
     if not args.apply:
-        print(json.dumps({"action": args.action, "target": target, "method": target.get("deploymentMethod", "image"), "imagePath": manifest.get("imagePath"), "isoPath": manifest.get("isoPath"),
-                          "systemPath": manifest["systemPath"], "readOnly": True}, ensure_ascii=False, indent=2))
+        summary = {"action": args.action, "target": target, "method": target.get("deploymentMethod", "image"), "imagePath": manifest.get("imagePath"), "isoPath": manifest.get("isoPath"),
+                   "systemPath": manifest["systemPath"], "readOnly": True}
         if args.action != "install":
             # Real read-only discovery; a missing host returns a concrete error.
-            print(json.dumps(rpc(target, "plan", imageBytes=image_file(manifest).stat().st_size), indent=2))
+            discovery = rpc(target, "plan", imageBytes=image_file(manifest).stat().st_size)
         else:
-            print(json.dumps(snapshot(target), indent=2))
+            discovery = snapshot(target)
+        if args.json:
+            key = "hostPlan" if args.action != "install" else "status"
+            print(json.dumps({**summary, key: discovery}, ensure_ascii=False, indent=2))
+        else:
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+            print(json.dumps(discovery, indent=2))
         if target.get("deploymentMethod", "image") == "iso":
             info(_("The iso method creates a new VM with a blank disk; install verifies the installation environment, writes the system and detaches the ISO."))
             if args.action == "install":

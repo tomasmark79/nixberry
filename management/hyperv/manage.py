@@ -238,6 +238,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--apply", action="store_true")
     modes.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     spec = json.loads(Path(os.environ["NIXBERRY_HYPERV_MANIFEST"]).read_text())
     if spec.get("security", {}).get("mode", "none") != "none":

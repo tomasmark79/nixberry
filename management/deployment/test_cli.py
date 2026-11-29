@@ -693,8 +693,27 @@ class DispatchChecks(unittest.TestCase):
                 self.assertIn("--dry-run", command)
                 self.assertNotIn("--apply", command)
                 self.assertEqual(command[-3:], ["--address", "192.168.79.229", "--erase-existing"])
+                MAIN(["plan", "nixberry", "--address", "192.168.79.229", "--erase-existing", "--json"])
+                self.assertIn("--json", run.call_args.args[0])
+                MAIN(["plan", "nixberry", "--local-disk", "/dev/disk/by-id/usb-TEST", "--json"])
+                self.assertEqual(run.call_args.args[0][3], "path:/recipe#nixberryRpiDiskTools.nixberry")
+                self.assertIn("--json", run.call_args.args[0])
                 MAIN(["reproduce", "nixberry", "--apply"])
                 self.assertIn("--apply", run.call_args.args[0])
+
+    def test_probe_plan_and_reset_forward_json_to_vm_tools(self):
+        fixture = {"test": {"host": "linux", "backend": "libvirt", "allowReset": True,
+                            "spec": {"name": "test"},
+                            "commands": {"probe": "/tools/probe", "provision": "/tools/provision", "reset": "/tools/reset"}}}
+        with patch("pathlib.Path.read_text", return_value=json.dumps(fixture)), \
+                patch("subprocess.run", return_value=Mock(returncode=0)) as run, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(MAIN(["probe", "test", "--json"]), 0)
+            self.assertEqual(run.call_args.args[0], ["/tools/probe", "--json"])
+            self.assertEqual(MAIN(["plan", "test", "--json"]), 0)
+            self.assertEqual(run.call_args.args[0], ["/tools/provision", "--dry-run", "--json"])
+            self.assertEqual(MAIN(["reset", "test", "--json"]), 0)
+            self.assertEqual(run.call_args.args[0], ["/tools/reset", "--dry-run", "--json"])
 
 
 if __name__ == "__main__":

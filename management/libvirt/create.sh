@@ -8,20 +8,31 @@ fi
 export LC_ALL=C
 
 mode=dry-run
-case "${1:---dry-run}" in
-  --dry-run) ;;
-  --apply) mode=apply ;;
-  --help)
-    nb_help 'Usage: nixberry-vm-create [--dry-run|--apply]'
-    nb_help 'The default mode only verifies the plan. --apply creates a VM using the selected image or iso method.'
-    exit 0
-    ;;
-  *) nb_error 'Unknown option: %s' "$1"; exit 2 ;;
-esac
-if (( $# > 1 )); then
-  nb_error 'The command accepts at most one option.'
-  exit 2
-fi
+mode_set=0
+json_output=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run)
+      if (( mode_set )); then nb_error 'The command accepts at most one option.'; exit 2; fi
+      mode=dry-run
+      mode_set=1
+      ;;
+    --apply)
+      if (( mode_set )); then nb_error 'The command accepts at most one option.'; exit 2; fi
+      mode=apply
+      mode_set=1
+      ;;
+    --json)
+      json_output=1
+      ;;
+    --help)
+      nb_help 'Usage: nixberry-vm-create [--dry-run|--apply]'
+      nb_help 'The default mode only verifies the plan. --apply creates a VM using the selected image or iso method.'
+      exit 0
+      ;;
+    *) nb_error 'Unknown option: %s' "$arg"; exit 2 ;;
+  esac
+done
 
 value() { jq -er ".$1" "$NIXBERRY_MANIFEST"; }
 uri=$(value uri)
@@ -110,6 +121,29 @@ done <<< "$adapters"
 nb_info 'Method: %s; ISO: %s; disk image: %s' "$method" "$iso" "$image"
 if [[ "$mode" == dry-run ]]; then
   nb_success 'Checks passed. No disk or VM was created.'
+  if (( json_output )); then
+    jq '{
+      backend: "libvirt",
+      mode: "plan",
+      readOnly: true,
+      verified: true,
+      uri: .uri,
+      name: .name,
+      uuid: .uuid,
+      storagePool: .storagePool,
+      storageDirectory: .storageDirectory,
+      volume: .volume,
+      diskPath: .diskPath,
+      diskGiB: .diskGiB,
+      network: .network,
+      mac: .mac,
+      networkAdapters: (.networkAdapters // [{mac: .mac, network: .network}]),
+      deploymentMethod: .deploymentMethod,
+      isoPath: (.isoPath // null),
+      imagePath: (.imagePath // null),
+      machine: .machine
+    }' "$NIXBERRY_MANIFEST"
+  fi
   exit 0
 fi
 

@@ -55,6 +55,7 @@ def main():
     parser = ArgumentParser(description=_("Discover Windows and Hyper-V over SSH without changing the host or VMs."))
     parser.add_argument("--status-only", action="store_true", help=_("Only report selected VM status without inspecting disks or snapshots"))
     parser.add_argument("--vm-name", action="append", help=_("VM name for fast status; repeatable"))
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     spec = json.loads(Path(os.environ["NIXBERRY_HYPERV_SPEC"]).read_text())
     if args.status_only:

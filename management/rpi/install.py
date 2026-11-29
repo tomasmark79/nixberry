@@ -98,6 +98,7 @@ def main():
     modes.add_argument("--stage", action="store_true", help=_("Only transfer outputs to the Nix store, without installation"))
     modes.add_argument("--apply", action="store_true")
     parser.add_argument("--erase-existing", action="store_true", help=_("Include erasing unmounted partitions in the plan; only executed with --apply"))
+    parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     require(not (args.erase_existing and args.stage), _("--erase-existing cannot be combined with --stage."))
     targets = json.loads(Path(os.environ["NIXBERRY_RPI_TARGETS"]).read_text())
@@ -139,6 +140,23 @@ def main():
             info(_("Installation plan verified; nothing was changed."))
             if args.erase_existing:
                 warning(_("The plan includes erasing existing partitions; this only happens with --apply."))
+            if args.json:
+                print(json.dumps({
+                    "backend": "rpi",
+                    "mode": "plan",
+                    "target": args.target,
+                    "address": address,
+                    "hostname": snapshot["hostname"],
+                    "serial": snapshot["serial"],
+                    "diskDevice": target["diskDevice"],
+                    "diskSerial": target["diskSerial"],
+                    "root": snapshot["root"],
+                    "systemPath": target["systemPath"],
+                    "eraseExisting": bool(args.erase_existing),
+                    "encrypted": encrypted,
+                    "readOnly": True,
+                    "verified": True,
+                }, ensure_ascii=False, indent=2))
             return
 
         environment = os.environ | {"NIX_SSHOPTS": shlex.join(options)}
