@@ -4,6 +4,7 @@ import copy
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -237,6 +238,36 @@ class SecurityTests(unittest.TestCase):
                     cli.main(["prepare-image", "vm-demo-test", "--dry-run"])
                 self.assertEqual(error.exception.code, 2)
                 prepare.assert_not_called()
+
+    def test_prepare_isolates_disk_tools_from_host_library_paths(self):
+        recipe = self.root / "recipe"
+        recipe.mkdir()
+
+        def run(command, **kwargs):
+            if command[0] == "ssh-keygen":
+                Path(command[-1] + ".pub").write_text("ssh-ed25519 TESTKEY")
+            elif command[0] == "/builder":
+                self.assertNotIn("LD_LIBRARY_PATH", kwargs["env"].keys())
+                self.assertEqual(kwargs["env"]["TMPDIR"], str(self.root))
+                (kwargs["cwd"] / "system.qcow2").write_bytes(b"disk")
+            elif command[0] == "qemu-img":
+                self.assertNotIn("LD_LIBRARY_PATH", kwargs["env"].keys())
+                Path(command[-1]).write_bytes(b"converted disk")
+            else:
+                self.fail(f"Unexpected command: {command}")
+
+        with patch.dict(os.environ, {"LD_LIBRARY_PATH": "/incompatible/host/libraries"}), \
+                patch("updater.freeze_recipe", return_value=recipe), \
+                patch("security.read_password", return_value=b"test-only-passphrase"), \
+                patch("security.secret_directory", return_value=contextlib.nullcontext(self.root)), \
+                patch("security.subprocess.check_output", side_effect=["/builder", "/nix/store/expected-system"] * len(FORMATS)), \
+                patch("security.subprocess.run", side_effect=run):
+            for backend, extension in FORMATS.items():
+                with self.subTest(backend=backend):
+                    destination = self.root / backend
+                    prepare_image(recipe, "vm-demo-test", {**self.target, "backend": backend}, destination)
+                    self.assertTrue((destination / f"system.{extension}").is_file())
+                    self.assertEqual(os.environ["LD_LIBRARY_PATH"], "/incompatible/host/libraries")
 
     def test_password_inside_recipe_is_rejected_before_source_capture(self):
         recipe = self.root / "recipe"

@@ -230,6 +230,9 @@ def prepare_image(recipe, name, target, destination, *, key_file=None, dry_run=F
         builder = subprocess.check_output(command, text=True).strip()
         system = subprocess.check_output(["nix", "eval", "--raw", "--no-write-lock-file",
             recipe_uri(frozen) + "#nixberrySystems." + name + ".config.system.build.toplevel.outPath"], text=True).strip()
+        # QEMU must use the libraries from its own Nix closure.
+        environment = os.environ.copy()
+        environment.pop("LD_LIBRARY_PATH", None)
         destination.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".nixberry-encrypted-", dir=destination.parent) as staging:
             staging = Path(staging)
@@ -241,10 +244,9 @@ def prepare_image(recipe, name, target, destination, *, key_file=None, dry_run=F
                 host_key = secrets / "ssh_host_ed25519_key"
                 subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-C", "nixberry-initrd",
                                 "-N", "", "-f", str(host_key)], check=True)
-                environment = {**os.environ, "TMPDIR": str(secrets)}
                 subprocess.run([builder, "--pre-format-files", str(key), "/run/nixberry/luks-password",
                     "--post-format-files", str(host_key), "/etc/secrets/initrd/ssh_host_ed25519_key"],
-                    cwd=staging, env=environment, check=True, stdout=subprocess.DEVNULL)
+                    cwd=staging, env={**environment, "TMPDIR": str(secrets)}, check=True, stdout=subprocess.DEVNULL)
                 public_key = host_key.with_suffix(".pub").read_text().strip()
             source = staging / "system.qcow2"
             extension = FORMATS[target["backend"]]
@@ -253,7 +255,7 @@ def prepare_image(recipe, name, target, destination, *, key_file=None, dry_run=F
                 conversion = ["qemu-img", "convert", "-f", "qcow2", "-O", extension]
                 if extension == "vmdk":
                     conversion += ["-o", "subformat=monolithicSparse"]
-                subprocess.run([*conversion, str(source), str(output)], check=True)
+                subprocess.run([*conversion, str(source), str(output)], env=environment, check=True)
                 source.unlink()
             output.chmod(0o600)
             metadata = {"binding": binding(target), "systemPath": system,

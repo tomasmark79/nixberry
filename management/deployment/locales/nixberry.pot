@@ -1058,7 +1058,7 @@ msgstr ""
 msgid "Disallowed SSH account."
 msgstr ""
 
-#: deployment/portable.py:37 deployment/runtime.py:295 deployment/security.py:322
+#: deployment/portable.py:37 deployment/runtime.py:295 deployment/security.py:324
 msgid "Disallowed SSH host or account."
 msgstr ""
 
@@ -1231,7 +1231,7 @@ msgstr ""
 msgid "Encrypted image preparation requires a writable tmpfs for temporary secrets."
 msgstr ""
 
-#: deployment/security.py:265
+#: deployment/security.py:267
 msgid "Encrypted image prepared. Keep the passphrase separately; verify a complete locked boot and remote unlock before relying on it."
 msgstr ""
 
@@ -2977,7 +2977,7 @@ msgstr ""
 msgid "Set security.imageDirectory to the prepared encrypted image directory."
 msgstr ""
 
-#: deployment/security.py:289
+#: deployment/security.py:291
 msgid "Set security.initrdHostKey to the trusted RPi boot SSH public key before unlocking."
 msgstr ""
 
@@ -3087,7 +3087,7 @@ msgstr ""
 msgid "Specify one of these options: {arguments}"
 msgstr ""
 
-#: deployment/cli.py:447 deployment/security.py:298
+#: deployment/cli.py:447 deployment/security.py:300
 msgid "Specify the early-boot VM IP address with unlock TARGET --address IP."
 msgstr ""
 
@@ -3913,7 +3913,7 @@ msgstr ""
 msgid "The effective writer conditions do not contain the required restore guard."
 msgstr ""
 
-#: deployment/security.py:346
+#: deployment/security.py:348
 msgid "The encrypted VM's boot is not verified. If it is waiting for a passphrase, run unlock TARGET --address IP in a terminal, then repeat install --apply."
 msgstr ""
 
@@ -4661,7 +4661,7 @@ msgstr ""
 msgid "The unlock SSH port must be between 1 and 65535."
 msgstr ""
 
-#: deployment/security.py:303
+#: deployment/security.py:305
 msgid "The unlock address must identify the guest, not the hypervisor or management router."
 msgstr ""
 
@@ -4863,7 +4863,7 @@ msgstr ""
 msgid "Unknown volume list line: {line}"
 msgstr ""
 
-#: deployment/security.py:347
+#: deployment/security.py:349
 msgid "Unlocking the encrypted VM through its pinned early-boot SSH identity…"
 msgstr ""
 
@@ -4949,7 +4949,7 @@ msgstr ""
 msgid "Use a single-line LUKS passphrase of 16 to 4096 bytes."
 msgstr ""
 
-#: deployment/security.py:301
+#: deployment/security.py:303
 msgid "Use an IPv4 or unscoped IPv6 guest address."
 msgstr ""
 
@@ -5261,7 +5261,7 @@ msgstr ""
 msgid "unknown"
 msgstr ""
 
-#: deployment/security.py:284
+#: deployment/security.py:286
 msgid "unlock requires security.mode = luks."
 msgstr ""
 
