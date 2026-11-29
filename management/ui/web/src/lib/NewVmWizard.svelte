@@ -24,6 +24,8 @@
   let filesystem = $state("ext4");
   let security = $state("none");
 
+  let optionsLoaded = $state(false);
+  let optionsError = $state("");
   let previewLoading = $state(false);
   let previewError = $state("");
   let previewData = $state(null);
@@ -35,15 +37,19 @@
   let backendHosts = $derived(options.hostsByBackend?.[backend] || []);
 
   async function loadOptions() {
+    optionsLoaded = false;
+    optionsError = "";
     try {
       const data = await apiJson("/api/scaffold/options", { lang });
       options = data;
+      optionsLoaded = true;
       if (!data.configurations.includes(configuration)) {
         configuration = data.configurations[0] || "default";
       }
       syncDefaultHost();
     } catch (err) {
-      previewError = err.message || String(err);
+      optionsError = err.message || String(err);
+      previewError = optionsError;
     }
   }
 
@@ -206,7 +212,15 @@
               {#if !offline}
                 <div class="col-span-2 flex flex-col gap-1">
                   <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-host">Host (hosts.local.nix)</label>
-                  {#if backendHosts.length}
+                  {#if optionsError}
+                    <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--red-soft); color: var(--red); border-color: rgba(248, 113, 113, 0.4);">
+                      Nepodařilo se načíst hosty ze serveru ({optionsError}) — zkontroluj, že běží <span class="mono">./nixberry ui</span> na stejném portu.
+                    </div>
+                  {:else if !optionsLoaded}
+                    <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--bg); border-color: var(--border); color: var(--text-muted);">
+                      Načítám deklarované hosty z <span class="mono">hosts.nix</span>…
+                    </div>
+                  {:else if backendHosts.length}
                     <select
                       id="wiz-host"
                       bind:value={host}

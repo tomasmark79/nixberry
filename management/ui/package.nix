@@ -33,7 +33,10 @@ let
 in
 pkgs.writeShellApplication {
   name = "nixberry-ui";
-  runtimeInputs = [ pkgs.python3 ];
+  runtimeInputs = [
+    pkgs.python3
+    pkgs.nix
+  ];
   text = ''
     export PYTHONPATH=${backend}
     export NIXBERRY_VERSION=${pkgs.lib.escapeShellArg version}
