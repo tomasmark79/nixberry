@@ -155,7 +155,7 @@ class DiffChecks(unittest.TestCase):
         ]
         nvd_text = (
             "<<< /tmp/running\n>>> /tmp/recipe\nVersion changes:\n"
-            "[U.] #1  openssl  3.0.1 -> 3.0.2\n"
+            "[U*] #1  openssl  3.0.1 -> 3.0.2\n"
             "[A.] #2  jq  1.7.1\n"
         )
         self.run.return_value = Mock(returncode=0, stdout=nvd_text)
@@ -170,7 +170,7 @@ class DiffChecks(unittest.TestCase):
         self.assertEqual(data["closureSize"], {"running": 1000, "recipe": 1250, "delta": 250})
         self.assertEqual(data["output"], nvd_text)
         self.assertEqual(data["changes"], [
-            {"status": "U.", "index": 1, "name": "openssl", "versions": "3.0.1 -> 3.0.2"},
+            {"status": "U*", "index": 1, "name": "openssl", "versions": "3.0.1 -> 3.0.2"},
             {"status": "A.", "index": 2, "name": "jq", "versions": "1.7.1"},
         ])
 

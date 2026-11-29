@@ -46,7 +46,7 @@ printf '%s\n%s\n%s\n%s\n%s\0' "$previous" "$previous_resolved" "$current" "$curr
 exec /run/current-system/sw/bin/nvd --color never diff "$previous" "$current"
 '''
 
-NVD_CHANGE_LINE = re.compile(r"^\[([A-Za-z.+-]+)\]\s+#(\d+)\s+(\S+)\s+(.*)$")
+NVD_CHANGE_LINE = re.compile(r"^\[([A-Za-z.*+-]+)\]\s+#(\d+)\s+(\S+)\s+(.*)$")
 
 
 def parse_nvd_changes(output):

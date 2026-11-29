@@ -17,7 +17,7 @@ _nixberry_complete() {
     local -a actions=(
         list show status ssh probe plan create install provision reset
         new-libvirt-vm new-hyperv-vm new-proxmox-vm new-virtualbox-vm new-vmware-vm
-        reproduce verify update diff diffg export doctor cleanup prepare-image unlock
+        reproduce verify update diff diffg export doctor cleanup prepare-image unlock ui
         snapshot snapshots snapshot-remove snapshot-resume
         backup backups verify-backup restore recover-source backup-prune backup-schedule
         backup-check backup-monitor
@@ -38,7 +38,7 @@ _nixberry_complete() {
             --from) backup_source=${COMP_WORDS[i+1]-}; used[$word]=1; skip_value=1; continue ;;
             --backup-access) backup_access=${COMP_WORDS[i+1]-}; used[$word]=1; skip_value=1; continue ;;
             --backup-access=*) backup_access=${word#*=}; used[--backup-access]=1; continue ;;
-            --host|--ssh|--output|--address|--local-disk|--artifact-root|--method|--configuration|--security|--filesystem|--key-file|--initrd-key-file|--snapshot|--max-age-seconds)
+            --host|--ssh|--output|--address|--local-disk|--artifact-root|--method|--configuration|--security|--filesystem|--key-file|--initrd-key-file|--snapshot|--max-age-seconds|--port|--recipe)
                 used[$word]=1; skip_value=1; continue ;;
             -*) used[${word%%=*}]=1; continue ;;
         esac
@@ -145,6 +145,7 @@ _nixberry_complete() {
             prepare-image) options+=(--output --key-file) ;;
             unlock) options+=(--address) ;;
             cleanup) options+=(--artifact-root) ;;
+            ui) options+=(--port --no-open --recipe) ;;
         esac
         if [[ $action == plan || $action == reproduce ]] && [[ -n $target ]] &&
             [[ -f $recipe/machines/rpi/$target.nix ]]; then
@@ -177,7 +178,7 @@ _nixberry_complete() {
         done
     else
         case $action in
-            new-*) return 0 ;;
+            new-*|ui) return 0 ;;
         esac
         case $action in
             list|show|export|status|doctor) ;;

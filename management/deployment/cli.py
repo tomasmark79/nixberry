@@ -353,6 +353,11 @@ def main(argv=None):
         else:
             cleanup_table(report)
         return int(failed(report))
+    if args.action == "ui":
+        recipe = os.environ.get("NIXBERRY_RECIPE")
+        if not recipe or not (Path(recipe) / "flake.nix").is_file():
+            parser.error(_("Run the operation through the nixberry launcher with a complete project recipe."))
+        return subprocess.run(["nix", "run", "--no-write-lock-file", recipe_uri(recipe) + "#nixberry-ui"], check=False).returncode
     if args.action == "list":
         if args.target or args.apply or args.dry_run:
             parser.error(_("list does not accept a target or write mode."))

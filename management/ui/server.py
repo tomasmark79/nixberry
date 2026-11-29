@@ -3,9 +3,7 @@
 
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
-from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -18,9 +16,14 @@ import shlex
 import subprocess
 import sys
 import threading
-import time
 from urllib.parse import parse_qs, urlparse
 import webbrowser
+
+_DEPLOYMENT_DIR = Path(__file__).resolve().parents[1] / "deployment"
+if _DEPLOYMENT_DIR.is_dir() and str(_DEPLOYMENT_DIR) not in sys.path:
+    sys.path.insert(0, str(_DEPLOYMENT_DIR))
+
+from messages import _, ArgumentParser, error as report_error, info
 
 TARGET_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
 
@@ -118,17 +121,22 @@ class Job:
 
     def finish(self, exit_code: int, stdout_text: str, error: str | None = None) -> None:
         parsed = None
+        parse_error = error
         if stdout_text.strip():
             try:
                 parsed = json.loads(stdout_text)
             except json.JSONDecodeError:
                 parsed = None
+                if exit_code == 0 and parse_error is None:
+                    parse_error = "Invalid JSON output received from CLI."
+        elif exit_code == 0 and parse_error is None:
+            parse_error = "Empty JSON output received from CLI."
         with self._lock:
             self.exit_code = exit_code
             self.stdout_text = stdout_text
             self.result = parsed
-            self.error = error
-            self.status = "ok" if exit_code == 0 and error is None else "error"
+            self.error = parse_error
+            self.status = "ok" if exit_code == 0 and parse_error is None else "error"
             self.finished_at = datetime.now(timezone.utc).isoformat()
             payload = self.detail()
             subs = list(self._subscribers)
@@ -237,7 +245,6 @@ def make_handler(runner: NixBerryRunner):
         protocol_version = "HTTP/1.1"
 
         def log_message(self, format: str, *args) -> None:
-            # Keep terminal output quiet unless debugging.
             if os.environ.get("NIXBERRY_UI_DEBUG"):
                 super().log_message(format, *args)
 
@@ -245,26 +252,18 @@ def make_handler(runner: NixBerryRunner):
             host = (self.headers.get("Host") or "").split(":", 1)[0].strip().lower()
             return host in ALLOWED_HOSTS
 
-        def _extract_token(self, parsed_url) -> str | None:
+        def _extract_token(self, parsed_url, *, allow_query: bool = False) -> str | None:
             auth = self.headers.get("Authorization", "")
             if auth.startswith("Bearer "):
                 return auth[7:].strip()
-            cookie_header = self.headers.get("Cookie", "")
-            if cookie_header:
-                jar = cookies.SimpleCookie()
-                try:
-                    jar.load(cookie_header)
-                    if "nixberry_ui_token" in jar:
-                        return jar["nixberry_ui_token"].value
-                except cookies.CookieError:
-                    pass
-            qs = parse_qs(parsed_url.query)
-            if "token" in qs and qs["token"]:
-                return qs["token"][0]
+            if allow_query:
+                qs = parse_qs(parsed_url.query)
+                if "token" in qs and qs["token"]:
+                    return qs["token"][0]
             return None
 
-        def _authorized(self, parsed_url) -> bool:
-            provided = self._extract_token(parsed_url)
+        def _authorized(self, parsed_url, *, allow_query: bool = False) -> bool:
+            provided = self._extract_token(parsed_url, allow_query=allow_query)
             return bool(provided and secrets.compare_digest(provided, runner.token))
 
         def _send_json(self, status: int, payload: object) -> None:
@@ -287,7 +286,7 @@ def make_handler(runner: NixBerryRunner):
         def _serve_static(self, rel_path: str) -> None:
             clean = rel_path.lstrip("/") or "index.html"
             candidate = (runner.dist_dir / clean).resolve()
-            if not str(candidate).startswith(str(runner.dist_dir)) or not candidate.is_file():
+            if not candidate.is_relative_to(runner.dist_dir) or not candidate.is_file():
                 candidate = runner.dist_dir / "index.html"
             if not candidate.is_file():
                 self._send_text(503, "NixBerry UI static bundle not built yet (missing dist/index.html).")
@@ -295,7 +294,11 @@ def make_handler(runner: NixBerryRunner):
             mime, _ = mimetypes.guess_type(str(candidate))
             body = candidate.read_bytes()
             self.send_response(200)
-            self.send_header("Content-Type", (mime or "application/octet-stream") + ("; charset=utf-8" if (mime or "").startswith("text/") or mime == "application/javascript" else ""))
+            self.send_header(
+                "Content-Type",
+                (mime or "application/octet-stream")
+                + ("; charset=utf-8" if (mime or "").startswith("text/") or mime == "application/javascript" else ""),
+            )
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-cache" if candidate.name == "index.html" else "public, max-age=3600")
             self.end_headers()
@@ -313,25 +316,16 @@ def make_handler(runner: NixBerryRunner):
             parsed = urlparse(self.path)
             qs = parse_qs(parsed.query)
 
-            # First visit with ?token=... sets HttpOnly cookie and strips token from URL.
-            if not parsed.path.startswith("/api/") and "token" in qs:
-                provided = qs["token"][0]
-                if secrets.compare_digest(provided, runner.token):
-                    self.send_response(302)
-                    self.send_header("Set-Cookie", f"nixberry_ui_token={runner.token}; HttpOnly; SameSite=Strict; Path=/")
-                    self.send_header("Location", parsed.path or "/")
-                    self.send_header("Content-Length", "0")
-                    self.end_headers()
-                    return
-                self._send_text(401, "Invalid session token.")
-                return
-
-            if not self._authorized(parsed):
-                self._send_text(401, "Unauthorized. Open the tokenized URL printed by nixberry-ui.")
-                return
-
+            # Static SPA assets contain no inventory data; the browser reads the
+            # origin-scoped token from ?token= into sessionStorage and sends it
+            # via Authorization: Bearer on /api/* requests.
             if not parsed.path.startswith("/api/"):
                 self._serve_static(parsed.path)
+                return
+
+            m_events = re.fullmatch(r"/api/jobs/(job-\d+)/events", parsed.path)
+            if not self._authorized(parsed, allow_query=bool(m_events)):
+                self._send_text(401, "Unauthorized. Open the tokenized URL printed by nixberry-ui.")
                 return
 
             lang = self._lang(parsed)
@@ -375,7 +369,6 @@ def make_handler(runner: NixBerryRunner):
                 self._send_json(200, {"jobs": runner.list_jobs()})
                 return
 
-            m_events = re.fullmatch(r"/api/jobs/(job-\d+)/events", parsed.path)
             if m_events:
                 job = runner.get_job(m_events.group(1))
                 if job is None:
@@ -509,21 +502,38 @@ def create_server(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Start the local read-only NixBerry Mission Control UI.")
-    parser.add_argument("--recipe", default=os.environ.get("NIXBERRY_RECIPE") or os.getcwd(),
-                        help="Path to the NixBerry recipe directory (defaults to NIXBERRY_RECIPE or cwd)")
-    parser.add_argument("--port", type=int, default=0,
-                        help="Loopback TCP port on 127.0.0.1 (0 picks a free port)")
-    parser.add_argument("--dist", default=os.environ.get("NIXBERRY_UI_DIST") or str(Path(__file__).resolve().parent / "web" / "dist"),
-                        help="Directory containing the built static SPA bundle")
-    parser.add_argument("--cli", default=os.environ.get("NIXBERRY_UI_CLI"),
-                        help="Override nixberry CLI command")
-    parser.add_argument("--no-open", action="store_true", help="Do not open the browser automatically")
+    parser = ArgumentParser(description=_("Start the local read-only NixBerry Mission Control UI."))
+    parser.add_argument(
+        "--recipe",
+        default=os.environ.get("NIXBERRY_RECIPE") or os.getcwd(),
+        help=_("Path to the NixBerry recipe directory (defaults to NIXBERRY_RECIPE or cwd)"),
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help=_("Loopback TCP port on 127.0.0.1 (0 picks a free port)"),
+    )
+    parser.add_argument(
+        "--dist",
+        default=os.environ.get("NIXBERRY_UI_DIST") or str(Path(__file__).resolve().parent / "web" / "dist"),
+        help=_("Directory containing the built static SPA bundle"),
+    )
+    parser.add_argument(
+        "--cli",
+        default=os.environ.get("NIXBERRY_UI_CLI"),
+        help=_("Override nixberry CLI command"),
+    )
+    parser.add_argument(
+        "--no-open",
+        action="store_true",
+        help=_("Do not open the browser automatically"),
+    )
     args = parser.parse_args(argv)
 
     recipe = Path(args.recipe).resolve()
     if not (recipe / "flake.nix").is_file():
-        print(f"[nixberry-ui] Not a NixBerry recipe directory (missing flake.nix): {recipe}", file=sys.stderr)
+        report_error(_("Not a NixBerry recipe directory (missing flake.nix): {recipe}"), recipe=recipe)
         return 1
 
     server, runner = create_server(
@@ -534,15 +544,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/?token={runner.token}"
-    print(f"[nixberry-ui] Recipe: {recipe}", file=sys.stderr)
-    print(f"[nixberry-ui] Listening on 127.0.0.1:{actual_port} (read-only Phase 1)", file=sys.stderr)
-    print(f"[nixberry-ui] Open: {url}", file=sys.stderr, flush=True)
+    info(_("Recipe: {recipe}"), recipe=recipe)
+    info(_("Listening on 127.0.0.1:{port} (read-only Phase 1)"), port=actual_port)
+    info(_("Open: {url}"), url=url)
     if not args.no_open:
         threading.Timer(0.3, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\n[nixberry-ui] Shutting down.", file=sys.stderr)
+        info(_("Shutting down."))
     finally:
         server.server_close()
     return 0

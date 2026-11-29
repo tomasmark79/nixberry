@@ -27,6 +27,8 @@ elif args == ["show", "broucek", "--json"]:
 elif args == ["doctor", "broucek", "--json"]:
     print("[fake] checking storage", file=sys.stderr, flush=True)
     print(json.dumps({"broucek": {"checks": [{"name": "identity", "level": "ok", "message": "ok"}]}}))
+elif args == ["verify", "broucek", "--json"]:
+    print("not valid json")
 else:
     print(json.dumps({"args": args, "lang": lang}))
 """
@@ -45,6 +47,9 @@ class ServerChecks(unittest.TestCase):
         dist = root / "dist"
         dist.mkdir()
         (dist / "index.html").write_text("<!doctype html><title>NixBerry UI</title>")
+        sibling = root / "dist-secret"
+        sibling.mkdir()
+        (sibling / "leak.txt").write_text("SECRET")
         self.token = "test-secret-token"
         self.httpd, self.runner = ui_server.create_server(
             root, cli_bin=[sys.executable, str(cli)], dist_dir=dist, port=0, token=self.token
@@ -68,9 +73,24 @@ class ServerChecks(unittest.TestCase):
         with self.assertRaises(HTTPError) as ctx:
             self._req("/api/targets")
         self.assertEqual(ctx.exception.code, 401)
+        ctx.exception.close()
+        with self.assertRaises(HTTPError) as ctx:
+            self._req(f"/api/targets?token={self.token}")
+        self.assertEqual(ctx.exception.code, 401)
+        ctx.exception.close()
         with self.assertRaises(HTTPError) as ctx:
             self._req("/api/targets", token=self.token, host="evil.example")
         self.assertEqual(ctx.exception.code, 403)
+        ctx.exception.close()
+
+    def test_static_files_do_not_set_cookies_or_escape_dist_prefix(self):
+        with self._req(f"/?token={self.token}") as resp:
+            self.assertIsNone(resp.headers.get("Set-Cookie"))
+            self.assertIn("NixBerry UI", resp.read().decode("utf-8"))
+        with self._req("/../dist-secret/leak.txt") as resp:
+            body = resp.read().decode("utf-8")
+            self.assertNotIn("SECRET", body)
+            self.assertIn("NixBerry UI", body)
 
     def test_targets_status_and_show_return_json(self):
         with self._req("/api/targets", token=self.token) as resp:
@@ -91,20 +111,30 @@ class ServerChecks(unittest.TestCase):
             with self.assertRaises(HTTPError) as ctx:
                 self._req(path, method="POST", token=self.token)
             self.assertEqual(ctx.exception.code, 403)
+            ctx.exception.close()
         with self.assertRaises(HTTPError) as ctx:
             self._req("/api/targets/bad;name/run/doctor", method="POST", token=self.token)
         self.assertEqual(ctx.exception.code, 400)
+        ctx.exception.close()
 
     def test_job_streams_stderr_and_done_json_over_sse(self):
         with self._req("/api/targets/broucek/run/doctor?lang=cs", method="POST", token=self.token) as resp:
             self.assertEqual(resp.status, 202)
             job = json.loads(resp.read())
-        with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
+        with self._req(f"/api/jobs/{job['id']}/events?token={self.token}") as resp:
             stream = resp.read().decode("utf-8")
         self.assertIn("event: stderr", stream)
         self.assertIn("lang=cs", stream)
         self.assertIn("event: done", stream)
         self.assertIn('"identity"', stream)
+
+    def test_invalid_json_with_zero_exit_marks_job_as_error(self):
+        with self._req("/api/targets/broucek/run/verify", method="POST", token=self.token) as resp:
+            job = json.loads(resp.read())
+        with self._req(f"/api/jobs/{job['id']}/events?token={self.token}") as resp:
+            stream = resp.read().decode("utf-8")
+        self.assertIn('"status": "error"', stream)
+        self.assertIn("Invalid JSON output", stream)
 
 
 if __name__ == "__main__":
