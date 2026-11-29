@@ -12,6 +12,7 @@
   --text-muted: #8f9bb3;
   --text-dim: #637089;
   --accent: #5b8cff;
+  --accent-hover: #4a7cf2;
   --accent-soft: rgba(91, 140, 255, 0.14);
   --green: #34d399;
   --green-soft: rgba(52, 211, 153, 0.14);
@@ -37,6 +38,7 @@
   --text-muted: #4b5563;
   --text-dim: #6b7280;
   --accent: #2563eb;
+  --accent-hover: #1d4ed8;
   --accent-soft: rgba(37, 99, 235, 0.1);
   --green: #059669;
   --green-soft: rgba(5, 150, 105, 0.11);
@@ -99,12 +101,12 @@ body,
   transition: background 0.12s, border-color 0.12s, opacity 0.12s;
   white-space: nowrap;
 }
-.btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-strong); }
+.btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #ffffff; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--text-muted); }
-.btn.ghost:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+.btn.ghost:hover:not(:disabled) { background: var(--bg-hover); border-color: transparent; color: var(--text); }
 
 .card {
   background: var(--bg-panel);
