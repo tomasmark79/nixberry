@@ -44,10 +44,59 @@
   let backupMaxAgeSeconds = $state("129600");
 
   // Command & Log Drawer
+  const DRAWER_HEIGHT_STORAGE_KEY = "nixberry_ui_drawer_height";
   let drawerOpen = $state(false);
   let drawerView = $state("stderr");
+  let drawerHeight = $state(240);
+  let drawerResizing = $state(false);
+  let drawerAutoFollow = $state(true);
+  let drawerLogEl = $state(null);
   let jobs = $state([]);
   let selectedJobId = $state(null);
+
+  $effect(() => {
+    if (!drawerOpen || !drawerLogEl || !drawerAutoFollow) return;
+    void [drawerView, activeJob?.id, activeJob?.stderr, activeJob?.stdout];
+    queueMicrotask(() => {
+      if (drawerLogEl && drawerAutoFollow) {
+        drawerLogEl.scrollTop = drawerLogEl.scrollHeight;
+      }
+    });
+  });
+
+  function onDrawerLogScroll() {
+    if (!drawerLogEl) return;
+    const distanceFromBottom = drawerLogEl.scrollHeight - drawerLogEl.scrollTop - drawerLogEl.clientHeight;
+    drawerAutoFollow = distanceFromBottom <= 36;
+  }
+
+  function startDrawerResize(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    drawerResizing = true;
+    const maxHeight = () => Math.max(200, Math.round(window.innerHeight * 0.82));
+    const onMove = (e) => {
+      const next = window.innerHeight - e.clientY;
+      if (next > 72 && !drawerOpen) {
+        drawerOpen = true;
+      }
+      if (drawerOpen) {
+        drawerHeight = Math.max(140, Math.min(maxHeight(), Math.round(next)));
+      }
+    };
+    const onUp = () => {
+      drawerResizing = false;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      try {
+        localStorage.setItem(DRAWER_HEIGHT_STORAGE_KEY, String(drawerHeight));
+      } catch {
+        // Ignore storage errors
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
 
   // Command Palette
   let paletteOpen = $state(false);
@@ -460,6 +509,14 @@
       }
     } catch {
       // Ignore malformed localStorage value
+    }
+    try {
+      const savedHeight = Number.parseInt(localStorage.getItem(DRAWER_HEIGHT_STORAGE_KEY) || "", 10);
+      if (Number.isInteger(savedHeight) && savedHeight >= 140 && savedHeight <= 900) {
+        drawerHeight = savedHeight;
+      }
+    } catch {
+      // Ignore storage errors
     }
     window.addEventListener("keydown", onKeydown);
     loadFleet();
@@ -1271,14 +1328,29 @@
   </div>
 
   <!-- Bottom Command & Log Drawer -->
-  <section class="border-t flex flex-col transition-all" style="background: var(--bg-elev); border-color: var(--border); height: {drawerOpen ? '230px' : '36px'};">
+  <section
+    class="relative border-t flex flex-col {drawerResizing ? '' : 'transition-all'}"
+    style="background: var(--bg-elev); border-color: var(--border); height: {drawerOpen ? `${drawerHeight}px` : '36px'};"
+  >
+    <div
+      class="absolute -top-1 left-0 right-0 h-2 cursor-ns-resize z-20 group"
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Změnit výšku log draweru"
+      onpointerdown={startDrawerResize}
+    >
+      <div
+        class="h-0.5 mt-1 w-full transition-colors"
+        style="background: {drawerResizing ? 'var(--accent)' : 'transparent'};"
+      ></div>
+    </div>
     <div
       class="h-9 min-h-[36px] px-3.5 flex items-center justify-between border-b cursor-pointer select-none"
       style="border-color: var(--border);"
       role="button"
       tabindex="0"
-      onclick={() => (drawerOpen = !drawerOpen)}
-      onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") drawerOpen = !drawerOpen; }}
+      onclick={() => { drawerOpen = !drawerOpen; if (drawerOpen) drawerAutoFollow = true; }}
+      onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { drawerOpen = !drawerOpen; if (drawerOpen) drawerAutoFollow = true; } }}
     >
       <div class="flex items-center gap-2.5 min-w-0">
         <span class="font-semibold text-xs">Command &amp; Log Drawer</span>
@@ -1299,7 +1371,7 @@
             <button
               class="w-full text-left rounded-md px-2 py-1.5 mb-0.5 border cursor-pointer flex flex-col gap-0.5"
               style="background: {activeJob?.id === job.id ? 'var(--bg-active)' : 'transparent'}; border-color: {activeJob?.id === job.id ? 'var(--border-strong)' : 'transparent'};"
-              onclick={() => (selectedJobId = job.id)}
+              onclick={() => { selectedJobId = job.id; drawerAutoFollow = true; }}
             >
               <span class="mono text-[11.5px] truncate">{job.cmd}</span>
               <div class="flex justify-between text-[10.5px]" style="color: var(--text-dim);">
@@ -1315,17 +1387,31 @@
         <div class="flex flex-col min-h-0">
           <div class="flex items-center justify-between px-3 py-1.5 border-b gap-2" style="border-color: var(--border);">
             <div class="flex gap-1.5">
-              <button class="btn {drawerView === 'stderr' ? 'primary' : 'ghost'}" style="padding: 3px 9px;" onclick={() => (drawerView = "stderr")}>stderr (průběh)</button>
-              <button class="btn {drawerView === 'stdout' ? 'primary' : 'ghost'}" style="padding: 3px 9px;" onclick={() => (drawerView = "stdout")}>stdout (JSON)</button>
+              <button class="btn {drawerView === 'stderr' ? 'primary' : 'ghost'}" style="padding: 3px 9px;" onclick={() => { drawerView = "stderr"; drawerAutoFollow = true; }}>stderr (průběh)</button>
+              <button class="btn {drawerView === 'stdout' ? 'primary' : 'ghost'}" style="padding: 3px 9px;" onclick={() => { drawerView = "stdout"; drawerAutoFollow = true; }}>stdout (JSON)</button>
             </div>
-            <button class="btn" style="padding: 3px 9px;" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy as CLI</button>
+            <div class="flex items-center gap-1.5">
+              {#if !drawerAutoFollow}
+                <button
+                  class="btn ghost"
+                  style="padding: 3px 8px;"
+                  onclick={() => { drawerAutoFollow = true; if (drawerLogEl) drawerLogEl.scrollTop = drawerLogEl.scrollHeight; }}
+                >↓ Konec logu</button>
+              {/if}
+              <button class="btn" style="padding: 3px 9px;" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy as CLI</button>
+            </div>
           </div>
           {#if activeJob?.error}
             <div class="px-3 py-1.5 text-xs border-b" style="background: var(--red-soft); color: var(--red); border-color: var(--border);">
               {activeJob.error}
             </div>
           {/if}
-          <pre class="flex-1 overflow-y-auto m-0 p-3 mono text-[11.8px] whitespace-pre-wrap" style="background: var(--bg);">{drawerView === "stderr" ? (activeJob?.stderr || "") : (activeJob?.stdout || "")}</pre>
+          <pre
+            bind:this={drawerLogEl}
+            onscroll={onDrawerLogScroll}
+            class="flex-1 overflow-y-auto m-0 p-3 mono text-[11.8px] whitespace-pre-wrap"
+            style="background: var(--bg);"
+          >{drawerView === "stderr" ? (activeJob?.stderr || "") : (activeJob?.stdout || "")}</pre>
         </div>
       </div>
     {/if}
