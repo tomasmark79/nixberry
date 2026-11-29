@@ -725,7 +725,7 @@ msgstr ""
 msgid "Choose a new backup schedule directory outside the recipe."
 msgstr ""
 
-#: deployment/scaffold.py:49
+#: deployment/scaffold.py:49 ui/server.py:172
 msgid "Choose a new target name: 1–40 lowercase letters, digits and hyphens, starting with a letter."
 msgstr ""
 
@@ -897,6 +897,10 @@ msgstr ""
 msgid "Could not request VM shutdown."
 msgstr ""
 
+#: ui/server.py:753
+msgid "Could not verify target before deployment."
+msgstr ""
+
 #: proxmox/lab/create.py:144
 msgid "Create a new lab and start installation"
 msgstr ""
@@ -911,6 +915,10 @@ msgstr ""
 
 #: deployment/cli.py:207 deployment/cli.py:420 deployment/cli.py:74
 msgid "Created (UTC)"
+msgstr ""
+
+#: ui/server.py:197
+msgid "Creating a declaration requires explicit confirmation."
 msgstr ""
 
 #: libvirt/provision.py:43
@@ -959,7 +967,7 @@ msgstr ""
 msgid "Deploy a prebuilt disk or installation ISO through a unified adapter."
 msgstr ""
 
-#: deployment/dispatch.py:22 deployment/host_agent.py:257 deployment/runtime.py:251 hyperv/host.ps1:44 hyperv/manage.py:95
+#: deployment/dispatch.py:22 deployment/host_agent.py:257 deployment/runtime.py:251 hyperv/host.ps1:44 hyperv/manage.py:95 ui/server.py:188
 msgid "Deployment method must be iso or image."
 msgstr ""
 
@@ -1041,7 +1049,7 @@ msgstr ""
 msgid "Direct SSH to VM: {endpoint}; verifying the SSH key and declared hostname."
 msgstr ""
 
-#: ui/server.py:774
+#: ui/server.py:871
 msgid "Directory containing the built static SPA bundle"
 msgstr ""
 
@@ -1141,7 +1149,7 @@ msgstr ""
 msgid "Disko does not match."
 msgstr ""
 
-#: ui/server.py:784
+#: ui/server.py:881
 msgid "Do not open the browser automatically"
 msgstr ""
 
@@ -1235,8 +1243,12 @@ msgstr ""
 msgid "Encrypted image prepared. Keep the passphrase separately; verify a complete locked boot and remote unlock before relying on it."
 msgstr ""
 
+#: ui/server.py:757
+msgid "Encrypted targets require interactive terminal deployment."
+msgstr ""
+
 #: deployment/cli_args.py:191
-msgid "Everyday management:\n  list                         Local target inventory and available management capabilities.\n  show TARGET                  Target declaration, capacity, network and available operations.\n  status [TARGET]              Live status; hosts are queried concurrently and rows appear as ready.\n  ssh TARGET [-- COMMAND ...]  Log in or run a command on the server.\n  verify TARGET                Check the running system against the recipe, disk and services.\n  doctor [TARGET]              Diagnose one or all targets.\n  probe TARGET                 Detailed platform discovery for troubleshooting.\n  ui [--port PORT] [--no-open] Start the local read-only web UI on 127.0.0.1.\n\nUpdates and comparisons:\n  update TARGET                Update plan; --apply builds and activates the system.\n  diff TARGET                  Running system against the current recipe BEFORE an update.\n  diffg TARGET                 The two highest retained server generations.\n                               diff builds locally; diffg runs on the server.\n\nNew VM declarations (write a local file, do not create a VM):\n  new-libvirt-vm NAME          VM declaration for QEMU/KVM (libvirt).\n  new-hyperv-vm NAME           VM declaration for Hyper-V.\n  new-proxmox-vm NAME          Proxmox VE VM declaration with editable networking.\n  new-virtualbox-vm NAME       VM declaration for VirtualBox.\n  new-vmware-vm NAME           VM declaration for VMware Workstation.\n                               --host selects a host; a sole matching host is selected automatically.\n                               --offline prepares any backend without a hypervisor.\n                               --configuration NAME selects a server configuration; default is default.\n                               --dry-run does not write the file. new-* names without -vm are aliases.\n\nDeployment, recovery and offline transfer (subject to platform capabilities):\n  plan TARGET                  Read-only VM creation or RPi recovery plan.\n  reproduce TARGET             Complete deployment/recovery; execution requires --apply.\n  create TARGET                Create a VM; execution requires --apply.\n  install TARGET               Complete the selected deployment method; requires --apply.\n  provision TARGET             Create and install; execution requires --apply.\n  reset TARGET                 Remove an authorized VM on any of the five backends.\n                               Requires allowReset = true in the instance; without --apply, verifies only.\n  export TARGET --output DIR   Offline bundle with disk or ISO and recipe in a new directory.\n  cleanup [TARGET]             Preview cleanup candidates; deletes nothing.\n                               --artifact-root DIR adds image inspection.\n\nUsage and modes:\n  Without a command, list is shown. TARGET is a declaration name, not an IP address.\n  show TARGET lists the operations available for a particular target.\n  update/create/install/provision/reproduce/reset only plan without --apply.\n  new-* and export normally write locally; --dry-run shows a plan without writing.\n  diff/diffg may read the server and diff builds the recipe; --dry-run only shows the plan.\n  --ssh root@HOST:PORT overrides SSH access to an offline VM of any backend.\n  --method image is the default for all VMs: import a prebuilt disk and verify boot.\n  --method iso installs to a blank disk, detaches the ISO and verifies system boot.\n  Set deploymentMethod in a declaration for a persistent default; --method overrides it.\n  Applies to new-*, show, plan, create, install, provision, reproduce and export.\n  --offline prepares without a hypervisor, independently of the method. RPi uses SD.\n  diff shows pending changes. After an update it is usually empty; use diffg.\n\nExamples:\n  nixberry list\n  nixberry show vm-demo-libvirt\n  nixberry diff vm-demo-libvirt\n  nixberry update vm-demo-libvirt --apply\n  nixberry diffg vm-demo-libvirt\n  nixberry ssh vm-demo-libvirt -- uname -r\n  nixberry new-proxmox-vm vm-demo-proxmox --host HOST\n  nixberry plan vm-demo-proxmox\n  nixberry reproduce vm-demo-proxmox --apply\n  nixberry new-proxmox-vm vm-demo-proxmox-offline --offline\n  nixberry export vm-demo-proxmox-offline --output ~/vm-demo-proxmox-offline\n  nixberry update vm-demo-proxmox-offline --ssh root@10.0.1.19:22 --apply\n  nixberry plan rpi-demo --address 192.168.50.20\n\nDetailed operating guide: README.md in the NixBerry recipe root.\nComplete command and option reference: docs/cli.md.\n"
+msgid "Everyday management:\n  list                         Local target inventory and available management capabilities.\n  show TARGET                  Target declaration, capacity, network and available operations.\n  status [TARGET]              Live status; hosts are queried concurrently and rows appear as ready.\n  ssh TARGET [-- COMMAND ...]  Log in or run a command on the server.\n  verify TARGET                Check the running system against the recipe, disk and services.\n  doctor [TARGET]              Diagnose one or all targets.\n  probe TARGET                 Detailed platform discovery for troubleshooting.\n  ui [--port PORT] [--no-open] Start the local web UI on 127.0.0.1 (Plan → Apply and VM wizard).\n\nUpdates and comparisons:\n  update TARGET                Update plan; --apply builds and activates the system.\n  diff TARGET                  Running system against the current recipe BEFORE an update.\n  diffg TARGET                 The two highest retained server generations.\n                               diff builds locally; diffg runs on the server.\n\nNew VM declarations (write a local file, do not create a VM):\n  new-libvirt-vm NAME          VM declaration for QEMU/KVM (libvirt).\n  new-hyperv-vm NAME           VM declaration for Hyper-V.\n  new-proxmox-vm NAME          Proxmox VE VM declaration with editable networking.\n  new-virtualbox-vm NAME       VM declaration for VirtualBox.\n  new-vmware-vm NAME           VM declaration for VMware Workstation.\n                               --host selects a host; a sole matching host is selected automatically.\n                               --offline prepares any backend without a hypervisor.\n                               --configuration NAME selects a server configuration; default is default.\n                               --dry-run does not write the file. new-* names without -vm are aliases.\n\nDeployment, recovery and offline transfer (subject to platform capabilities):\n  plan TARGET                  Read-only VM creation or RPi recovery plan.\n  reproduce TARGET             Complete deployment/recovery; execution requires --apply.\n  create TARGET                Create a VM; execution requires --apply.\n  install TARGET               Complete the selected deployment method; requires --apply.\n  provision TARGET             Create and install; execution requires --apply.\n  reset TARGET                 Remove an authorized VM on any of the five backends.\n                               Requires allowReset = true in the instance; without --apply, verifies only.\n  export TARGET --output DIR   Offline bundle with disk or ISO and recipe in a new directory.\n  cleanup [TARGET]             Preview cleanup candidates; deletes nothing.\n                               --artifact-root DIR adds image inspection.\n\nUsage and modes:\n  Without a command, list is shown. TARGET is a declaration name, not an IP address.\n  show TARGET lists the operations available for a particular target.\n  update/create/install/provision/reproduce/reset only plan without --apply.\n  new-* and export normally write locally; --dry-run shows a plan without writing.\n  diff/diffg may read the server and diff builds the recipe; --dry-run only shows the plan.\n  --ssh root@HOST:PORT overrides SSH access to an offline VM of any backend.\n  --method image is the default for all VMs: import a prebuilt disk and verify boot.\n  --method iso installs to a blank disk, detaches the ISO and verifies system boot.\n  Set deploymentMethod in a declaration for a persistent default; --method overrides it.\n  Applies to new-*, show, plan, create, install, provision, reproduce and export.\n  --offline prepares without a hypervisor, independently of the method. RPi uses SD.\n  diff shows pending changes. After an update it is usually empty; use diffg.\n\nExamples:\n  nixberry list\n  nixberry show vm-demo-libvirt\n  nixberry diff vm-demo-libvirt\n  nixberry update vm-demo-libvirt --apply\n  nixberry diffg vm-demo-libvirt\n  nixberry ssh vm-demo-libvirt -- uname -r\n  nixberry new-proxmox-vm vm-demo-proxmox --host HOST\n  nixberry plan vm-demo-proxmox\n  nixberry reproduce vm-demo-proxmox --apply\n  nixberry new-proxmox-vm vm-demo-proxmox-offline --offline\n  nixberry export vm-demo-proxmox-offline --output ~/vm-demo-proxmox-offline\n  nixberry update vm-demo-proxmox-offline --ssh root@10.0.1.19:22 --apply\n  nixberry plan rpi-demo --address 192.168.50.20\n\nDetailed operating guide: README.md in the NixBerry recipe root.\nComplete command and option reference: docs/cli.md.\n"
 msgstr ""
 
 #: deployment/updater.py:136
@@ -1262,6 +1274,14 @@ msgstr ""
 
 #: deployment/restore_target.py:162
 msgid "Explicit verified destination machine ID"
+msgstr ""
+
+#: ui/server.py:505
+msgid "Export output path differs from the verified plan."
+msgstr ""
+
+#: ui/server.py:236
+msgid "Export requires a valid output directory path."
 msgstr ""
 
 #: deployment/cli.py:601
@@ -1440,6 +1460,10 @@ msgstr ""
 
 #: deployment/restic_access.py:60
 msgid "Independent backup reads do not accept --apply."
+msgstr ""
+
+#: ui/server.py:249
+msgid "Independent backup-check with backupAccess requires maxAgeSeconds."
 msgstr ""
 
 #: deployment/restic_backup.py:631
@@ -1667,6 +1691,10 @@ msgstr ""
 msgid "Invalid backup policy in the target declaration."
 msgstr ""
 
+#: ui/server.py:245
+msgid "Invalid backupAccess path."
+msgstr ""
+
 #: deployment/host_backends/common.py:117
 #, python-brace-format
 msgid "Invalid capacity: {key}"
@@ -1678,6 +1706,10 @@ msgstr ""
 
 #: deployment/closure_metadata.py:43
 msgid "Invalid closure metadata received for comparison."
+msgstr ""
+
+#: ui/server.py:185
+msgid "Invalid configuration name."
 msgstr ""
 
 #: deployment/restore_target.py:177 deployment/restore_target.py:32 deployment/update_guard.py:51
@@ -1698,6 +1730,10 @@ msgstr ""
 
 #: deployment/host_backends/common.py:86
 msgid "Invalid host hostname."
+msgstr ""
+
+#: ui/server.py:182
+msgid "Invalid host name."
 msgstr ""
 
 #: deployment/runtime.py:93
@@ -1853,7 +1889,7 @@ msgstr ""
 msgid "Linked configuration is not a directory with a regular default.nix: {path}."
 msgstr ""
 
-#: ui/server.py:802
+#: ui/server.py:899
 #, python-brace-format
 msgid "Listening on 127.0.0.1:{port}"
 msgstr ""
@@ -1900,7 +1936,7 @@ msgstr ""
 msgid "Loopback TCP port for ui on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
-#: ui/server.py:769
+#: ui/server.py:866
 msgid "Loopback TCP port on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
@@ -2039,7 +2075,7 @@ msgstr ""
 msgid "No unpublished restore transaction exists to abort."
 msgstr ""
 
-#: ui/server.py:790
+#: ui/server.py:887
 #, python-brace-format
 msgid "Not a NixBerry recipe directory (missing flake.nix): {recipe}"
 msgstr ""
@@ -2074,7 +2110,7 @@ msgstr ""
 msgid "Offline declaration: edit capacity and deployment parameters in the file before export."
 msgstr ""
 
-#: deployment/scaffold.py:39
+#: deployment/scaffold.py:39 ui/server.py:179
 msgid "Offline preparation cannot be combined with --host."
 msgstr ""
 
@@ -2106,7 +2142,7 @@ msgstr ""
 msgid "Only verify the plan without writing"
 msgstr ""
 
-#: ui/server.py:803
+#: ui/server.py:900
 #, python-brace-format
 msgid "Open: {url}"
 msgstr ""
@@ -2148,7 +2184,7 @@ msgstr ""
 msgid "Outputs transferred and verified. Partitions, the active system and RPi boot state were not changed."
 msgstr ""
 
-#: ui/server.py:779
+#: ui/server.py:876
 msgid "Override nixberry CLI command"
 msgstr ""
 
@@ -2160,7 +2196,7 @@ msgstr ""
 msgid "Part of the diagnostic response is missing."
 msgstr ""
 
-#: ui/server.py:763
+#: ui/server.py:860
 msgid "Path to the NixBerry recipe directory (defaults to NIXBERRY_RECIPE or cwd)"
 msgstr ""
 
@@ -2182,6 +2218,18 @@ msgstr ""
 
 #: rpi/guest-install.sh:48
 msgid "Pinned installation manifest does not match."
+msgstr ""
+
+#: ui/server.py:501
+msgid "Plan job did not complete successfully."
+msgstr ""
+
+#: ui/server.py:499
+msgid "Plan job does not match the requested target or operation."
+msgstr ""
+
+#: ui/server.py:503
+msgid "Plan job has already been consumed; run a fresh plan."
 msgstr ""
 
 #: hyperv/manage.py:144
@@ -2428,7 +2476,7 @@ msgstr ""
 msgid "Receive bounded restore credentials through SSH standard input"
 msgstr ""
 
-#: ui/server.py:801
+#: ui/server.py:898
 #, python-brace-format
 msgid "Recipe: {recipe}"
 msgstr ""
@@ -2496,6 +2544,10 @@ msgstr ""
 
 #: deployment/restic_backup.py:296 deployment/restic_backup.py:302 deployment/restic_backup.py:657
 msgid "Recovery transfer requires a full SHA256 archive identity."
+msgstr ""
+
+#: ui/server.py:496
+msgid "Referenced plan job was not found."
 msgstr ""
 
 #: deployment/compile_locales.py:46
@@ -2612,6 +2664,10 @@ msgstr ""
 
 #: hyperv/reset.ps1:8
 msgid "Reset requires an unambiguous apply mode."
+msgstr ""
+
+#: ui/server.py:223
+msgid "Reset requires confirming the exact target name."
 msgstr ""
 
 #: deployment/host_agent.py:228
@@ -2788,7 +2844,7 @@ msgstr ""
 msgid "Root filesystem for a new VM declaration; defaults to ext4"
 msgstr ""
 
-#: deployment/runtime.py:311 deployment/scaffold.py:37 hyperv/manage.py:50 libvirt/install.py:84
+#: deployment/runtime.py:311 deployment/scaffold.py:37 hyperv/manage.py:50 libvirt/install.py:84 ui/server.py:191
 msgid "Root filesystem must be ext4 or btrfs."
 msgstr ""
 
@@ -2899,6 +2955,10 @@ msgstr ""
 msgid "Secure Boot is not disabled."
 msgstr ""
 
+#: ui/server.py:194
+msgid "Security mode must be none or luks."
+msgstr ""
+
 #: deployment/cli.py:570
 #, python-brace-format
 msgid "Security: {mode}; unlock: {unlock}"
@@ -2989,7 +3049,7 @@ msgstr ""
 msgid "Show help and exit"
 msgstr ""
 
-#: ui/server.py:809
+#: ui/server.py:906
 msgid "Shutting down."
 msgstr ""
 
@@ -3095,8 +3155,8 @@ msgstr ""
 msgid "Staging, recovery or interrupted creation; review is required."
 msgstr ""
 
-#: ui/server.py:754
-msgid "Start the local read-only NixBerry Mission Control UI."
+#: ui/server.py:851
+msgid "Start the local NixBerry Mission Control web UI."
 msgstr ""
 
 #: deployment/host_agent.py:325
@@ -4721,6 +4781,18 @@ msgstr ""
 msgid "There is not enough storage space for the image and declared VM capacity."
 msgstr ""
 
+#: ui/server.py:239
+msgid "This action does not accept an output path."
+msgstr ""
+
+#: ui/server.py:243
+msgid "This action does not accept backupAccess."
+msgstr ""
+
+#: ui/server.py:254
+msgid "This action does not accept maxAgeSeconds."
+msgstr ""
+
 #: deployment/runtime.py:153
 msgid "This adapter only supports local libvirt."
 msgstr ""
@@ -4884,7 +4956,7 @@ msgstr ""
 msgid "Unsafe path in recovery recipe archive."
 msgstr ""
 
-#: deployment/scaffold.py:47
+#: deployment/scaffold.py:47 ui/server.py:175
 msgid "Unsupported backend for a new declaration."
 msgstr ""
 
@@ -4898,6 +4970,11 @@ msgstr ""
 
 #: deployment/closure_metadata.py:86
 msgid "Unsupported nvd metadata query."
+msgstr ""
+
+#: ui/server.py:169 ui/server.py:215
+#, python-brace-format
+msgid "Unsupported parameters: {params}."
 msgstr ""
 
 #: deployment/capture_controller.py:107
@@ -5119,6 +5196,10 @@ msgstr ""
 msgid "Waiting for the installation VM to shut down gracefully; the ISO remains attached."
 msgstr ""
 
+#: ui/server.py:755
+msgid "Web deployment only supports managed VM targets."
+msgstr ""
+
 #: deployment/updater.py:215
 #, python-brace-format
 msgid "When convenient: {command}"
@@ -5147,6 +5228,14 @@ msgstr ""
 
 #: deployment/updater.py:134
 msgid "Without --apply, no target connection, build or system change is performed."
+msgstr ""
+
+#: ui/server.py:221
+msgid "Write operations require a verified planJobId."
+msgstr ""
+
+#: ui/server.py:219
+msgid "Write operations require explicit confirmation."
 msgstr ""
 
 #: deployment/cli.py:41
@@ -5199,6 +5288,14 @@ msgstr ""
 
 #: deployment/cli.py:42
 msgid "management not configured"
+msgstr ""
+
+#: ui/server.py:251
+msgid "maxAgeSeconds must be an integer between 1 and 31536000."
+msgstr ""
+
+#: ui/server.py:256
+msgid "maxAgeSeconds requires backupAccess for backup-check."
 msgstr ""
 
 #: deployment/vm_network.py:27 hyperv/host.ps1:22 hyperv/reset.ps1:19

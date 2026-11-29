@@ -28,6 +28,7 @@
   let previewError = $state("");
   let previewData = $state(null);
   let previewCli = $state("");
+  let previewSeq = 0;
   let creating = $state(false);
   let debounceTimer = null;
 
@@ -57,7 +58,7 @@
     }
   }
 
-  async function fetchPreview() {
+  async function fetchPreview(seq) {
     if (!open) return;
     previewLoading = true;
     previewError = "";
@@ -74,24 +75,31 @@
         dryRun: true
       };
       const res = await apiJson("/api/scaffold/vm", { method: "POST", lang, body: payload });
+      if (seq !== previewSeq) return;
       previewData = res.result;
       previewCli = res.cliCommand.replace(" --dry-run", "");
     } catch (err) {
+      if (seq !== previewSeq) return;
       previewData = null;
       previewError = err.message || String(err);
     } finally {
-      previewLoading = false;
+      if (seq === previewSeq) {
+        previewLoading = false;
+      }
     }
   }
 
   function schedulePreview() {
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(fetchPreview, 220);
+    const seq = ++previewSeq;
+    previewData = null;
+    previewLoading = true;
+    debounceTimer = setTimeout(() => fetchPreview(seq), 220);
   }
 
   $effect(() => {
     if (open) {
-      loadOptions().then(fetchPreview);
+      loadOptions().then(schedulePreview);
     }
   });
 
@@ -119,7 +127,7 @@
         confirm: true
       };
       const res = await apiJson("/api/scaffold/vm", { method: "POST", lang, body: payload });
-      onCreated?.(res.result, res.cliCommand);
+      onCreated?.(res.result, res.cliCommand, res.stderr || "");
     } catch (err) {
       previewError = err.message || String(err);
     } finally {

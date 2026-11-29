@@ -24,6 +24,10 @@ elif args == ["status", "--json"]:
     print(json.dumps({"broucek": {"state": "running", "addresses": ["192.168.50.10"]}}))
 elif args == ["show", "broucek", "--json"]:
     print(json.dumps({"backend": "rpi", "host": "broucek", "configuration": "default", "spec": {"hostName": "broucek"}}))
+elif args == ["show", "vm-plain", "--json"]:
+    print(json.dumps({"backend": "libvirt", "host": "local", "offline": False, "security": {"mode": "none"}, "spec": {"name": "vm-plain"}}))
+elif args == ["show", "vm-luks", "--json"]:
+    print(json.dumps({"backend": "libvirt", "host": "local", "offline": False, "security": {"mode": "luks"}, "spec": {"name": "vm-luks"}}))
 elif args == ["doctor", "broucek", "--json"]:
     print("[fake] checking storage", file=sys.stderr, flush=True)
     print(json.dumps({"broucek": {"checks": [{"name": "identity", "level": "ok", "message": "ok"}]}}))
@@ -135,46 +139,75 @@ class ServerChecks(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 400)
         ctx.exception.close()
 
+    def _run_plan(self, target, plan_action, body=None):
+        with self._req(f"/api/targets/{target}/run/{plan_action}", method="POST", token=self.token, body=body or {}) as resp:
+            self.assertEqual(resp.status, 202)
+            job = json.loads(resp.read())
+        with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
+            resp.read()
+        return job
+
     def test_confirmed_write_actions_and_export_forward_exact_cli_args(self):
+        update_plan = self._run_plan("broucek", "update-plan")
         with self._req(
             "/api/targets/broucek/run/update-apply",
             method="POST",
             token=self.token,
-            body={"confirm": True},
+            body={"confirm": True, "planJobId": update_plan["id"]},
         ) as resp:
             self.assertEqual(resp.status, 202)
             job = json.loads(resp.read())
         self.assertEqual(job["cmd"], "nixberry update broucek --apply --json")
 
+        # Reusing an already consumed planJobId must be rejected.
+        with self.assertRaises(HTTPError) as ctx:
+            self._req(
+                "/api/targets/broucek/run/update-apply",
+                method="POST",
+                token=self.token,
+                body={"confirm": True, "planJobId": update_plan["id"]},
+            )
+        self.assertEqual(ctx.exception.code, 400)
+        ctx.exception.close()
+
+        reset_plan = self._run_plan("broucek", "reset-plan")
         with self._req(
             "/api/targets/broucek/run/reset-apply",
             method="POST",
             token=self.token,
-            body={"confirm": True, "confirmTarget": "broucek"},
+            body={"confirm": True, "confirmTarget": "broucek", "planJobId": reset_plan["id"]},
         ) as resp:
             self.assertEqual(resp.status, 202)
             job = json.loads(resp.read())
         self.assertEqual(job["cmd"], "nixberry reset broucek --apply --json")
 
-        with self._req(
-            "/api/targets/broucek/run/export-plan",
-            method="POST",
-            token=self.token,
-            body={"output": "/tmp/out-bundle"},
-        ) as resp:
-            self.assertEqual(resp.status, 202)
-            job = json.loads(resp.read())
-        self.assertEqual(job["cmd"], "nixberry export broucek --dry-run --output /tmp/out-bundle --json")
+        export_plan = self._run_plan("broucek", "export-plan", {"output": "/tmp/out bundle"})
+        self.assertEqual(export_plan["cmd"], "nixberry export broucek --dry-run --output '/tmp/out bundle' --json")
+        self.assertEqual(export_plan["applyCmd"], "nixberry export broucek --output '/tmp/out bundle' --json")
 
+        # reproduce-apply rejects RPi and LUKS targets on the server, allows managed unencrypted VM.
+        for rejected in ("broucek", "vm-luks"):
+            plan_job = self._run_plan(rejected, "plan")
+            with self.assertRaises(HTTPError) as ctx:
+                self._req(
+                    f"/api/targets/{rejected}/run/reproduce-apply",
+                    method="POST",
+                    token=self.token,
+                    body={"confirm": True, "planJobId": plan_job["id"]},
+                )
+            self.assertEqual(ctx.exception.code, 400)
+            ctx.exception.close()
+
+        vm_plan = self._run_plan("vm-plain", "plan")
         with self._req(
-            "/api/targets/broucek/run/reproduce-apply",
+            "/api/targets/vm-plain/run/reproduce-apply",
             method="POST",
             token=self.token,
-            body={"confirm": True},
+            body={"confirm": True, "planJobId": vm_plan["id"]},
         ) as resp:
             self.assertEqual(resp.status, 202)
             job = json.loads(resp.read())
-        self.assertEqual(job["cmd"], "nixberry reproduce broucek --apply")
+        self.assertEqual(job["cmd"], "nixberry reproduce vm-plain --apply")
         with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
             stream = resp.read().decode("utf-8")
         self.assertIn('"status": "ok"', stream)
@@ -184,11 +217,18 @@ class ServerChecks(unittest.TestCase):
         (root / "configurations").mkdir()
         (root / "configurations" / "default.nix").write_text("{}\n")
         (root / "configurations" / "router.nix").write_text("{}\n")
-        (root / "hosts.local.nix").write_text('{\n  pve-home = {\n    backend = "proxmox";\n  };\n}\n')
+        (root / "hosts.nix").write_text(
+            '{\n'
+            '  pve-home = { backend = "proxmox"; connection = {}; };\n'
+            '  local-lv = { backend = "libvirt"; connection = { uri = "qemu:///system"; }; };\n'
+            '  remote-lv = { backend = "libvirt"; connection = { uri = "qemu+ssh://remote/system"; }; };\n'
+            '}\n'
+        )
         with self._req("/api/scaffold/options", token=self.token) as resp:
             opts = json.loads(resp.read())
         self.assertEqual(opts["configurations"], ["default", "router"])
         self.assertEqual(opts["hostsByBackend"]["proxmox"], ["pve-home"])
+        self.assertEqual(opts["hostsByBackend"]["libvirt"], ["local-lv"])
 
         with self._req(
             "/api/scaffold/vm",

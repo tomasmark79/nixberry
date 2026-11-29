@@ -58,12 +58,16 @@
   // Phase 2: Plan -> Apply Gate & New VM Wizard
   let wizardOpen = $state(false);
   let exportOutputDir = $state("");
+  let gateSeq = 0;
   let gate = $state({
     open: false,
+    seq: 0,
+    targetName: "",
     title: "",
     cliCommand: "",
     planAction: "",
     applyAction: "",
+    planJobId: null,
     extraBody: {},
     destructive: false,
     confirmLabel: "Spustit --apply",
@@ -121,13 +125,21 @@
   );
   let luksDeployScript = $derived(
     selectedName
-      ? [
-          `nixberry prepare-image ${selectedName}`,
-          `nixberry plan ${selectedName}`,
-          `nixberry reproduce ${selectedName} --apply`,
-          `nixberry verify ${selectedName}`
-        ].join("\n")
+      ? (selectedTarget?.offline
+          ? [
+              `nixberry prepare-image ${selectedName}`,
+              `nixberry export ${selectedName} --output ~/nixberry-${selectedName}-offline`
+            ].join(" && \\\n")
+          : [
+              `nixberry prepare-image ${selectedName}`,
+              `nixberry plan ${selectedName}`,
+              `nixberry reproduce ${selectedName} --apply`,
+              `nixberry verify ${selectedName}`
+            ].join(" && \\\n"))
       : ""
+  );
+  let luksNeedsGuide = $derived(
+    Boolean(selectedTarget && isEncrypted && (isAbsent || (selectedTarget.offline && selectedStatus?.state === "unconfigured")))
   );
   let targetData = $derived(selectedName ? (results[selectedName] || {}) : {});
   let activeJob = $derived(jobs.find((j) => j.id === selectedJobId) || jobs[0] || null);
@@ -295,9 +307,9 @@
     runAction("backup-check");
   }
 
-  async function runAction(action, { openDrawer = true, body } = {}) {
-    if (!selectedName) return;
-    const target = selectedName;
+  async function runAction(action, { openDrawer = true, body, targetOverride = null } = {}) {
+    const target = targetOverride || selectedName;
+    if (!target) return;
     try {
       const summary = await apiJson(`/api/targets/${encodeURIComponent(target)}/run/${encodeURIComponent(action)}`, {
         method: "POST",
@@ -400,6 +412,7 @@
 
   function onKeydown(e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      if (gate.open || wizardOpen) return;
       e.preventDefault();
       paletteOpen = true;
       paletteQuery = "";
@@ -472,12 +485,16 @@
   async function openGate({ title, cliCommand, planAction, applyAction, extraBody = {}, destructive = false, confirmLabel = "Spustit --apply", checklist = [] }) {
     if (!selectedName) return;
     const target = selectedName;
+    const seq = ++gateSeq;
     gate = {
       open: true,
+      seq,
+      targetName: target,
       title,
       cliCommand,
       planAction,
       applyAction,
+      planJobId: null,
       extraBody,
       destructive,
       confirmLabel,
@@ -494,6 +511,9 @@
       });
       upsertJob({ ...summary, stderr: "", stdout: "", result: null });
       selectedJobId = summary.id;
+      if (gate.seq === seq && summary.applyCmd) {
+        gate = { ...gate, cliCommand: summary.applyCmd };
+      }
       streamJob(summary.id, {
         onStderr: (line) => {
           const cur = jobs.find((j) => j.id === summary.id);
@@ -501,31 +521,42 @@
         },
         onDone: (detail) => {
           upsertJob(detail);
+          if (gate.seq !== seq) return;
           if (detail.status === "ok" && detail.result !== null) {
             setTargetResult(target, planAction, detail.result);
-            gate = { ...gate, planData: detail.result, planLoading: false, planError: "" };
+            gate = {
+              ...gate,
+              planJobId: detail.id,
+              cliCommand: detail.applyCmd || gate.cliCommand,
+              planData: detail.result,
+              planLoading: false,
+              planError: ""
+            };
           } else {
-            gate = { ...gate, planLoading: false, planError: detail.error || detail.stderr || "Plán selhal." };
+            gate = { ...gate, planJobId: null, planLoading: false, planError: detail.error || detail.stderr || "Plán selhal." };
           }
         },
         onError: (err) => {
           upsertJob({ id: summary.id, status: "error", error: err.message });
-          gate = { ...gate, planLoading: false, planError: err.message };
+          if (gate.seq !== seq) return;
+          gate = { ...gate, planJobId: null, planLoading: false, planError: err.message };
         }
       });
     } catch (err) {
-      gate = { ...gate, planLoading: false, planError: err.message || String(err) };
+      if (gate.seq !== seq) return;
+      gate = { ...gate, planJobId: null, planLoading: false, planError: err.message || String(err) };
     }
   }
 
   function confirmGate(typedTarget) {
     const cfg = gate;
+    if (!cfg.planJobId || !cfg.targetName) return;
     gate = { ...gate, open: false };
-    const body = { ...cfg.extraBody, confirm: true };
+    const body = { ...cfg.extraBody, confirm: true, planJobId: cfg.planJobId };
     if (cfg.destructive) {
       body.confirmTarget = typedTarget;
     }
-    runAction(cfg.applyAction, { openDrawer: true, body });
+    runAction(cfg.applyAction, { openDrawer: true, body, targetOverride: cfg.targetName });
   }
 
   function openUpdateGate() {
@@ -624,7 +655,7 @@
     });
   }
 
-  async function handleVmCreated(result, cliCommand) {
+  async function handleVmCreated(result, cliCommand, stderrText = "") {
     wizardOpen = false;
     showToast(`Deklarace vytvořena: ${result?.target || ""}`);
     upsertJob({
@@ -634,10 +665,11 @@
       cmd: cliCommand,
       status: "ok",
       exitCode: 0,
-      stderr: `[nixberry] Declaration created: ${result?.path || ""}`,
+      stderr: stderrText || `[nixberry] Declaration created: ${result?.path || ""}`,
       stdout: JSON.stringify(result, null, 2),
       result
     });
+    drawerOpen = true;
     await loadFleet();
     if (result?.target && targetsMap[result.target]) {
       await selectTarget(result.target);
@@ -1125,7 +1157,7 @@
             </div>
 
           {:else if activeTab === "deployment"}
-            {#if isAbsent}
+            {#if isAbsent || luksNeedsGuide}
               <div
                 class="card mb-4"
                 style="border-color: {isEncrypted ? 'rgba(245, 158, 11, 0.45)' : 'rgba(91, 140, 255, 0.45)'}; background: {isEncrypted ? 'var(--amber-soft)' : 'var(--accent-soft)'};"
@@ -1133,9 +1165,11 @@
                 {#if isEncrypted}
                   <div class="flex items-start justify-between gap-3 flex-wrap mb-2.5">
                     <div>
-                      <div class="font-semibold text-xs">Šifrovaný VM ({selectedTarget.security?.mode?.toUpperCase()}) ještě není nasazený</div>
+                      <div class="font-semibold text-xs">
+                        Šifrovaný VM ({selectedTarget.security?.mode?.toUpperCase()}){selectedTarget.offline ? " · offline" : ""} — interaktivní příprava v terminálu
+                      </div>
                       <div class="text-xs mt-1" style="color: var(--text-muted);">
-                        <code>prepare-image</code> i první odemčení při <code>reproduce</code> vyžadují interaktivní zadání LUKS hesla v terminálu (hesla do prohlížeče nepřenášíme).
+                        <code>prepare-image</code>{selectedTarget.offline ? " vyžaduje interaktivní LUKS heslo před exportem." : " i první odemčení při reproduce vyžadují interaktivní LUKS heslo v terminálu (hesla do prohlížeče nepřenášíme)."}
                       </div>
                     </div>
                     <div class="flex gap-1.5">
@@ -1144,6 +1178,12 @@
                     </div>
                   </div>
                   <pre class="code-box">{luksDeployScript}</pre>
+                  {#if !selectedTarget.offline}
+                    <div class="text-[11.5px] mt-2" style="color: var(--text-muted);">
+                      Pokud po vytvoření VM chybí initrd IP adresa, odemkni a dokonči ručně:
+                      <code class="mono">nixberry unlock {selectedName} --address IP &amp;&amp; nixberry install {selectedName} --apply</code>
+                    </div>
+                  {/if}
                 {:else if selectedTarget.offline}
                   <div class="flex items-center justify-between gap-3 flex-wrap">
                     <div>
@@ -1335,14 +1375,14 @@
   open={gate.open}
   title={gate.title}
   cliCommand={gate.cliCommand}
-  targetName={selectedName || ""}
+  targetName={gate.targetName}
   planData={gate.planData}
   planLoading={gate.planLoading}
   planError={gate.planError}
   destructive={gate.destructive}
   checklist={gate.checklist}
   confirmLabel={gate.confirmLabel}
-  onClose={() => (gate = { ...gate, open: false })}
+  onClose={() => { gateSeq++; gate = { ...gate, open: false, planJobId: null }; }}
   onCopyCli={copyCli}
   onConfirm={confirmGate}
 />

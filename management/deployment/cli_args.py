@@ -56,7 +56,7 @@ HELP_COMMANDS = """Everyday management:
   verify TARGET                Check the running system against the recipe, disk and services.
   doctor [TARGET]              Diagnose one or all targets.
   probe TARGET                 Detailed platform discovery for troubleshooting.
-  ui [--port PORT] [--no-open] Start the local read-only web UI on 127.0.0.1.
+  ui [--port PORT] [--no-open] Start the local web UI on 127.0.0.1 (Plan → Apply and VM wizard).
 
 Updates and comparisons:
   update TARGET                Update plan; --apply builds and activates the system.
