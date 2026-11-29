@@ -1,6 +1,8 @@
 <script>
   import { onMount } from "svelte";
   import { apiJson, streamJob } from "./lib/api.js";
+  import GateModal from "./lib/GateModal.svelte";
+  import NewVmWizard from "./lib/NewVmWizard.svelte";
   import {
     extractInterfaces,
     formatBytes,
@@ -52,6 +54,24 @@
   let paletteQuery = $state("");
   let paletteIndex = $state(0);
   let paletteInput = $state(null);
+
+  // Phase 2: Plan -> Apply Gate & New VM Wizard
+  let wizardOpen = $state(false);
+  let exportOutputDir = $state("");
+  let gate = $state({
+    open: false,
+    title: "",
+    cliCommand: "",
+    planAction: "",
+    applyAction: "",
+    extraBody: {},
+    destructive: false,
+    confirmLabel: "Spustit --apply",
+    checklist: [],
+    planData: null,
+    planLoading: false,
+    planError: ""
+  });
 
   $effect(() => {
     if (paletteOpen) {
@@ -433,6 +453,165 @@
     if (!Array.isArray(ops)) return true;
     return ops.includes(op);
   }
+
+  async function openGate({ title, cliCommand, planAction, applyAction, extraBody = {}, destructive = false, confirmLabel = "Spustit --apply", checklist = [] }) {
+    if (!selectedName) return;
+    const target = selectedName;
+    gate = {
+      open: true,
+      title,
+      cliCommand,
+      planAction,
+      applyAction,
+      extraBody,
+      destructive,
+      confirmLabel,
+      checklist,
+      planData: null,
+      planLoading: true,
+      planError: ""
+    };
+    try {
+      const summary = await apiJson(`/api/targets/${encodeURIComponent(target)}/run/${encodeURIComponent(planAction)}`, {
+        method: "POST",
+        lang,
+        body: extraBody
+      });
+      upsertJob({ ...summary, stderr: "", stdout: "", result: null });
+      selectedJobId = summary.id;
+      streamJob(summary.id, {
+        onStderr: (line) => {
+          const cur = jobs.find((j) => j.id === summary.id);
+          upsertJob({ id: summary.id, stderr: cur?.stderr ? `${cur.stderr}\n${line}` : line });
+        },
+        onDone: (detail) => {
+          upsertJob(detail);
+          if (detail.status === "ok" && detail.result !== null) {
+            setTargetResult(target, planAction, detail.result);
+            gate = { ...gate, planData: detail.result, planLoading: false, planError: "" };
+          } else {
+            gate = { ...gate, planLoading: false, planError: detail.error || detail.stderr || "Plán selhal." };
+          }
+        },
+        onError: (err) => {
+          upsertJob({ id: summary.id, status: "error", error: err.message });
+          gate = { ...gate, planLoading: false, planError: err.message };
+        }
+      });
+    } catch (err) {
+      gate = { ...gate, planLoading: false, planError: err.message || String(err) };
+    }
+  }
+
+  function confirmGate(typedTarget) {
+    const cfg = gate;
+    gate = { ...gate, open: false };
+    const body = { ...cfg.extraBody, confirm: true };
+    if (cfg.destructive) {
+      body.confirmTarget = typedTarget;
+    }
+    runAction(cfg.applyAction, { openDrawer: true, body });
+  }
+
+  function openUpdateGate() {
+    if (!selectedName) return;
+    openGate({
+      title: `Aktualizace systému: ${selectedName}`,
+      cliCommand: `nixberry update ${selectedName} --apply --json`,
+      planAction: "update-plan",
+      applyAction: "update-apply",
+      confirmLabel: "Spustit update --apply",
+      checklist: [
+        { tone: "ok", title: "Dvoufázový přenos a ověření", detail: "CLI před aktivací ověří identitu, zámky a generaci na cíli." },
+        { tone: "info", title: "Bez automatického rebootu", detail: "Po aktivaci CLI oznámí, zda je potřeba ruční restart (rebootRequired)." },
+        { tone: "ok", title: "Živý průběh v Draweru", detail: "Celý stderr log poběží přes SSE v Command & Log Draweru." }
+      ]
+    });
+  }
+
+  function openBackupGate() {
+    if (!selectedName) return;
+    openGate({
+      title: `Šifrovaná záloha: ${selectedName}`,
+      cliCommand: `nixberry backup ${selectedName} --apply --json`,
+      planAction: "backup-plan",
+      applyAction: "backup-apply",
+      confirmLabel: "Spustit backup --apply",
+      checklist: [
+        { tone: "ok", title: "Ověření zdrojové generace", detail: "Záloha vyžaduje shodu běžící generace a politiky s receptem." },
+        { tone: "info", title: "Žádná tajemství v prohlížeči", detail: "Přístupové klíče zůstávají na serveru nebo v privátním kontextu." }
+      ]
+    });
+  }
+
+  function openSnapshotGate() {
+    if (!selectedName) return;
+    openGate({
+      title: `Lokální Btrfs snapshot: ${selectedName}`,
+      cliCommand: `nixberry snapshot ${selectedName} --apply --json`,
+      planAction: "snapshot-plan",
+      applyAction: "snapshot-apply",
+      confirmLabel: "Spustit snapshot --apply",
+      checklist: [
+        { tone: "warn", title: "Krátké pozastavení deklarovaných writerů", detail: "CLI dočasně pozastaví deklarované služby během zachycení Btrfs subvolumu." },
+        { tone: "ok", title: "Dočasný stav na zdrojovém disku", detail: "Lokální snapshot nenahrazuje vzdálenou šifrovanou zálohu." }
+      ]
+    });
+  }
+
+  function openExportGate() {
+    if (!selectedName) return;
+    const outDir = exportOutputDir.trim() || `/tmp/${selectedName}-offline`;
+    exportOutputDir = outDir;
+    openGate({
+      title: `Offline export balíčku: ${selectedName}`,
+      cliCommand: `nixberry export ${selectedName} --output ${outDir} --json`,
+      planAction: "export-plan",
+      applyAction: "export-apply",
+      extraBody: { output: outDir },
+      confirmLabel: "Spustit export",
+      checklist: [
+        { tone: "ok", title: "Nový adresář mimo recept", detail: `Výstup: ${outDir} (existující adresář CLI bezpečně odmítne).` },
+        { tone: "info", title: "Nevyžaduje připojení k hypervizoru", detail: "Sestaví médium, manifest, SHA256SUMS a zmrazený recept." }
+      ]
+    });
+  }
+
+  function openResetGate() {
+    if (!selectedName) return;
+    openGate({
+      title: `Reset VM: ${selectedName}`,
+      cliCommand: `nixberry reset ${selectedName} --apply --json`,
+      planAction: "reset-plan",
+      applyAction: "reset-apply",
+      destructive: true,
+      confirmLabel: "Potvrdit reset --apply",
+      checklist: [
+        { tone: "warn", title: "Korektní vypnutí a odstranění disku", detail: "Nikdy neeskaluje na nucené vypnutí ani nemaže sdílené disky." },
+        { tone: "ok", title: "Deklarace zůstane zachována", detail: `Soubor machines/vm/${selectedName}.nix se nemaže.` }
+      ]
+    });
+  }
+
+  async function handleVmCreated(result, cliCommand) {
+    wizardOpen = false;
+    showToast(`Deklarace vytvořena: ${result?.target || ""}`);
+    upsertJob({
+      id: `job-scaffold-${Date.now()}`,
+      action: "scaffold",
+      target: result?.target || null,
+      cmd: cliCommand,
+      status: "ok",
+      exitCode: 0,
+      stderr: `[nixberry] Declaration created: ${result?.path || ""}`,
+      stdout: JSON.stringify(result, null, 2),
+      result
+    });
+    await loadFleet();
+    if (result?.target && targetsMap[result.target]) {
+      await selectTarget(result.target);
+    }
+  }
 </script>
 
 <div class="h-screen grid grid-rows-[48px_1fr_auto] overflow-hidden" style="background: var(--bg); color: var(--text);">
@@ -441,7 +620,7 @@
     <div class="flex items-center gap-2.5 font-semibold min-w-0">
       <div class="w-6 h-6 rounded-md grid place-items-center text-white mono font-bold" style="background: linear-gradient(135deg, #5b8cff, #a78bfa);">NB</div>
       <span>NixBerry</span>
-      <span class="pill accent mono">Phase 1 · read-only</span>
+      <span class="pill accent mono">Phase 2 · Plan → Apply</span>
       {#if meta.recipe}
         <span class="pill mono truncate max-w-[340px]" title={meta.recipe}>{meta.recipe}</span>
       {/if}
@@ -455,6 +634,7 @@
         <span>Rychlý příkaz nebo cíl…</span>
         <kbd class="mono px-1.5 py-0.5 rounded border text-[11px]" style="background: var(--bg-panel); border-color: var(--border-strong);">Ctrl+K</kbd>
       </button>
+      <button class="btn primary" onclick={() => (wizardOpen = true)}>+ Nový VM</button>
       <button class="btn" onclick={refreshFleetStatus}>Obnovit stav</button>
       <button class="btn ghost uppercase" onclick={toggleLang} title="NIXBERRY_LANG">{lang}</button>
       <button
@@ -560,7 +740,7 @@
               <button class="btn" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
               <button class="btn" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
               <button class="btn" disabled={!opAvailable("doctor")} onclick={() => { activeTab = "diagnostics"; runAction("doctor"); }}>Doctor</button>
-              <button class="btn primary" disabled={!opAvailable("update")} onclick={() => { activeTab = "updates"; runAction("update-plan"); }}>Update plán</button>
+              <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update Plan → Apply</button>
             </div>
           </div>
 
@@ -684,7 +864,7 @@
                   {#if diffMode === "recipe" && activeDiff?.closureSize}
                     <span class="pill mono">Closure delta: {formatDelta(activeDiff.closureSize.delta)}</span>
                   {/if}
-                  <button class="btn primary" disabled={!opAvailable("update")} onclick={() => runAction("update-plan")}>Načíst update plán</button>
+                  <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update Plan → Apply</button>
                 </div>
               </div>
 
@@ -758,6 +938,11 @@
                       title={needsBackupAccess && !trimmedBackupAccess ? "Restic backups vyžaduje --backup-access PRIVATE_CONTEXT_FILE" : backupsCliCmd()}
                       onclick={runBackups}
                     >backups</button>
+                    <button
+                      class="btn primary"
+                      disabled={!opAvailable("backup")}
+                      onclick={openBackupGate}
+                    >Backup Plan → Apply</button>
                   </div>
                 </div>
                 {#if needsBackupAccess}
@@ -834,7 +1019,10 @@
               <div class="card">
                 <div class="flex items-center justify-between mb-3">
                   <span class="font-semibold text-xs">Lokální Btrfs snapshoty</span>
-                  <button class="btn" disabled={!opAvailable("snapshots")} onclick={() => runAction("snapshots")}>snapshots</button>
+                  <div class="flex gap-1.5">
+                    <button class="btn" disabled={!opAvailable("snapshots")} onclick={() => runAction("snapshots")}>snapshots</button>
+                    <button class="btn primary" disabled={!opAvailable("snapshot")} onclick={openSnapshotGate}>Snapshot Plan → Apply</button>
+                  </div>
                 </div>
                 {#if targetData.snapshots}
                   <pre class="code-box max-h-80">{JSON.stringify(targetData.snapshots, null, 2)}</pre>
@@ -913,9 +1101,17 @@
               </div>
 
               <div class="card">
-                <div class="flex items-center justify-between mb-3">
-                  <span class="font-semibold text-xs">Reset plán (read-only · Phase 1)</span>
-                  <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Načíst reset plán</button>
+                <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
+                  <span class="font-semibold text-xs">Reset VM (Plan → Apply)</span>
+                  <div class="flex gap-1.5">
+                    <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Načíst reset plán</button>
+                    <button
+                      class="btn"
+                      style="border-color: rgba(248, 113, 113, 0.45); color: var(--red);"
+                      disabled={!opAvailable("reset") || !selectedTarget.allowReset}
+                      onclick={openResetGate}
+                    >Reset Plan → Apply</button>
+                  </div>
                 </div>
                 {#if !selectedTarget.allowReset}
                   <div class="text-xs" style="color: var(--text-muted);">Odstranění není povoleno (`allowReset = false`).</div>
@@ -924,6 +1120,22 @@
                 {:else}
                   <div class="text-xs" style="color: var(--text-muted);">Ověří disky, snapshoty a symlinky bez vypnutí nebo mazání.</div>
                 {/if}
+              </div>
+
+              <div class="card xl:col-span-2">
+                <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
+                  <span class="font-semibold text-xs">Offline export balíčku (Plan → Apply)</span>
+                  <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export Plan → Apply</button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                  <input
+                    bind:value={exportOutputDir}
+                    placeholder={`/tmp/${selectedName}-offline`}
+                    class="flex-1 rounded-md px-2.5 py-1.5 text-xs border outline-none mono"
+                    style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  />
+                  <span class="text-xs" style="color: var(--text-dim);">Nový cílový adresář mimo recept (`--output`).</span>
+                </div>
               </div>
             </div>
           {/if}
@@ -1032,6 +1244,30 @@
     </div>
   </div>
 {/if}
+
+<GateModal
+  open={gate.open}
+  title={gate.title}
+  cliCommand={gate.cliCommand}
+  targetName={selectedName || ""}
+  planData={gate.planData}
+  planLoading={gate.planLoading}
+  planError={gate.planError}
+  destructive={gate.destructive}
+  checklist={gate.checklist}
+  confirmLabel={gate.confirmLabel}
+  onClose={() => (gate = { ...gate, open: false })}
+  onCopyCli={copyCli}
+  onConfirm={confirmGate}
+/>
+
+<NewVmWizard
+  open={wizardOpen}
+  {lang}
+  onClose={() => (wizardOpen = false)}
+  onCopyCli={copyCli}
+  onCreated={handleVmCreated}
+/>
 
 {#if toastText}
   <div class="fixed right-4 bottom-12 z-50 px-3 py-2 rounded-lg border text-xs shadow-xl" style="background: var(--bg-panel); border-color: var(--border-strong);">

@@ -115,16 +115,98 @@ class ServerChecks(unittest.TestCase):
             detail = json.loads(resp.read())
         self.assertEqual(detail["target"]["backend"], "rpi")
 
-    def test_rejects_write_actions_and_invalid_target_names(self):
-        for path in ("/api/targets/broucek/run/update-apply", "/api/targets/broucek/run/reset"):
+    def test_rejects_unconfirmed_write_actions_and_invalid_target_names(self):
+        with self.assertRaises(HTTPError) as ctx:
+            self._req("/api/targets/broucek/run/reset", method="POST", token=self.token)
+        self.assertEqual(ctx.exception.code, 403)
+        ctx.exception.close()
+        for action in ("update-apply", "backup-apply", "snapshot-apply", "reset-apply", "export-apply"):
             with self.assertRaises(HTTPError) as ctx:
-                self._req(path, method="POST", token=self.token)
-            self.assertEqual(ctx.exception.code, 403)
+                self._req(f"/api/targets/broucek/run/{action}", method="POST", token=self.token, body={})
+            self.assertEqual(ctx.exception.code, 400)
             ctx.exception.close()
+        # reset-apply additionally requires exact confirmTarget
+        with self.assertRaises(HTTPError) as ctx:
+            self._req("/api/targets/broucek/run/reset-apply", method="POST", token=self.token, body={"confirm": True, "confirmTarget": "wrong"})
+        self.assertEqual(ctx.exception.code, 400)
+        ctx.exception.close()
         with self.assertRaises(HTTPError) as ctx:
             self._req("/api/targets/bad;name/run/doctor", method="POST", token=self.token)
         self.assertEqual(ctx.exception.code, 400)
         ctx.exception.close()
+
+    def test_confirmed_write_actions_and_export_forward_exact_cli_args(self):
+        with self._req(
+            "/api/targets/broucek/run/update-apply",
+            method="POST",
+            token=self.token,
+            body={"confirm": True},
+        ) as resp:
+            self.assertEqual(resp.status, 202)
+            job = json.loads(resp.read())
+        self.assertEqual(job["cmd"], "nixberry update broucek --apply --json")
+
+        with self._req(
+            "/api/targets/broucek/run/reset-apply",
+            method="POST",
+            token=self.token,
+            body={"confirm": True, "confirmTarget": "broucek"},
+        ) as resp:
+            self.assertEqual(resp.status, 202)
+            job = json.loads(resp.read())
+        self.assertEqual(job["cmd"], "nixberry reset broucek --apply --json")
+
+        with self._req(
+            "/api/targets/broucek/run/export-plan",
+            method="POST",
+            token=self.token,
+            body={"output": "/tmp/out-bundle"},
+        ) as resp:
+            self.assertEqual(resp.status, 202)
+            job = json.loads(resp.read())
+        self.assertEqual(job["cmd"], "nixberry export broucek --dry-run --output /tmp/out-bundle --json")
+
+    def test_scaffold_options_and_vm_preview_and_write_require_confirmation(self):
+        root = Path(self.temp.name)
+        (root / "configurations").mkdir()
+        (root / "configurations" / "default.nix").write_text("{}\n")
+        (root / "configurations" / "router.nix").write_text("{}\n")
+        (root / "hosts.local.nix").write_text('{\n  pve-home = {\n    backend = "proxmox";\n  };\n}\n')
+        with self._req("/api/scaffold/options", token=self.token) as resp:
+            opts = json.loads(resp.read())
+        self.assertEqual(opts["configurations"], ["default", "router"])
+        self.assertEqual(opts["hostsByBackend"]["proxmox"], ["pve-home"])
+
+        with self._req(
+            "/api/scaffold/vm",
+            method="POST",
+            token=self.token,
+            body={"name": "vm-demo-web", "backend": "proxmox", "host": "pve-home", "configuration": "router", "filesystem": "btrfs", "dryRun": True},
+        ) as resp:
+            self.assertEqual(resp.status, 200)
+            preview = json.loads(resp.read())
+        self.assertIn("new-proxmox-vm vm-demo-web", preview["cliCommand"])
+        self.assertIn("--dry-run --json", preview["cliCommand"])
+
+        with self.assertRaises(HTTPError) as ctx:
+            self._req(
+                "/api/scaffold/vm",
+                method="POST",
+                token=self.token,
+                body={"name": "vm-demo-web", "backend": "proxmox", "offline": True, "dryRun": False},
+            )
+        self.assertEqual(ctx.exception.code, 400)
+        ctx.exception.close()
+
+        with self._req(
+            "/api/scaffold/vm",
+            method="POST",
+            token=self.token,
+            body={"name": "vm-demo-web", "backend": "proxmox", "offline": True, "dryRun": False, "confirm": True},
+        ) as resp:
+            self.assertEqual(resp.status, 201)
+            created = json.loads(resp.read())
+        self.assertNotIn("--dry-run", created["cliCommand"])
 
     def test_job_streams_stderr_and_done_json_over_sse(self):
         with self._req("/api/targets/broucek/run/doctor?lang=cs", method="POST", token=self.token) as resp:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local on-demand Mission Control BFF for NixBerry (Phase 1: read-only)."""
+"""Local on-demand Mission Control BFF for NixBerry (Phase 2: Plan -> Apply & Wizard)."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from messages import _, ArgumentParser, error as report_error, info
 
 TARGET_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
 
-# Phase 1 strictly allows read-only and plan/dry-run CLI commands.
+# Read-only and dry-run/plan CLI commands (never mutate targets).
 READ_ONLY_ACTIONS: dict[str, list[str]] = {
     "status": ["status", "{target}", "--json"],
     "show": ["show", "{target}", "--json"],
@@ -41,13 +41,27 @@ READ_ONLY_ACTIONS: dict[str, list[str]] = {
     "update-plan": ["update", "{target}", "--json"],
     "plan": ["plan", "{target}", "--json"],
     "reset-plan": ["reset", "{target}", "--json"],
+    "backup-plan": ["backup", "{target}", "--json"],
+    "snapshot-plan": ["snapshot", "{target}", "--json"],
+    "export-plan": ["export", "{target}", "--dry-run", "--json"],
     "backups": ["backups", "{target}", "--json"],
     "snapshots": ["snapshots", "{target}", "--json"],
     "backup-check": ["backup-check", "{target}", "--json"],
 }
 
+# Mutating CLI commands require explicit confirmation (and confirmTarget for reset-apply).
+WRITE_ACTIONS: dict[str, list[str]] = {
+    "update-apply": ["update", "{target}", "--apply", "--json"],
+    "backup-apply": ["backup", "{target}", "--apply", "--json"],
+    "snapshot-apply": ["snapshot", "{target}", "--apply", "--json"],
+    "reset-apply": ["reset", "{target}", "--apply", "--json"],
+    "export-apply": ["export", "{target}", "--json"],
+}
+
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 BACKUP_ACCESS_ACTIONS = {"backups", "backup-check"}
+OUTPUT_ACTIONS = {"export-plan", "export-apply"}
+SCAFFOLD_BACKENDS = ("libvirt", "hyperv", "proxmox", "virtualbox", "vmware")
 MAX_BACKUP_AGE_SECONDS = 31536000
 
 
@@ -66,25 +80,136 @@ def strict_json_loads(text: str) -> object:
     return json.loads(text, parse_constant=reject_constant)
 
 
-def build_action_args(action: str, target: str, body: dict | None = None) -> list[str]:
+def valid_path_arg(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and bool(value.strip())
+        and value == value.strip()
+        and not any(ch in value for ch in ("\x00", "\n", "\r"))
+        and not value.startswith("-")
+    )
+
+
+def discover_scaffold_options(recipe: Path) -> dict:
+    """List local configurations and declared hypervisor hosts without network access."""
+    configurations: list[str] = []
+    config_dir = recipe / "configurations"
+    if config_dir.is_dir():
+        for entry in sorted(config_dir.iterdir()):
+            if entry.is_symlink() and not entry.is_dir():
+                continue
+            if entry.is_file() and entry.suffix == ".nix":
+                candidate = entry.stem
+            elif entry.is_dir() and (entry / "default.nix").is_file() and not (entry / "default.nix").is_symlink():
+                candidate = entry.name
+            else:
+                continue
+            if re.fullmatch(r"[a-z][a-z0-9-]*", candidate) and candidate not in configurations:
+                configurations.append(candidate)
+
+    hosts_by_backend: dict[str, list[str]] = {backend: [] for backend in SCAFFOLD_BACKENDS}
+    hosts_file = recipe / "hosts.local.nix"
+    if not hosts_file.is_file():
+        hosts_file = recipe / "hosts.nix"
+    if hosts_file.is_file():
+        current_host: str | None = None
+        for line in hosts_file.read_text(encoding="utf-8", errors="replace").splitlines():
+            m_host = re.match(r"^\s*([a-z][a-z0-9-]*)\s*=\s*\{", line)
+            if m_host:
+                current_host = m_host.group(1)
+            m_backend = re.search(r'\bbackend\s*=\s*"([a-z]+)"\s*;', line)
+            if current_host and m_backend:
+                backend = m_backend.group(1)
+                if backend in hosts_by_backend and current_host not in hosts_by_backend[backend]:
+                    hosts_by_backend[backend].append(current_host)
+                current_host = None
+
+    return {
+        "backends": list(SCAFFOLD_BACKENDS),
+        "configurations": configurations or ["default"],
+        "hostsByBackend": hosts_by_backend,
+    }
+
+
+def build_scaffold_args(body: dict | None) -> tuple[list[str], bool]:
     payload = body or {}
-    unknown = set(payload) - {"backupAccess", "maxAgeSeconds"}
+    allowed = {"name", "backend", "host", "offline", "configuration", "method", "filesystem", "security", "dryRun", "confirm"}
+    unknown = set(payload) - allowed
     if unknown:
         raise ValueError(f"Unsupported parameters: {', '.join(sorted(unknown))}.")
-    cli_args = [part.format(target=target) for part in READ_ONLY_ACTIONS[action]]
+    name = payload.get("name")
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z](?:[a-z0-9-]{0,38}[a-z0-9])?", name):
+        raise ValueError("Target name must be 1–40 lowercase letters, digits or hyphens, starting with a letter.")
+    backend = payload.get("backend")
+    if backend not in SCAFFOLD_BACKENDS:
+        raise ValueError("Unsupported VM backend.")
+    offline = bool(payload.get("offline", False))
+    host = payload.get("host")
+    if offline and host:
+        raise ValueError("offline cannot be combined with host.")
+    if host is not None and host != "":
+        if not isinstance(host, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", host):
+            raise ValueError("Invalid host name.")
+    configuration = payload.get("configuration") or "default"
+    if not isinstance(configuration, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", configuration):
+        raise ValueError("Invalid configuration name.")
+    method = payload.get("method") or "image"
+    if method not in ("image", "iso"):
+        raise ValueError("method must be image or iso.")
+    filesystem = payload.get("filesystem") or "ext4"
+    if filesystem not in ("ext4", "btrfs"):
+        raise ValueError("filesystem must be ext4 or btrfs.")
+    security = payload.get("security") or "none"
+    if security not in ("none", "luks"):
+        raise ValueError("security must be none or luks.")
+    dry_run = bool(payload.get("dryRun", True))
+    if not dry_run and payload.get("confirm") is not True:
+        raise ValueError("Creating a declaration requires confirm = true.")
+
+    cli_args = [f"new-{backend}-vm", name]
+    if offline:
+        cli_args.append("--offline")
+    elif host:
+        cli_args.extend(["--host", host])
+    cli_args.extend(["--configuration", configuration, "--method", method, "--filesystem", filesystem, "--security", security])
+    if dry_run:
+        cli_args.append("--dry-run")
+    cli_args.append("--json")
+    return cli_args, dry_run
+
+
+def build_action_args(action: str, target: str, body: dict | None = None) -> list[str]:
+    payload = body or {}
+    unknown = set(payload) - {"backupAccess", "maxAgeSeconds", "output", "confirm", "confirmTarget"}
+    if unknown:
+        raise ValueError(f"Unsupported parameters: {', '.join(sorted(unknown))}.")
+    is_write = action in WRITE_ACTIONS
+    if is_write:
+        if payload.get("confirm") is not True:
+            raise ValueError(f"Action '{action}' requires explicit confirm = true.")
+        if action == "reset-apply" and payload.get("confirmTarget") != target:
+            raise ValueError("reset-apply requires confirmTarget matching the exact target name.")
+        template = WRITE_ACTIONS[action]
+    else:
+        template = READ_ONLY_ACTIONS[action]
+
+    cli_args = [part.format(target=target) for part in template]
     backup_access = payload.get("backupAccess")
     max_age = payload.get("maxAgeSeconds")
+    output = payload.get("output")
     extra_args: list[str] = []
+
+    if action in OUTPUT_ACTIONS:
+        if not valid_path_arg(output):
+            raise ValueError(f"Action '{action}' requires a valid output directory path.")
+        extra_args.extend(["--output", output])
+    elif output is not None:
+        raise ValueError(f"Action '{action}' does not accept output.")
+
     if backup_access is not None and backup_access != "":
         if action not in BACKUP_ACCESS_ACTIONS:
             raise ValueError(f"Action '{action}' does not accept backupAccess.")
-        if (
-            not isinstance(backup_access, str)
-            or not backup_access.strip()
-            or backup_access != backup_access.strip()
-            or any(ch in backup_access for ch in ("\x00", "\n", "\r"))
-            or backup_access.startswith("-")
-        ):
+        if not valid_path_arg(backup_access):
             raise ValueError("Invalid backupAccess path.")
         extra_args.extend(["--backup-access", backup_access])
         if action == "backup-check":
@@ -97,6 +222,7 @@ def build_action_args(action: str, target: str, body: dict | None = None) -> lis
             raise ValueError(f"Action '{action}' does not accept maxAgeSeconds.")
     elif max_age is not None:
         raise ValueError("maxAgeSeconds requires backupAccess for backup-check.")
+
     if extra_args:
         if cli_args and cli_args[-1] == "--json":
             cli_args = [*cli_args[:-1], *extra_args, "--json"]
@@ -380,10 +506,15 @@ def make_handler(runner: NixBerryRunner):
                 self._send_json(200, {
                     "recipe": str(runner.recipe),
                     "version": version,
-                    "phase": 1,
-                    "readOnly": True,
+                    "phase": 2,
+                    "readOnly": False,
                     "actions": sorted(READ_ONLY_ACTIONS.keys()),
+                    "writeActions": sorted(WRITE_ACTIONS.keys()),
                 })
+                return
+
+            if parsed.path == "/api/scaffold/options":
+                self._send_json(200, discover_scaffold_options(runner.recipe))
                 return
 
             if parsed.path == "/api/targets":
@@ -481,15 +612,37 @@ def make_handler(runner: NixBerryRunner):
                 self._send_json(202, job.summary())
                 return
 
+            if parsed.path == "/api/scaffold/vm":
+                try:
+                    body = self._read_json_body()
+                    cli_args, dry_run = build_scaffold_args(body)
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                cli_cmd = "nixberry " + " ".join(shlex.quote(a) for a in cli_args)
+                code, stdout, stderr, data = runner.run_sync(cli_args, lang=lang)
+                if code != 0 or data is None:
+                    self._send_json(400 if code != 0 else 500, {
+                        "error": stderr.strip() or "Failed to generate VM declaration.",
+                        "exitCode": code,
+                        "cliCommand": cli_cmd,
+                    })
+                    return
+                self._send_json(200 if dry_run else 201, {
+                    "result": data,
+                    "cliCommand": cli_cmd,
+                    "stderr": stderr,
+                })
+                return
+
             m_run = re.fullmatch(r"/api/targets/([^/]+)/run/([a-z-]+)", parsed.path)
             if m_run:
                 name, action = m_run.group(1), m_run.group(2)
                 if not valid_target_name(name):
                     self._send_json(400, {"error": "Invalid target name."})
                     return
-                template = READ_ONLY_ACTIONS.get(action)
-                if template is None:
-                    self._send_json(403, {"error": f"Action '{action}' is not allowed in read-only Phase 1."})
+                if action not in READ_ONLY_ACTIONS and action not in WRITE_ACTIONS:
+                    self._send_json(403, {"error": f"Action '{action}' is not allowed."})
                     return
                 try:
                     body = self._read_json_body()
@@ -620,7 +773,7 @@ def main(argv: list[str] | None = None) -> int:
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/?token={runner.token}"
     info(_("Recipe: {recipe}"), recipe=recipe)
-    info(_("Listening on 127.0.0.1:{port} (read-only Phase 1)"), port=actual_port)
+    info(_("Listening on 127.0.0.1:{port}"), port=actual_port)
     info(_("Open: {url}"), url=url)
     if not args.no_open:
         threading.Timer(0.3, lambda: webbrowser.open(url)).start()

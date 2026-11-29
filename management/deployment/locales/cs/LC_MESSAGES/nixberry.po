@@ -4064,8 +4064,8 @@ msgid "Recipe: {recipe}"
 msgstr "Recept: {recipe}"
 
 #, python-brace-format
-msgid "Listening on 127.0.0.1:{port} (read-only Phase 1)"
-msgstr "Naslouchám na 127.0.0.1:{port} (jen pro čtení, Fáze 1)"
+msgid "Listening on 127.0.0.1:{port}"
+msgstr "Naslouchám na 127.0.0.1:{port}"
 
 #, python-brace-format
 msgid "Open: {url}"
