@@ -344,4 +344,16 @@ def create_parser():
         "--filesystem", choices=["ext4", "btrfs"],
         help=_("Root filesystem for a new VM declaration; defaults to ext4"),
     )
+    parser.add_argument(
+        "--port", type=int,
+        help=_("Loopback TCP port for ui on 127.0.0.1 (0 picks a free port)"),
+    )
+    parser.add_argument(
+        "--no-open", action="store_true",
+        help=_("Do not open the browser automatically for ui"),
+    )
+    parser.add_argument(
+        "--recipe",
+        help=_("Path to the NixBerry recipe directory for ui"),
+    )
     return parser

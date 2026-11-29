@@ -38,29 +38,75 @@ export async function apiJson(path, { method = "GET", lang = "cs" } = {}) {
 }
 
 export function streamJob(jobId, { onStderr, onDone, onError }) {
+  const controller = new AbortController();
   const token = getToken();
-  const url = `/api/jobs/${encodeURIComponent(jobId)}/events?token=${encodeURIComponent(token)}`;
-  const source = new EventSource(url);
-  source.addEventListener("stderr", (event) => {
+  const headers = { Accept: "text/event-stream" };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  (async () => {
     try {
-      const payload = JSON.parse(event.data);
-      onStderr?.(payload.line ?? "");
-    } catch {
-      onStderr?.(event.data);
-    }
-  });
-  source.addEventListener("done", (event) => {
-    source.close();
-    try {
-      onDone?.(JSON.parse(event.data));
+      const resp = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/events`, {
+        headers,
+        signal: controller.signal
+      });
+      if (!resp.ok || !resp.body) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let eventType = "message";
+      let dataLines = [];
+
+      const dispatch = () => {
+        if (!dataLines.length) return;
+        const raw = dataLines.join("\n");
+        dataLines = [];
+        const type = eventType;
+        eventType = "message";
+        if (type === "stderr") {
+          try {
+            const payload = JSON.parse(raw);
+            onStderr?.(payload.line ?? "");
+          } catch {
+            onStderr?.(raw);
+          }
+        } else if (type === "done") {
+          try {
+            onDone?.(JSON.parse(raw));
+          } catch (err) {
+            onError?.(err);
+          }
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (line === "") {
+            dispatch();
+          } else if (line.startsWith(":")) {
+            continue;
+          } else if (line.startsWith("event:")) {
+            eventType = line.slice(6).trim();
+          } else if (line.startsWith("data:")) {
+            dataLines.push(line.slice(5).trimStart());
+          }
+        }
+      }
+      dispatch();
     } catch (err) {
-      onError?.(err);
+      if (err?.name !== "AbortError") {
+        onError?.(err);
+      }
     }
-  });
-  source.onerror = () => {
-    if (source.readyState === EventSource.CLOSED) return;
-    source.close();
-    onError?.(new Error("SSE stream interrupted"));
-  };
-  return () => source.close();
+  })();
+
+  return () => controller.abort();
 }

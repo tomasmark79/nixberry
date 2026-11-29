@@ -36,6 +36,7 @@ _nb_translate() {
     'Lab configuration requires root and the expected UUID.') REPLY='Konfigurace labu vyžaduje root a očekávané UUID.' ;;
     'Libvirt created the disk at a different path: %s') REPLY='Libvirt vytvořil disk na jiné cestě: %s' ;;
     'Libvirt does not report UEFI firmware support for this machine type.') REPLY='Libvirt pro tento typ stroje nehlásí podporu UEFI firmwaru.' ;;
+    'Libvirt does not report UEFI firmware with Secure Boot disabled for this machine type.') REPLY='Libvirt pro tento typ stroje nehlásí podporu UEFI firmwaru bez Secure Boot.' ;;
     'Method: %s; ISO: %s; disk image: %s') REPLY='Metoda: %s; ISO: %s; diskový obraz: %s' ;;
     'Mode: %s; URI: %s; VM: %s') REPLY='Režim: %s; URI: %s; VM: %s' ;;
     'Only local qemu:///system is allowed.') REPLY='Povolený je pouze místní qemu:///system.' ;;

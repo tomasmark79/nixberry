@@ -29,6 +29,8 @@ elif args == ["doctor", "broucek", "--json"]:
     print(json.dumps({"broucek": {"checks": [{"name": "identity", "level": "ok", "message": "ok"}]}}))
 elif args == ["verify", "broucek", "--json"]:
     print("not valid json")
+elif args == ["probe", "broucek", "--json"]:
+    print('{"value": NaN}')
 else:
     print(json.dumps({"args": args, "lang": lang}))
 """
@@ -60,13 +62,20 @@ class ServerChecks(unittest.TestCase):
         self.addCleanup(self.httpd.shutdown)
         self.addCleanup(self.httpd.server_close)
 
-    def _req(self, path, *, method="GET", token=None, host=None):
+    def _req(self, path, *, method="GET", token=None, host=None, body=None):
         headers = {}
         if token is not None:
             headers["Authorization"] = f"Bearer {token}"
         if host is not None:
             headers["Host"] = host
-        req = Request(f"http://127.0.0.1:{self.port}{path}", method=method, headers=headers)
+        data = None
+        if body is not None:
+            if isinstance(body, (bytes, bytearray)):
+                data = bytes(body)
+            else:
+                data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        req = Request(f"http://127.0.0.1:{self.port}{path}", data=data, method=method, headers=headers)
         return urlopen(req, timeout=5)
 
     def test_requires_valid_token_and_loopback_host(self):
@@ -121,20 +130,81 @@ class ServerChecks(unittest.TestCase):
         with self._req("/api/targets/broucek/run/doctor?lang=cs", method="POST", token=self.token) as resp:
             self.assertEqual(resp.status, 202)
             job = json.loads(resp.read())
-        with self._req(f"/api/jobs/{job['id']}/events?token={self.token}") as resp:
+        with self.assertRaises(HTTPError) as ctx:
+            self._req(f"/api/jobs/{job['id']}/events?token={self.token}")
+        self.assertEqual(ctx.exception.code, 401)
+        ctx.exception.close()
+        with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
             stream = resp.read().decode("utf-8")
         self.assertIn("event: stderr", stream)
         self.assertIn("lang=cs", stream)
         self.assertIn("event: done", stream)
         self.assertIn('"identity"', stream)
 
-    def test_invalid_json_with_zero_exit_marks_job_as_error(self):
-        with self._req("/api/targets/broucek/run/verify", method="POST", token=self.token) as resp:
+    def test_invalid_or_nan_json_with_zero_exit_marks_job_as_error(self):
+        for action in ("verify", "probe"):
+            with self._req(f"/api/targets/broucek/run/{action}", method="POST", token=self.token) as resp:
+                job = json.loads(resp.read())
+            with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
+                stream = resp.read().decode("utf-8")
+            self.assertIn('"status": "error"', stream)
+            self.assertIn("Invalid JSON output", stream)
+
+    def test_symlinked_index_outside_dist_is_rejected(self):
+        outside = Path(self.temp.name) / "outside.html"
+        outside.write_text("SECRET_INDEX")
+        index = Path(self.temp.name) / "dist" / "index.html"
+        index.unlink()
+        index.symlink_to(outside)
+        with self.assertRaises(HTTPError) as ctx:
+            self._req("/")
+        self.assertEqual(ctx.exception.code, 503)
+        ctx.exception.close()
+
+    def test_backup_actions_forward_backup_access_and_max_age(self):
+        with self._req(
+            "/api/targets/broucek/run/backups",
+            method="POST",
+            token=self.token,
+            body={"backupAccess": "/private/access.json"},
+        ) as resp:
+            self.assertEqual(resp.status, 202)
             job = json.loads(resp.read())
-        with self._req(f"/api/jobs/{job['id']}/events?token={self.token}") as resp:
+        with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
             stream = resp.read().decode("utf-8")
-        self.assertIn('"status": "error"', stream)
-        self.assertIn("Invalid JSON output", stream)
+        self.assertIn('"args": ["backups", "broucek", "--json", "--backup-access", "/private/access.json"]', stream)
+
+        with self._req(
+            "/api/targets/broucek/run/backup-check",
+            method="POST",
+            token=self.token,
+            body={"backupAccess": "/private/access.json", "maxAgeSeconds": 129600},
+        ) as resp:
+            self.assertEqual(resp.status, 202)
+            job = json.loads(resp.read())
+        with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
+            stream = resp.read().decode("utf-8")
+        self.assertIn(
+            '"args": ["backup-check", "broucek", "--json", "--backup-access", "/private/access.json", "--max-age-seconds", "129600"]',
+            stream,
+        )
+
+    def test_rejects_invalid_backup_access_parameters(self):
+        invalid_cases = [
+            ("/api/targets/broucek/run/backup-check", {"backupAccess": "/private/access.json"}),
+            ("/api/targets/broucek/run/backup-check", {"maxAgeSeconds": 3600}),
+            ("/api/targets/broucek/run/backup-check", {"backupAccess": "/private/access.json", "maxAgeSeconds": 0}),
+            ("/api/targets/broucek/run/backups", {"backupAccess": "-flag"}),
+            ("/api/targets/broucek/run/backups", {"backupAccess": "/private/access.json", "maxAgeSeconds": 3600}),
+            ("/api/targets/broucek/run/doctor", {"backupAccess": "/private/access.json"}),
+            ("/api/targets/broucek/run/backups", {"unknown": "x"}),
+            ("/api/targets/broucek/run/backups", b"{bad json"),
+        ]
+        for path, payload in invalid_cases:
+            with self.assertRaises(HTTPError) as ctx:
+                self._req(path, method="POST", token=self.token, body=payload)
+            self.assertEqual(ctx.exception.code, 400, f"Expected 400 for {path} with {payload!r}")
+            ctx.exception.close()
 
 
 if __name__ == "__main__":

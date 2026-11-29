@@ -103,6 +103,10 @@ done <<< "$adapters"
 domcaps=$(v domcapabilities --virttype kvm --arch x86_64 --machine "$machine")
 xmllint --xpath "/domainCapabilities/os[@supported='yes']/enum[@name='firmware']/value[text()='efi']" - <<< "$domcaps" >/dev/null 2>&1 \
   || fail 'Libvirt does not report UEFI firmware support for this machine type.'
+if xmllint --xpath "/domainCapabilities/os[@supported='yes']/loader[@supported='yes']/enum[@name='secure']" - <<< "$domcaps" >/dev/null 2>&1; then
+  xmllint --xpath "/domainCapabilities/os[@supported='yes']/loader[@supported='yes']/enum[@name='secure']/value[text()='no']" - <<< "$domcaps" >/dev/null 2>&1 \
+    || fail 'Libvirt does not report UEFI firmware with Secure Boot disabled for this machine type.'
+fi
 
 # MAC checks include stopped VMs and static DHCP reservations.
 while IFS= read -r domain; do

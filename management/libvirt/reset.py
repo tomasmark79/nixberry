@@ -104,8 +104,11 @@ def validate_target(domain_xml, volume_xml, manifest):
     require(disks[0].find("target").get("dev") == "vda", _("The target disk is not vda."))
     validate_volume(volume_xml, manifest)
     nvram = root.findtext("./os/nvram")
-    require(nvram == "/var/lib/libvirt/qemu/nvram/" + manifest["name"] + "_VARS.fd",
-            _("Test VM NVRAM path does not match."))
+    expected_nvram = (
+        "/var/lib/libvirt/qemu/nvram/" + manifest["name"] + "_VARS.fd",
+        "/var/lib/libvirt/qemu/nvram/" + manifest["name"] + "_VARS.qcow2",
+    )
+    require(nvram in expected_nvram, _("Test VM NVRAM path does not match."))
     return manifest["diskPath"], nvram
 
 

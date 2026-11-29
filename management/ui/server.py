@@ -47,6 +47,8 @@ READ_ONLY_ACTIONS: dict[str, list[str]] = {
 }
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+BACKUP_ACCESS_ACTIONS = {"backups", "backup-check"}
+MAX_BACKUP_AGE_SECONDS = 31536000
 
 
 def valid_target_name(name: str) -> bool:
@@ -55,6 +57,46 @@ def valid_target_name(name: str) -> bool:
 
 def sanitize_lang(value: str | None) -> str:
     return value if value in ("en", "cs") else "en"
+
+
+def strict_json_loads(text: str) -> object:
+    def reject_constant(token: str) -> None:
+        raise ValueError(f"Non-standard JSON constant: {token}")
+
+    return json.loads(text, parse_constant=reject_constant)
+
+
+def build_action_args(action: str, target: str, body: dict | None = None) -> list[str]:
+    payload = body or {}
+    unknown = set(payload) - {"backupAccess", "maxAgeSeconds"}
+    if unknown:
+        raise ValueError(f"Unsupported parameters: {', '.join(sorted(unknown))}.")
+    cli_args = [part.format(target=target) for part in READ_ONLY_ACTIONS[action]]
+    backup_access = payload.get("backupAccess")
+    max_age = payload.get("maxAgeSeconds")
+    if backup_access is not None and backup_access != "":
+        if action not in BACKUP_ACCESS_ACTIONS:
+            raise ValueError(f"Action '{action}' does not accept backupAccess.")
+        if (
+            not isinstance(backup_access, str)
+            or not backup_access.strip()
+            or backup_access != backup_access.strip()
+            or any(ch in backup_access for ch in ("\x00", "\n", "\r"))
+            or backup_access.startswith("-")
+        ):
+            raise ValueError("Invalid backupAccess path.")
+        cli_args.extend(["--backup-access", backup_access])
+        if action == "backup-check":
+            if max_age is None:
+                raise ValueError("Independent backup-check with backupAccess requires maxAgeSeconds.")
+            if type(max_age) is not int or not 1 <= max_age <= MAX_BACKUP_AGE_SECONDS:
+                raise ValueError("maxAgeSeconds must be an integer between 1 and 31536000.")
+            cli_args.extend(["--max-age-seconds", str(max_age)])
+        elif max_age is not None:
+            raise ValueError(f"Action '{action}' does not accept maxAgeSeconds.")
+    elif max_age is not None:
+        raise ValueError("maxAgeSeconds requires backupAccess for backup-check.")
+    return cli_args
 
 
 class Job:
@@ -124,8 +166,8 @@ class Job:
         parse_error = error
         if stdout_text.strip():
             try:
-                parsed = json.loads(stdout_text)
-            except json.JSONDecodeError:
+                parsed = strict_json_loads(stdout_text)
+            except (json.JSONDecodeError, ValueError):
                 parsed = None
                 if exit_code == 0 and parse_error is None:
                     parse_error = "Invalid JSON output received from CLI."
@@ -179,8 +221,8 @@ class NixBerryRunner:
         parsed = None
         if proc.stdout.strip():
             try:
-                parsed = json.loads(proc.stdout)
-            except json.JSONDecodeError:
+                parsed = strict_json_loads(proc.stdout)
+            except (json.JSONDecodeError, ValueError):
                 parsed = None
         return proc.returncode, proc.stdout, proc.stderr, parsed
 
@@ -252,22 +294,18 @@ def make_handler(runner: NixBerryRunner):
             host = (self.headers.get("Host") or "").split(":", 1)[0].strip().lower()
             return host in ALLOWED_HOSTS
 
-        def _extract_token(self, parsed_url, *, allow_query: bool = False) -> str | None:
+        def _extract_token(self) -> str | None:
             auth = self.headers.get("Authorization", "")
             if auth.startswith("Bearer "):
                 return auth[7:].strip()
-            if allow_query:
-                qs = parse_qs(parsed_url.query)
-                if "token" in qs and qs["token"]:
-                    return qs["token"][0]
             return None
 
-        def _authorized(self, parsed_url, *, allow_query: bool = False) -> bool:
-            provided = self._extract_token(parsed_url, allow_query=allow_query)
+        def _authorized(self) -> bool:
+            provided = self._extract_token()
             return bool(provided and secrets.compare_digest(provided, runner.token))
 
         def _send_json(self, status: int, payload: object) -> None:
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -287,8 +325,8 @@ def make_handler(runner: NixBerryRunner):
             clean = rel_path.lstrip("/") or "index.html"
             candidate = (runner.dist_dir / clean).resolve()
             if not candidate.is_relative_to(runner.dist_dir) or not candidate.is_file():
-                candidate = runner.dist_dir / "index.html"
-            if not candidate.is_file():
+                candidate = (runner.dist_dir / "index.html").resolve()
+            if not candidate.is_relative_to(runner.dist_dir) or not candidate.is_file():
                 self._send_text(503, "NixBerry UI static bundle not built yet (missing dist/index.html).")
                 return
             mime, _ = mimetypes.guess_type(str(candidate))
@@ -324,7 +362,7 @@ def make_handler(runner: NixBerryRunner):
                 return
 
             m_events = re.fullmatch(r"/api/jobs/(job-\d+)/events", parsed.path)
-            if not self._authorized(parsed, allow_query=bool(m_events)):
+            if not self._authorized():
                 self._send_text(401, "Unauthorized. Open the tokenized URL printed by nixberry-ui.")
                 return
 
@@ -401,12 +439,33 @@ def make_handler(runner: NixBerryRunner):
 
             self._send_json(404, {"error": "Not found."})
 
+        def _read_json_body(self, limit: int = 8192) -> dict:
+            raw_len = self.headers.get("Content-Length")
+            if not raw_len:
+                return {}
+            try:
+                length = int(raw_len)
+            except ValueError:
+                raise ValueError("Invalid Content-Length.") from None
+            if length < 0 or length > limit:
+                raise ValueError("Request body is too large.")
+            if length == 0:
+                return {}
+            raw = self.rfile.read(length)
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                raise ValueError("Request body must be valid JSON.") from None
+            if not isinstance(data, dict):
+                raise ValueError("Request body must be a JSON object.")
+            return data
+
         def do_POST(self) -> None:
             if not self._valid_host():
                 self._send_text(403, "Forbidden host.")
                 return
             parsed = urlparse(self.path)
-            if not self._authorized(parsed):
+            if not self._authorized():
                 self._send_text(401, "Unauthorized.")
                 return
             lang = self._lang(parsed)
@@ -426,7 +485,12 @@ def make_handler(runner: NixBerryRunner):
                 if template is None:
                     self._send_json(403, {"error": f"Action '{action}' is not allowed in read-only Phase 1."})
                     return
-                cli_args = [part.format(target=name) for part in template]
+                try:
+                    body = self._read_json_body()
+                    cli_args = build_action_args(action, name, body)
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
                 job = runner.start_job(action, name, cli_args, lang=lang)
                 self._send_json(202, job.summary())
                 return
@@ -442,7 +506,7 @@ def make_handler(runner: NixBerryRunner):
             self.end_headers()
 
             def write_event(event_type: str, payload: dict) -> bool:
-                chunk = f"event: {event_type}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
+                chunk = f"event: {event_type}\ndata: {json.dumps(payload, ensure_ascii=False, allow_nan=False)}\n\n".encode("utf-8")
                 try:
                     self.wfile.write(chunk)
                     self.wfile.flush()
@@ -503,6 +567,11 @@ def create_server(
 
 def main(argv: list[str] | None = None) -> int:
     parser = ArgumentParser(description=_("Start the local read-only NixBerry Mission Control UI."))
+    parser.add_argument(
+        "--version",
+        action="version",
+        version="nixberry " + os.environ.get("NIXBERRY_VERSION", "development"),
+    )
     parser.add_argument(
         "--recipe",
         default=os.environ.get("NIXBERRY_RECIPE") or os.getcwd(),

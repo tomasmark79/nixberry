@@ -54,8 +54,10 @@ elif command == "dumpxml":
 elif command == "domcapabilities":
     if case == "no-efi":
         print("<domainCapabilities><os supported='yes'/></domainCapabilities>")
+    elif case == "secure-boot-only":
+        print("<domainCapabilities><os supported='yes'><enum name='firmware'><value>efi</value></enum><loader supported='yes'><enum name='secure'><value>yes</value></enum></loader></os></domainCapabilities>")
     else:
-        print("<domainCapabilities><os supported='yes'><enum name='firmware'><value>efi</value></enum></os></domainCapabilities>")
+        print("<domainCapabilities><os supported='yes'><enum name='firmware'><value>efi</value></enum><loader supported='yes'><enum name='secure'><value>yes</value><value>no</value></enum></loader></os></domainCapabilities>")
 elif command in ("vol-create-as", "vol-upload", "define", "start"):
     pass
 elif command == "vol-path":
@@ -170,7 +172,7 @@ class CreationChecks(unittest.TestCase):
         self.assertEqual(self.mutations(), [])
 
     def test_preflight_failures_never_write(self):
-        for case in ("existing-domain", "existing-volume", "wrong-pool", "wrong-network", "connection-error", "no-efi"):
+        for case in ("existing-domain", "existing-volume", "wrong-pool", "wrong-network", "connection-error", "no-efi", "secure-boot-only"):
             with self.subTest(case=case):
                 self.log.unlink(missing_ok=True)
                 result = self.run_command("--apply", case=case)

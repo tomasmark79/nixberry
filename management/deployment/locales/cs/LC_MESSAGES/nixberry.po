@@ -4073,3 +4073,18 @@ msgstr "Otevřít: {url}"
 
 msgid "Shutting down."
 msgstr "Ukončuji."
+
+msgid "Libvirt does not report UEFI firmware with Secure Boot disabled for this machine type."
+msgstr "Libvirt pro tento typ stroje nehlásí podporu UEFI firmwaru bez Secure Boot."
+
+msgid "Loopback TCP port for ui on 127.0.0.1 (0 picks a free port)"
+msgstr "Lokální TCP port pro ui na 127.0.0.1 (0 vybere volný port)"
+
+msgid "Do not open the browser automatically for ui"
+msgstr "Neotevírat prohlížeč automaticky pro ui"
+
+msgid "Path to the NixBerry recipe directory for ui"
+msgstr "Cesta k adresáři receptu NixBerry pro ui"
+
+msgid "--port, --no-open and --recipe only apply to ui."
+msgstr "Volby --port, --no-open a --recipe platí jen pro ui."

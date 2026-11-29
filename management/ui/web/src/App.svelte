@@ -30,6 +30,12 @@
   let diffFilter = $state("ALL");
   let showRawDiff = $state(false);
 
+  // Restic independent storage access (--backup-access) per target (paths only, never secret contents)
+  const BACKUP_ACCESS_STORAGE_KEY = "nixberry_ui_backup_access";
+  let backupAccessByTarget = $state({});
+  let independentBackupCheck = $state(false);
+  let backupMaxAgeSeconds = $state("129600");
+
   // Command & Log Drawer
   let drawerOpen = $state(false);
   let drawerView = $state("stderr");
@@ -85,6 +91,10 @@
   let selectedStatus = $derived(selectedName ? (statusMap[selectedName] || null) : null);
   let targetData = $derived(selectedName ? (results[selectedName] || {}) : {});
   let activeJob = $derived(jobs.find((j) => j.id === selectedJobId) || jobs[0] || null);
+  let providerBackupEnabled = $derived(Boolean(selectedTarget?.backup?.enable));
+  let needsBackupAccess = $derived(!providerBackupEnabled);
+  let currentBackupAccess = $derived(selectedName ? (backupAccessByTarget[selectedName] || "") : "");
+  let trimmedBackupAccess = $derived(currentBackupAccess.trim());
 
   let runningCount = $derived(
     Object.values(statusMap).filter((s) => s?.state === "running").length
@@ -186,13 +196,53 @@
     }
   }
 
-  async function runAction(action, { openDrawer = true } = {}) {
+  function setBackupAccess(value) {
+    if (!selectedName) return;
+    const next = { ...backupAccessByTarget, [selectedName]: value };
+    backupAccessByTarget = next;
+    try {
+      localStorage.setItem(BACKUP_ACCESS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+
+  function runBackups() {
+    if (!selectedName) return;
+    if (needsBackupAccess && !trimmedBackupAccess) {
+      showToast("Zadej cestu k --backup-access souboru (Restic nekontaktuje zdroj).");
+      return;
+    }
+    const body = trimmedBackupAccess ? { backupAccess: trimmedBackupAccess } : undefined;
+    runAction("backups", { body });
+  }
+
+  function runBackupCheck() {
+    if (!selectedName) return;
+    if (needsBackupAccess && independentBackupCheck) {
+      if (!trimmedBackupAccess) {
+        showToast("Zadej cestu k --backup-access souboru pro nezávislý backup-check.");
+        return;
+      }
+      const maxAge = Number.parseInt(String(backupMaxAgeSeconds).trim(), 10);
+      if (!Number.isInteger(maxAge) || maxAge < 1 || maxAge > 31536000) {
+        showToast("Zadej platný limit stáří v sekundách (1–31536000).");
+        return;
+      }
+      runAction("backup-check", { body: { backupAccess: trimmedBackupAccess, maxAgeSeconds: maxAge } });
+      return;
+    }
+    runAction("backup-check");
+  }
+
+  async function runAction(action, { openDrawer = true, body } = {}) {
     if (!selectedName) return;
     const target = selectedName;
     try {
       const summary = await apiJson(`/api/targets/${encodeURIComponent(target)}/run/${encodeURIComponent(action)}`, {
         method: "POST",
-        lang
+        lang,
+        body
       });
       upsertJob({ ...summary, stderr: "", stdout: "", result: null });
       selectedJobId = summary.id;
@@ -250,7 +300,7 @@
         { title: `Update plán (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { activeTab = "updates"; runAction("update-plan"); } },
         { title: `Probe (${selectedName})`, cmd: `nixberry probe ${selectedName} --json`, run: () => runAction("probe") },
         { title: `Cleanup náhled (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { activeTab = "diagnostics"; runAction("cleanup"); } },
-        { title: `Backup freshness (${selectedName})`, cmd: `nixberry backup-check ${selectedName} --json`, run: () => { activeTab = "backups"; runAction("backup-check"); } }
+        { title: `Backup freshness (${selectedName})`, cmd: `nixberry backup-check ${selectedName} --json`, run: () => { activeTab = "backups"; runBackupCheck(); } }
       );
     }
     base.push({ title: "Obnovit stav celé flotily", cmd: "nixberry status --json", run: () => refreshFleetStatus() });
@@ -291,6 +341,14 @@
 
   onMount(() => {
     document.documentElement.dataset.theme = theme;
+    try {
+      const saved = JSON.parse(localStorage.getItem(BACKUP_ACCESS_STORAGE_KEY) || "{}");
+      if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+        backupAccessByTarget = saved;
+      }
+    } catch {
+      // Ignore malformed localStorage value
+    }
     window.addEventListener("keydown", onKeydown);
     loadFleet();
     return () => window.removeEventListener("keydown", onKeydown);
@@ -615,13 +673,64 @@
           {:else if activeTab === "backups"}
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
               <div class="card">
-                <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <span class="font-semibold text-xs">Restic zálohy &amp; čerstvost</span>
                   <div class="flex gap-1.5">
-                    <button class="btn" disabled={!opAvailable("backup-check")} onclick={() => runAction("backup-check")}>backup-check</button>
-                    <button class="btn" disabled={!opAvailable("backups")} onclick={() => runAction("backups")}>backups</button>
+                    <button
+                      class="btn"
+                      disabled={!opAvailable("backup-check") || (needsBackupAccess && independentBackupCheck && !trimmedBackupAccess)}
+                      title={needsBackupAccess && independentBackupCheck && !trimmedBackupAccess ? "Vyplň cestu k --backup-access souboru" : ""}
+                      onclick={runBackupCheck}
+                    >backup-check</button>
+                    <button
+                      class="btn"
+                      disabled={!opAvailable("backups") || (needsBackupAccess && !trimmedBackupAccess)}
+                      title={needsBackupAccess && !trimmedBackupAccess ? "Restic backups vyžaduje --backup-access PRIVATE_CONTEXT_FILE" : ""}
+                      onclick={runBackups}
+                    >backups</button>
                   </div>
                 </div>
+                {#if needsBackupAccess}
+                  <div class="mb-3 p-2.5 rounded-md border flex flex-col gap-2" style="background: var(--bg); border-color: var(--border);">
+                    <div class="flex flex-col gap-1">
+                      <label class="text-[11px] font-medium" style="color: var(--text-muted);" for="backup-access-input">
+                        Privátní kontext pro Restic (<code>--backup-access</code>)
+                      </label>
+                      <input
+                        id="backup-access-input"
+                        type="text"
+                        class="w-full px-2.5 py-1.5 rounded-md border text-xs mono"
+                        style="background: var(--bg-panel); border-color: var(--border-strong); color: var(--text);"
+                        placeholder={`/home/user/.local/share/${selectedName || "target"}/access.json`}
+                        value={currentBackupAccess}
+                        oninput={(e) => setBackupAccess(e.currentTarget.value)}
+                      />
+                    </div>
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <label class="inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer" style="color: var(--text-muted);">
+                        <input type="checkbox" bind:checked={independentBackupCheck} />
+                        <span>Nezávislý <code>backup-check</code> přes <code>--backup-access</code> (bez SSH na zdroj)</span>
+                      </label>
+                      {#if independentBackupCheck}
+                        <label class="inline-flex items-center gap-1.5 text-[11.5px]" style="color: var(--text-muted);">
+                          <code>--max-age-seconds</code>
+                          <input
+                            type="number"
+                            min="1"
+                            max="31536000"
+                            class="w-24 px-2 py-0.5 rounded border text-xs mono"
+                            style="background: var(--bg-panel); border-color: var(--border-strong); color: var(--text);"
+                            bind:value={backupMaxAgeSeconds}
+                          />
+                        </label>
+                      {/if}
+                    </div>
+                    <div class="text-[11px]" style="color: var(--text-muted);">
+                      <code>backups</code> u Restic nekontaktuje zdroj a vyžaduje <code>--backup-access</code>.
+                      <code>backup-check</code> bez zaškrtnutí kontroluje přes zdrojový server (SSH).
+                    </div>
+                  </div>
+                {/if}
                 {#if targetData["backup-check"]}
                   <pre class="code-box max-h-64 mb-3">{JSON.stringify(targetData["backup-check"], null, 2)}</pre>
                 {/if}
@@ -641,7 +750,13 @@
                 {:else if targetData.backups}
                   <pre class="code-box max-h-64">{JSON.stringify(targetData.backups, null, 2)}</pre>
                 {:else}
-                  <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>backup-check</strong> nebo <strong>backups</strong>.</div>
+                  <div class="text-xs" style="color: var(--text-muted);">
+                    {#if needsBackupAccess && !trimmedBackupAccess}
+                      Pro <strong>backups</strong> zadej cestu k <code>--backup-access</code> souboru; <strong>backup-check</strong> můžeš spustit rovnou přes zdroj.
+                    {:else}
+                      Klikni na <strong>backup-check</strong> nebo <strong>backups</strong>.
+                    {/if}
+                  </div>
                 {/if}
               </div>
 
@@ -780,7 +895,7 @@
               <span class="mono text-[11.5px] truncate">{job.cmd}</span>
               <div class="flex justify-between text-[10.5px]" style="color: var(--text-dim);">
                 <span>{job.id}</span>
-                <span style="color: {job.status === 'running' ? 'var(--accent)' : (job.status === 'error' ? 'var(--red)' : 'var(--green)')};">
+                <span style="color: {job.status === 'running' ? 'var(--accent-text)' : (job.status === 'error' ? 'var(--red)' : 'var(--green)')};">
                   {job.status}{job.exitCode !== null && job.exitCode !== undefined ? ` (${job.exitCode})` : ""}
                 </span>
               </div>
@@ -796,6 +911,11 @@
             </div>
             <button class="btn" style="padding: 3px 9px;" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy as CLI</button>
           </div>
+          {#if activeJob?.error}
+            <div class="px-3 py-1.5 text-xs border-b" style="background: var(--red-soft); color: var(--red); border-color: var(--border);">
+              {activeJob.error}
+            </div>
+          {/if}
           <pre class="flex-1 overflow-y-auto m-0 p-3 mono text-[11.8px] whitespace-pre-wrap" style="background: var(--bg);">{drawerView === "stderr" ? (activeJob?.stderr || "") : (activeJob?.stdout || "")}</pre>
         </div>
       </div>

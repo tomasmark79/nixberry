@@ -1,18 +1,17 @@
 { pkgs }:
 let
+  version = pkgs.lib.removeSuffix "\n" (builtins.readFile ../../VERSION);
   backend = import ../with-locales.nix {
     inherit pkgs;
-    source = pkgs.lib.fileset.toSource {
-      root = ../.;
-      fileset = pkgs.lib.fileset.unions [
-        ../deployment/messages.py
-        ./server.py
-      ];
-    };
+    source = pkgs.runCommand "nixberry-ui-backend-src" { } ''
+      mkdir -p "$out"
+      cp ${../deployment/messages.py} "$out/messages.py"
+      cp ${./server.py} "$out/server.py"
+    '';
   };
   webDist = pkgs.buildNpmPackage {
     pname = "nixberry-ui-web";
-    version = pkgs.lib.removeSuffix "\n" (builtins.readFile ../../VERSION);
+    inherit version;
     src = pkgs.lib.fileset.toSource {
       root = ./web;
       fileset = pkgs.lib.fileset.unions [
@@ -36,9 +35,9 @@ pkgs.writeShellApplication {
   name = "nixberry-ui";
   runtimeInputs = [ pkgs.python3 ];
   text = ''
-    export PYTHONPATH=${backend}/deployment:${backend}
-    export NIXBERRY_LOCALES=${backend}/locales
+    export PYTHONPATH=${backend}
+    export NIXBERRY_VERSION=${pkgs.lib.escapeShellArg version}
     export NIXBERRY_UI_DIST=${webDist}
-    exec python3 ${backend}/ui/server.py "$@"
+    exec python3 ${backend}/server.py "$@"
   '';
 }
