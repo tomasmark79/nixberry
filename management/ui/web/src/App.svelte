@@ -796,8 +796,7 @@
                       {/if}
                     </div>
                     <div class="text-[11px]" style="color: var(--text-muted);">
-                      <code>backups</code> u Restic nekontaktuje zdroj a vyžaduje <code>--backup-access</code>.
-                      <code>backup-check</code> s vyplněným kontextem běží nezávisle přes <code>--backup-access</code>; bez kontextu (nebo po odškrtnutí) přes SSH na zdroj.
+                      <code>backups</code> čte zálohy přímo z úložiště (vyžaduje cestu výše). <code>backup-check</code> bez zaškrtnutí kontroluje přes SSH na serveru.
                     </div>
                   </div>
                 {/if}
