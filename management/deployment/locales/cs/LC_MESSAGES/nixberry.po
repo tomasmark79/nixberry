@@ -856,8 +856,11 @@ msgstr "Načtení i uvolnění ověřené. RPi nebylo restartované."
 msgid "MAC address does not match."
 msgstr "Nesouhlasí MAC."
 
-msgid "Machine-readable output for inventory, diagnostics, verify and export"
-msgstr "Strojový výstup pro inventuru, diagnostiku, verify a export"
+msgid "Machine-readable output for inventory, diagnostics, verify, updates, diffs, new-*, export and backups"
+msgstr "Strojový výstup pro inventuru, diagnostiku, verify, aktualizace, diffy, new-*, export a zálohy"
+
+msgid "Invalid generation comparison output received from the server."
+msgstr "Ze serveru přišel neplatný výstup porovnání generací."
 
 msgid "Managed ISO checksum does not match."
 msgstr "Nesouhlasí kontrolní součet spravovaného ISO."

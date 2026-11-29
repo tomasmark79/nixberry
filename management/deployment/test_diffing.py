@@ -134,6 +134,69 @@ class DiffChecks(unittest.TestCase):
             diffing.compare(self.recipe, "test", TARGET)
         self.run.assert_not_called()
 
+    def test_dry_run_json_outputs_plan_without_connecting(self):
+        for generations, mode in ((False, "recipe"), (True, "generations")):
+            self.output.seek(0)
+            self.output.truncate(0)
+            self.assertEqual(diffing.compare(self.recipe, "test", TARGET,
+                                            generations=generations, dry_run=True, json_output=True), 0)
+            data = json.loads(self.output.getvalue())
+            self.assertEqual(data["target"], "test")
+            self.assertEqual(data["backend"], "hyperv")
+            self.assertEqual(data["mode"], mode)
+            self.assertTrue(data["dryRun"])
+            self.assertTrue(data["steps"])
+        self.run.assert_not_called()
+
+    def test_recipe_json_outputs_structured_metadata_and_parsed_changes(self):
+        self.dependencies["read_snapshot"].side_effect = [
+            {"system": OLD, "closure": [OLD], "selected": [], "size": 1000},
+            {"system": NEW, "closure": [NEW], "selected": [], "size": 1250},
+        ]
+        nvd_text = (
+            "<<< /tmp/running\n>>> /tmp/recipe\nVersion changes:\n"
+            "[U.] #1  openssl  3.0.1 -> 3.0.2\n"
+            "[A.] #2  jq  1.7.1\n"
+        )
+        self.run.return_value = Mock(returncode=0, stdout=nvd_text)
+        self.assertEqual(diffing.compare(self.recipe, "test", TARGET, json_output=True), 0)
+        self.assertEqual(self.run.call_args.args[0], ["nvd", "--color", "never", "diff", OLD, NEW])
+        data = json.loads(self.output.getvalue())
+        self.assertEqual(data["mode"], "recipe")
+        self.assertFalse(data["dryRun"])
+        self.assertEqual(data["runningSystem"], OLD)
+        self.assertEqual(data["recipeSystem"], NEW)
+        self.assertTrue(data["changed"])
+        self.assertEqual(data["closureSize"], {"running": 1000, "recipe": 1250, "delta": 250})
+        self.assertEqual(data["output"], nvd_text)
+        self.assertEqual(data["changes"], [
+            {"status": "U.", "index": 1, "name": "openssl", "versions": "3.0.1 -> 3.0.2"},
+            {"status": "A.", "index": 2, "name": "jq", "versions": "1.7.1"},
+        ])
+
+    def test_generations_json_outputs_paths_active_state_and_changes(self):
+        nvd_text = "[D.] #1  curl  8.10 -> 8.9\n"
+        stdout = "\n".join([
+            "/nix/var/nix/profiles/system-9-link",
+            OLD,
+            "/nix/var/nix/profiles/system-10-link",
+            NEW,
+            NEW,
+        ]) + "\0" + nvd_text
+        self.run.return_value = Mock(returncode=0, stdout=stdout)
+        self.assertEqual(diffing.compare("", "test", TARGET, generations=True, json_output=True), 0)
+        data = json.loads(self.output.getvalue())
+        self.assertEqual(data["mode"], "generations")
+        self.assertEqual(data["previousGeneration"], "/nix/var/nix/profiles/system-9-link")
+        self.assertEqual(data["previousSystem"], OLD)
+        self.assertEqual(data["newerGeneration"], "/nix/var/nix/profiles/system-10-link")
+        self.assertEqual(data["newerSystem"], NEW)
+        self.assertEqual(data["activeSystem"], NEW)
+        self.assertTrue(data["activeIsNewer"])
+        self.assertEqual(data["changes"], [
+            {"status": "D.", "index": 1, "name": "curl", "versions": "8.10 -> 8.9"},
+        ])
+
 
 class GenerationScriptChecks(unittest.TestCase):
     def setUp(self):

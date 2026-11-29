@@ -122,7 +122,7 @@ _nixberry_complete() {
             backups|verify-backup|recover-source|restore|backup-check) options+=(--backup-access) ;;
         esac
         case $action in
-            list|show|status|verify|export|doctor|cleanup|prepare-image|snapshot|snapshots|snapshot-remove|snapshot-resume|backup|backups|verify-backup|restore|recover-source|backup-prune|backup-schedule|backup-check|backup-monitor|backup-stage) options+=(--json) ;;
+            list|show|status|verify|update|diff|diffg|new-*|export|doctor|cleanup|prepare-image|snapshot|snapshots|snapshot-remove|snapshot-resume|backup|backups|verify-backup|restore|recover-source|backup-prune|backup-schedule|backup-check|backup-monitor|backup-stage) options+=(--json) ;;
         esac
         case $action in
             update|create|install|provision|reset|reproduce|snapshot|snapshot-remove|snapshot-resume|backup|restore|recover-source|backup-prune|backup-check|backup-stage) options+=(--apply --dry-run) ;;

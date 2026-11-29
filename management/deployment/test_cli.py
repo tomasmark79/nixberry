@@ -410,8 +410,10 @@ class DispatchChecks(unittest.TestCase):
                                  {"generations": action == "diffg", "dry_run": False})
                 MAIN([action, "test", "--dry-run"])
                 self.assertTrue(compare.call_args.kwargs["dry_run"])
+                MAIN([action, "test", "--json"])
+                self.assertTrue(compare.call_args.kwargs["json_output"])
                 compare.reset_mock()
-                for extra in ("--apply", "--json", "--address"):
+                for extra in ("--apply", "--address"):
                     with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                         MAIN([action, "test", extra])
                 compare.assert_not_called()
@@ -435,7 +437,7 @@ class DispatchChecks(unittest.TestCase):
             self.assertEqual(MAIN(["verify", "test"]), 0)
 
     def test_update_requires_explicit_apply_and_selected_target(self):
-        update = Mock()
+        update = Mock(return_value={"target": "test", "backend": "libvirt", "mode": "plan", "apply": False})
         with patch.dict(os.environ, {"NIXBERRY_RECIPE": "/recipe"}), \
                 patch.dict(MAIN.__globals__, {"update": update}):
             for args, apply in ((["update", "test"], False),
@@ -444,13 +446,49 @@ class DispatchChecks(unittest.TestCase):
                 self.assertEqual(MAIN(args), 0)
                 self.assertEqual(update.call_args.args[:2], ("/recipe", "test"))
                 self.assertEqual(update.call_args.kwargs, {"apply": apply})
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(MAIN(["update", "test", "--json"]), 0)
+            self.assertEqual(update.call_args.kwargs, {"apply": False, "json_output": True})
+            self.assertEqual(json.loads(output.getvalue())["mode"], "plan")
+            update.return_value = {"verified": True, "system": "/nix/store/new", "previousSystem": "/nix/store/old", "rebootRequired": False}
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(MAIN(["update", "test", "--apply", "--json"]), 0)
+            self.assertEqual(update.call_args.kwargs, {"apply": True, "json_output": True})
+            applied = json.loads(output.getvalue())
+            self.assertEqual(applied["mode"], "apply")
+            self.assertTrue(applied["apply"])
+            self.assertEqual(applied["system"], "/nix/store/new")
             update.reset_mock()
             for args in (["update"], ["update", "192.168.79.1", "--apply"],
-                         ["update", "test", "--json"], ["update", "test", "--address", "10.0.0.2"],
+                         ["update", "test", "--address", "10.0.0.2"],
                          ["update", "test", "--erase-existing"], ["update", "test", "--", "reboot"]):
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     MAIN(args)
             update.assert_not_called()
+
+    def test_new_vm_json_outputs_structured_declaration_for_plan_and_write(self):
+        declaration = '{\n  host = "local-libvirt";\n}\n'
+        new_libvirt = Mock(return_value=("/recipe/machines/vm/demo.nix", declaration))
+        with tempfile.TemporaryDirectory() as directory:
+            hosts_file = Path(directory) / "hosts.json"
+            hosts_file.write_text("{}")
+            with patch.dict(os.environ, {"NIXBERRY_RECIPE": "/recipe", "NIXBERRY_DEPLOYMENT_HOSTS": str(hosts_file)}), \
+                    patch.dict(MAIN.__globals__, {"new_libvirt": new_libvirt}):
+                for extra, written, dry_run in ((["--dry-run", "--json"], False, True), (["--json"], True, False)):
+                    output = io.StringIO()
+                    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(MAIN(["new-libvirt-vm", "demo", *extra]), 0)
+                    data = json.loads(output.getvalue())
+                    self.assertEqual(data["target"], "demo")
+                    self.assertEqual(data["backend"], "libvirt")
+                    self.assertEqual(data["host"], "local-libvirt")
+                    self.assertEqual(data["path"], "/recipe/machines/vm/demo.nix")
+                    self.assertEqual(data["written"], written)
+                    self.assertEqual(data["dryRun"], dry_run)
+                    self.assertEqual(data["content"], declaration)
+                    self.assertEqual(data["nextCommands"], ["nixberry plan demo", "nixberry reproduce demo --apply"])
 
     def test_one_unreachable_host_does_not_hide_other_hosts(self):
         fixture = {"first": {"host": "one", "backend": "rpi"},

@@ -273,8 +273,11 @@ NIXBERRY_RECIPE=/missing-nixberry-recipe
             options = self.complete(action, "nova", "--")
             self.assertIn("--host", options)
             self.assertIn("--dry-run", options)
-            for invalid in ("--apply", "--json", "--ssh", "--output"):
+            self.assertIn("--json", options)
+            for invalid in ("--apply", "--ssh", "--output"):
                 self.assertNotIn(invalid, options)
+        for action in ("update", "diff", "diffg"):
+            self.assertIn("--json", self.complete(action, "kozlonix", "--"))
         self.assertNotIn("--apply", self.complete("diffg", "kozlonix", "--"))
         self.assertNotIn("--dry-run", self.complete("ssh", "kozlonix", "--"))
         self.assertEqual(self.complete("list", "--"), ["--help", "--version", "--json"])

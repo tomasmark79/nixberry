@@ -315,7 +315,7 @@ def create_parser():
     parser.add_argument(
         "--json",
         action="store_true",
-        help=_("Machine-readable output for inventory, diagnostics, verify and export"),
+        help=_("Machine-readable output for inventory, diagnostics, verify, updates, diffs, new-*, export and backups"),
     )
     parser.add_argument(
         "--artifact-root",

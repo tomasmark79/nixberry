@@ -110,16 +110,16 @@ def reboot_required(command):
     return value == "yes"
 
 
-def update(recipe, name, target, *, apply=False):
+def update(recipe, name, target, *, apply=False, json_output=False):
     if target["backend"] not in ("rpi", "libvirt", "hyperv", "proxmox", "virtualbox", "vmware"):
         raise RuntimeError(_("Updates are not implemented for this platform."))
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", name):
         raise RuntimeError(_("Invalid target name for update."))
     if not recipe or not Path(recipe, "flake.nix").is_file() or not Path(recipe, "flake.lock").is_file():
         raise RuntimeError(_("Run update through the nixberry launcher with a complete pinned recipe."))
+    attribute = recipe_uri(recipe) + f"#nixberrySystems.{name}.config.system.build.toplevel"
     info(_("System update: {name} ({backend})"), name=name, backend=target["backend"])
-    info(_("Configuration: {configuration}"),
-         configuration=recipe_uri(recipe) + f"#nixberrySystems.{name}.config.system.build.toplevel")
+    info(_("Configuration: {configuration}"), configuration=attribute)
     host_option = guest_host_option(target)
     if not apply:
         info(_("Plan: verify the running installation → build → transfer over SSH → activate → verify."))
@@ -132,7 +132,20 @@ def update(recipe, name, target, *, apply=False):
         else:
             info(_("The address is resolved from the declaration and live state; Hyper-V uses Windows as a jump host."))
         info(_("Without --apply, no target connection, build or system change is performed."))
-        info(_("Execute: {command}"), command=f"nixberry update {name}{host_option} --apply")
+        execute_command = f"nixberry update {name}{host_option} --apply"
+        info(_("Execute: {command}"), command=execute_command)
+        if json_output:
+            return {
+                "target": name,
+                "backend": target["backend"],
+                "configuration": target.get("configuration", "default"),
+                "attribute": attribute,
+                "mode": "plan",
+                "apply": False,
+                "steps": ["verify", "build", "transfer", "activate", "verify"],
+                "directConnection": direct,
+                "command": execute_command,
+            }
         return None
 
     with tempfile.TemporaryDirectory(prefix="nixberry-update-") as directory:
@@ -195,7 +208,8 @@ def update(recipe, name, target, *, apply=False):
                         error=error, command=f"nixberry {action} {name}{host_option} --apply")) from error
     success(_("Verified: {name}, {hostname}, system on {root}."),
             name=name, hostname=result["hostname"], root=result["root"])
-    print(system)
+    if not json_output:
+        print(system)
     if needs_reboot:
         warning(_("The boot configuration differs from the running system; a reboot is required."))
         info(_("When convenient: {command}"), command=f"nixberry ssh {name}{host_option} -- reboot")

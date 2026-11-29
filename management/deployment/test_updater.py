@@ -71,10 +71,24 @@ class UpdateChecks(unittest.TestCase):
         for target in (RPI, HYPERV, *(dict(LIBVIRT, backend=backend) for backend in ('libvirt', 'proxmox', 'virtualbox', 'vmware'))):
             self.assertIsNone(updater.update(self.recipe, "test", target))
             self.assertIsNone(updater.update(self.recipe, "test", target, apply=False))
+            plan = updater.update(self.recipe, "test", target, apply=False, json_output=True)
+            self.assertEqual(plan["target"], "test")
+            self.assertEqual(plan["backend"], target["backend"])
+            self.assertEqual(plan["mode"], "plan")
+            self.assertFalse(plan["apply"])
+            self.assertEqual(plan["command"], "nixberry update test --apply")
         runner.assert_not_called()
         for mock in fixtures.values():
             mock.assert_not_called()
         self.assertIn("nixberry update test --apply", self.messages.getvalue())
+        self.assertEqual(self.output.getvalue(), "")
+
+    def test_apply_with_json_output_omits_plain_system_stdout(self):
+        fixtures, runner = self.dependencies()
+        result = updater.update(self.recipe, "test", LIBVIRT, apply=True, json_output=True)
+        self.assertEqual(result["system"], NEW)
+        self.assertEqual(result["previousSystem"], OLD)
+        self.assertTrue(result["rebootRequired"])
         self.assertEqual(self.output.getvalue(), "")
 
     def test_invalid_recipe_backend_and_name_never_connect(self):

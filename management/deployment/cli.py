@@ -251,7 +251,7 @@ def main(argv=None):
     if args.output and args.action not in ("export", "prepare-image", "recover-source", "backup-schedule", "backup-monitor"):
         parser.error(_("--output applies to export, prepare-image, recover-source, backup-schedule and backup-monitor."))
     if args.action.startswith("new-"):
-        if args.apply or args.json or args.address or args.erase_existing:
+        if args.apply or args.address or args.erase_existing:
             parser.error(_("new-* only creates a local declaration; it does not accept these options."))
         if not args.target:
             parser.error(_("Specify a new target name: {value1} NAME.").format(value1=args.action + "-vm"))
@@ -273,9 +273,10 @@ def main(argv=None):
             info(_("Declaration plan: {path}"), path=path)
         else:
             success(_("Declaration created: {path}"), path=path)
-            print(path)
+            if not args.json:
+                print(path)
         info(_("Server configuration: {configuration}"), configuration=args.configuration or "default")
-        if args.dry_run:
+        if args.dry_run and not args.json:
             print(text)
         info(_("Before building, check network: DHCP, or mode = \"static\" with address, gateway and dns."))
         if args.offline:
@@ -283,19 +284,43 @@ def main(argv=None):
             next_command = f"nixberry export {args.target} --output ~/{args.target}-offline"
         else:
             next_command = f"nixberry plan {args.target}"
+        next_commands = []
         if args.security == "luks":
-            info(_("Next step: {command}"), command=f"nixberry prepare-image {args.target}")
+            prepare_command = f"nixberry prepare-image {args.target}"
+            info(_("Next step: {command}"), command=prepare_command)
             info(_("After preparation: {command}"), command=next_command)
+            next_commands += [prepare_command, next_command]
         else:
             info(_("Next step: {command}"), command=next_command)
+            next_commands.append(next_command)
         if not args.offline:
-            info(_("After reviewing: {command}"), command=f"nixberry reproduce {args.target} --apply")
+            reproduce_command = f"nixberry reproduce {args.target} --apply"
+            info(_("After reviewing: {command}"), command=reproduce_command)
+            next_commands.append(reproduce_command)
+        if args.json:
+            host_match = re.search(r'^\s*host = "([^"]+)";$', text, re.M)
+            selected_host = None if args.offline else (args.host or (host_match.group(1) if host_match else None))
+            print(json.dumps({
+                "target": args.target,
+                "backend": args.action[4:],
+                "host": selected_host,
+                "offline": bool(args.offline),
+                "configuration": args.configuration or "default",
+                "deploymentMethod": args.method or "image",
+                "rootFilesystem": args.filesystem or "ext4",
+                "security": args.security or "none",
+                "path": str(path),
+                "written": not args.dry_run,
+                "dryRun": bool(args.dry_run),
+                "content": text,
+                "nextCommands": next_commands,
+            }, ensure_ascii=False, indent=2))
         return 0
     if (args.address or args.erase_existing) and not (args.action == "unlock" and not args.erase_existing) and not (
             args.action in ("plan", "reproduce") and args.target in registry
             and registry[args.target]["backend"] == "rpi"):
         parser.error(_("--address applies to RPi plan/reproduce or unlock; --erase-existing only applies to RPi plan/reproduce."))
-    if args.json and args.action not in ("list", "show", "status", "verify", "export", "doctor", "cleanup", "prepare-image", *BACKUP_ACTIONS, *SNAPSHOT_ACTIONS):
+    if args.json and args.action not in ("list", "show", "status", "verify", "update", "diff", "diffg", "export", "doctor", "cleanup", "prepare-image", *BACKUP_ACTIONS, *SNAPSHOT_ACTIONS):
         parser.error(_("This operation does not accept --json."))
     if args.action in ("list", "show", "status", "ssh", "probe", "plan", "verify", "export", "diff", "diffg", "doctor", "cleanup", "prepare-image", "unlock") and args.apply:
         parser.error(_("This operation does not accept --apply."))
@@ -418,19 +443,40 @@ def main(argv=None):
     if args.action == "show" and args.method:
         target = {**target, "deploymentMethod": args.method}
     if args.action in ("diff", "diffg"):
-        return compare(os.environ.get("NIXBERRY_RECIPE", ""), args.target, target,
-                       generations=args.action == "diffg", dry_run=args.dry_run)
+        kwargs = {"generations": args.action == "diffg", "dry_run": args.dry_run}
+        if args.json:
+            kwargs["json_output"] = True
+        return compare(os.environ.get("NIXBERRY_RECIPE", ""), args.target, target, **kwargs)
     if args.action == "reset" and target.get("allowReset", target["spec"].get("allowReset", False)) is not True:
         parser.error(_("Removal is not allowed. Set allowReset = true; in this VM's declaration in machines/vm/, then review reset TARGET without --apply."))
     if args.action == "update":
         info(_("Server configuration: {configuration}"), configuration=target.get("configuration", "default"))
-        update(os.environ.get("NIXBERRY_RECIPE", ""), args.target, target, apply=args.apply)
+        kwargs = {"apply": args.apply}
+        if args.json:
+            kwargs["json_output"] = True
+        result = update(os.environ.get("NIXBERRY_RECIPE", ""), args.target, target, **kwargs)
+        staged = None
         if args.apply and backup_policy(target)['enable'] and backup_policy(target)['afterUpdate']:
             try:
                 staged = run_backup(os.environ.get("NIXBERRY_RECIPE", ""), registry, 'backup-stage', args.target, apply=True)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as failure:
                 raise RuntimeError(_("The system update succeeded, but backup provisioning failed. Run: nixberry backup-stage {target} --apply").format(target=args.target)) from failure
-            print(json.dumps(staged, ensure_ascii=False, indent=2))
+            if not args.json:
+                print(json.dumps(staged, ensure_ascii=False, indent=2))
+        if args.json:
+            payload = dict(result or {})
+            if args.apply:
+                payload = {
+                    "target": args.target,
+                    "backend": target["backend"],
+                    "configuration": target.get("configuration", "default"),
+                    "mode": "apply",
+                    "apply": True,
+                    **payload,
+                }
+                if staged is not None:
+                    payload["backupStaged"] = staged
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
     if args.action == "export":
         info(_("Server configuration: {configuration}"), configuration=target.get("configuration", "default"))
