@@ -52,7 +52,10 @@ elif command == "net-dumpxml":
 elif command == "dumpxml":
     print("<domain><devices><interface><mac address='52:54:00:79:81:02'/></interface></devices></domain>")
 elif command == "domcapabilities":
-    print("<domainCapabilities/>")
+    if case == "no-efi":
+        print("<domainCapabilities><os supported='yes'/></domainCapabilities>")
+    else:
+        print("<domainCapabilities><os supported='yes'><enum name='firmware'><value>efi</value></enum></os></domainCapabilities>")
 elif command in ("vol-create-as", "vol-upload", "define", "start"):
     pass
 elif command == "vol-path":
@@ -167,7 +170,7 @@ class CreationChecks(unittest.TestCase):
         self.assertEqual(self.mutations(), [])
 
     def test_preflight_failures_never_write(self):
-        for case in ("existing-domain", "existing-volume", "wrong-pool", "wrong-network", "connection-error"):
+        for case in ("existing-domain", "existing-volume", "wrong-pool", "wrong-network", "connection-error", "no-efi"):
             with self.subTest(case=case):
                 self.log.unlink(missing_ok=True)
                 result = self.run_command("--apply", case=case)

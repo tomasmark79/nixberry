@@ -280,7 +280,17 @@ class AdapterNixTests(unittest.TestCase):
                     self.assertEqual(value['manifest']['networkAdapters'], case['spec']['networkAdapters'])
                     self.assertEqual(value['manifest']['deploymentMethod'], case['method'])
                     if value['xml']:
-                        self.assertTrue(libvirt_matches(ET.fromstring(value['xml']), case['spec']))
+                        domain = ET.fromstring(value['xml'])
+                        self.assertTrue(libvirt_matches(domain, case['spec']))
+                        os_node = domain.find('os')
+                        self.assertIsNotNone(os_node)
+                        self.assertEqual(os_node.get('firmware'), 'efi')
+                        self.assertIsNone(os_node.find('loader'))
+                        self.assertIsNone(os_node.find('nvram'))
+                        self.assertNotIn('/nix/store/', ET.tostring(os_node, encoding='unicode'))
+                        secure_boot = os_node.find("./firmware/feature[@name='secure-boot']")
+                        self.assertIsNotNone(secure_boot)
+                        self.assertEqual(secure_boot.get('enabled'), 'no')
 
     def test_nix_and_python_reject_the_same_primary_identity_changes(self):
         cases = []

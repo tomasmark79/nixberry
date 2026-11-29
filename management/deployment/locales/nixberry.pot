@@ -266,7 +266,7 @@ msgstr ""
 msgid "Adapter names must be unique Linux interface names of 1–15 lowercase characters."
 msgstr ""
 
-#: libvirt/create.sh:119
+#: libvirt/create.sh:121
 #, c-format
 msgid "Adapter: %s; network: %s"
 msgstr ""
@@ -275,7 +275,7 @@ msgstr ""
 msgid "Additional libvirt networks must use NAT or isolated forwarding."
 msgstr ""
 
-#: libvirt/create.sh:165
+#: libvirt/create.sh:167
 #, c-format
 msgid "Address: virsh --connect %s domifaddr %s --source lease"
 msgstr ""
@@ -713,7 +713,7 @@ msgstr ""
 msgid "Checking target absence and host resources…"
 msgstr ""
 
-#: libvirt/create.sh:123
+#: libvirt/create.sh:125
 msgid "Checks passed. No disk or VM was created."
 msgstr ""
 
@@ -834,7 +834,7 @@ msgstr ""
 msgid "Connecting: {command}"
 msgstr ""
 
-#: libvirt/create.sh:164
+#: libvirt/create.sh:166
 #, c-format
 msgid "Console: virsh --connect %s console %s"
 msgstr ""
@@ -1114,7 +1114,7 @@ msgstr ""
 msgid "Disk size does not match."
 msgstr ""
 
-#: libvirt/create.sh:117
+#: libvirt/create.sh:119
 #, c-format
 msgid "Disk: %s (%s GiB); network: %s"
 msgstr ""
@@ -1454,7 +1454,7 @@ msgstr ""
 msgid "Installation DVD does not match."
 msgstr ""
 
-#: libvirt/create.sh:163
+#: libvirt/create.sh:165
 msgid "Installation ISO started. The target NixOS is not installed yet."
 msgstr ""
 
@@ -1805,9 +1805,13 @@ msgstr ""
 msgid "Libvirt cleanup only supports local qemu:///system."
 msgstr ""
 
-#: libvirt/create.sh:153
+#: libvirt/create.sh:155
 #, c-format
 msgid "Libvirt created the disk at a different path: %s"
+msgstr ""
+
+#: libvirt/create.sh:105
+msgid "Libvirt does not report UEFI firmware support for this machine type."
 msgstr ""
 
 #: deployment/cli_args.py:194
@@ -1892,7 +1896,7 @@ msgstr ""
 msgid "MemAvailable={available}; conservative requirement={needed}"
 msgstr ""
 
-#: libvirt/create.sh:121
+#: libvirt/create.sh:123
 #, c-format
 msgid "Method: %s; ISO: %s; disk image: %s"
 msgstr ""
@@ -1902,7 +1906,7 @@ msgstr ""
 msgid "Missing Czech translations: {messages}"
 msgstr ""
 
-#: libvirt/create.sh:116
+#: libvirt/create.sh:118
 #, c-format
 msgid "Mode: %s; URI: %s; VM: %s"
 msgstr ""
@@ -3221,7 +3225,7 @@ msgstr ""
 msgid "The MAC address already has a declaration in this network."
 msgstr ""
 
-#: libvirt/create.sh:111
+#: libvirt/create.sh:113
 #, c-format
 msgid "The MAC address is already used by %s."
 msgstr ""
@@ -4910,7 +4914,7 @@ msgstr ""
 msgid "VM created and booted from the installation ISO."
 msgstr ""
 
-#: libvirt/create.sh:159
+#: libvirt/create.sh:161
 msgid "VM created with a prebuilt disk; install will start and verify it."
 msgstr ""
 

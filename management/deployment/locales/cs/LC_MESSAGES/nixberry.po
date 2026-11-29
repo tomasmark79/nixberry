@@ -840,6 +840,9 @@ msgstr "Úklid libvirt podporuje pouze místní qemu:///system."
 msgid "Libvirt created the disk at a different path: %s"
 msgstr "Libvirt vytvořil disk na jiné cestě: %s"
 
+msgid "Libvirt does not report UEFI firmware support for this machine type."
+msgstr "Libvirt pro tento typ stroje nehlásí podporu UEFI firmwaru."
+
 msgid "list does not accept a target or write mode."
 msgstr "list nepřijímá cíl ani režim zápisu."
 

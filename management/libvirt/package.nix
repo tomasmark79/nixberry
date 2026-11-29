@@ -20,7 +20,6 @@ let
   lib = pkgs.lib;
   escape = lib.escapeXML;
   isoPath = "${installerIso}/iso/${isoName}";
-  firmware = pkgs.OVMF.fd;
   diskPath = "${spec.storageDirectory}/${spec.volume}";
   manifest = pkgs.writeText "nixberry-libvirt-manifest.json" (
     builtins.toJSON (
@@ -46,10 +45,11 @@ let
       }
       <memory unit="MiB">${toString spec.memoryMiB}</memory>
       <vcpu placement="static">${toString spec.vcpus}</vcpu>
-      <os>
+      <os firmware="efi">
         <type arch="x86_64" machine="${spec.machine}">hvm</type>
-        <loader readonly="yes" type="pflash">${firmware}/FV/OVMF_CODE.fd</loader>
-        <nvram template="${firmware}/FV/OVMF_VARS.fd"/>
+        <firmware>
+          <feature enabled="no" name="secure-boot"/>
+        </firmware>
       </os>
       <features><acpi/><apic/></features>
       <cpu mode="host-model" check="partial"/>

@@ -35,6 +35,7 @@ _nb_translate() {
     'Invalid installation mode.') REPLY='Neplatný režim instalace.' ;;
     'Lab configuration requires root and the expected UUID.') REPLY='Konfigurace labu vyžaduje root a očekávané UUID.' ;;
     'Libvirt created the disk at a different path: %s') REPLY='Libvirt vytvořil disk na jiné cestě: %s' ;;
+    'Libvirt does not report UEFI firmware support for this machine type.') REPLY='Libvirt pro tento typ stroje nehlásí podporu UEFI firmwaru.' ;;
     'Method: %s; ISO: %s; disk image: %s') REPLY='Metoda: %s; ISO: %s; diskový obraz: %s' ;;
     'Mode: %s; URI: %s; VM: %s') REPLY='Režim: %s; URI: %s; VM: %s' ;;
     'Only local qemu:///system is allowed.') REPLY='Povolený je pouze místní qemu:///system.' ;;

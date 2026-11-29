@@ -38,9 +38,11 @@ and cannot be a managed target or jump host.
 QEMU/KVM is the virtualization platform; NixBerry manages it through libvirt.
 The CLI and declarations use backend identifier `libvirt`.
 
-Prepare KVM, access to `qemu:///system`, an active storage pool, a DHCP network,
-sufficient space and a supported machine type. The host connection specifies
-these parameters; the recipe supplies OVMF and deployment media.
+Prepare KVM, access to `qemu:///system`, UEFI/OVMF firmware descriptors in libvirt,
+an active storage pool, a DHCP network, sufficient space and a supported machine
+type. The host connection specifies the runtime parameters, libvirt resolves
+host-managed UEFI firmware with Secure Boot disabled, and the recipe supplies
+deployment media.
 
 `image` imports QCOW2 into a new volume. `iso` creates a blank `/dev/vda` disk.
 Guest access uses a DHCP lease from the declared network.
