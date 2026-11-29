@@ -37,7 +37,7 @@ class NamedShowChecks(unittest.TestCase):
                                  "wan0": {"mac": "02:00:00:00:00:02", "mode": "static", "address": "10.0.0.2/24", "gateway": "10.0.0.1"}}}}}
 
     def vm(self, named=True):
-        target = {"backend": "libvirt", "host": "test-host", "profile": "nixberry-vm", "configuration": "default",
+        target = {"backend": "libvirt", "host": "test-host", "profile": "nixberry-libvirt", "configuration": "default",
                   "capabilities": {"build": True, "export": True, "hypervisor": True, "system": True}, "commands": {"probe": "/unused"},
                   "network": {"mode": "dhcp", "interfaces": {"lan0": {"mode": "static", "address": "192.168.50.1/24"}}},
                   "spec": {"name": "vm-demo-test", "vcpus": 2, "memoryMiB": 2048, "diskGiB": 16}}

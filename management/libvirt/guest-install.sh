@@ -19,7 +19,7 @@ fail() { nb_error "$@"; exit 1; }
 [[ "$(findmnt -n -o FSTYPE /)" == tmpfs ]] || fail 'The root filesystem is not the installation tmpfs.'
 test -d /sys/firmware/efi || fail 'The guest did not boot through UEFI.'
 mountpoint -q /iso || fail 'The installation ISO is not attached.'
-[[ "$(jq -er .profile /etc/nixberry-installation.json)" == nixberry-vm ]] || fail 'Profile does not match.'
+[[ "$(jq -er .profile /etc/nixberry-installation.json)" == nixberry-libvirt ]] || fail 'Profile does not match.'
 [[ "$(jq -er .disk /etc/nixberry-installation.json)" == /dev/vda ]] || fail 'Disk does not match.'
 [[ "$(jq -er .system /etc/nixberry-installation.json)" == "$expected_system" ]] || fail 'System does not match.'
 [[ "$(jq -er .disko /etc/nixberry-installation.json)" == "$expected_disko" ]] || fail 'Disko does not match.'

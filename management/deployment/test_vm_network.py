@@ -29,7 +29,7 @@ class VmNetworkChecks(unittest.TestCase):
           staticSystem = backend: f.nixosConfigurations.${backend}.extendModules {
             modules = [ { nixberry.vm.network = fixed; } ];
           };
-          profiles = [ "nixberry-vm" "nixberry-proxmox" "nixberry-hyperv"
+          profiles = [ "nixberry-libvirt" "nixberry-proxmox" "nixberry-hyperv"
                        "nixberry-virtualbox" "nixberry-vmware" ];
         in {
           dhcp = builtins.listToAttrs (map (name: {
@@ -53,7 +53,7 @@ class VmNetworkChecks(unittest.TestCase):
                 self.assertEqual(static["Gateway"], "10.0.1.1")
                 self.assertEqual(static["DNS"], ["10.0.1.1"])
                 self.assertEqual(configured["dns"], ["10.0.1.1"])
-                self.assertEqual(configured, result["static"]["nixberry-vm"])
+                self.assertEqual(configured, result["static"]["nixberry-libvirt"])
                 self.assertNotIn("MACAddress", configured["network"]["matchConfig"])
         self.assertTrue(any(not item["assertion"] and "Static VM networking" in item["message"]
                             for item in result["incomplete"]))

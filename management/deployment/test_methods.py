@@ -120,7 +120,7 @@ class MethodTests(unittest.TestCase):
                 recipe.mkdir(); image.mkdir()
                 (recipe / "flake.lock").write_text("{}")
                 (image / "installer.iso").write_bytes(b"iso-with-system")
-                target = {"backend": backend, "profile": "nixberry-vm" if backend == "libvirt" else "nixberry-" + backend,
+                target = {"backend": backend, "profile": "nixberry-" + backend,
                           "spec": {"diskGiB": 32, "vcpus": 2, "memoryMiB": 4096}}
                 def output(command, **kwargs):
                     if command[1:3] == ["flake", "metadata"]: return json.dumps({"path": str(recipe)})

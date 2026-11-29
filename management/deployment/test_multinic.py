@@ -325,7 +325,7 @@ class AdapterNixTests(unittest.TestCase):
                 initrd = { inherit (s.boot.initrd.systemd.network.networks."10-lan") matchConfig networkConfig; };
                 failures = map (item: item.message) (builtins.filter (item: !item.assertion) s.assertions);
               };
-            in map describe [ "nixberry-vm" "nixberry-hyperv" "nixberry-proxmox" "nixberry-virtualbox" "nixberry-vmware" ]'''
+            in map describe [ "nixberry-libvirt" "nixberry-hyperv" "nixberry-proxmox" "nixberry-virtualbox" "nixberry-vmware" ]'''
             for value in evaluate(expression):
                 self.assertEqual(value['failures'], [])
                 self.assertEqual(value['networks']['10-lan']['matchConfig']['MACAddress'], '02:00:00:00:00:01')

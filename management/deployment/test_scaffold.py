@@ -235,7 +235,7 @@ class ScaffoldChecks(unittest.TestCase):
         path, text = new_libvirt(self.root, HOSTS, {}, "lab", "local-libvirt")
         self.assertEqual(path, self.root / "machines/vm/lab.nix")
         self.assertEqual(path.read_text(), text)
-        self.assertIn('profile = "nixberry-vm"', text)
+        self.assertIn('profile = "nixberry-libvirt"', text)
         self.assertIn("allowReset = false", text)
         self.assertIn('name = "lab"', text)
         with self.assertRaises(RuntimeError):

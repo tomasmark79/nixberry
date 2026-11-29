@@ -62,7 +62,7 @@ let
       ];
     };
     libvirt = {
-      profile = "nixberry-vm";
+      profile = "nixberry-libvirt";
       system = mkVm ../../platforms/vm/profiles/qemu.nix;
       disk = "/dev/vda";
       modules = [ ];

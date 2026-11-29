@@ -48,7 +48,7 @@ nix() { return 0; }
 class BlankDiskInstallerTests(unittest.TestCase):
     def test_only_successful_empty_signature_scan_can_reach_disko(self):
         variants = (
-            ("libvirt", "libvirt", "nixberry-vm", "/dev/vda"),
+            ("libvirt", "libvirt", "nixberry-libvirt", "/dev/vda"),
             ("hyperv", "hyperv", "nixberry-hyperv", "/dev/sda"),
             ("proxmox", "deployment", "nixberry-proxmox", "/dev/vda"),
             ("virtualbox", "deployment", "nixberry-virtualbox", "/dev/sda"),

@@ -46,7 +46,7 @@ let
           hosts.${instance.host} or (throw "Instance ${name}: host ${instance.host} is not declared.");
       expectedProfile =
         {
-          libvirt = "nixberry-vm";
+          libvirt = "nixberry-libvirt";
           hyperv = "nixberry-hyperv";
           proxmox = "nixberry-proxmox";
           virtualbox = "nixberry-virtualbox";

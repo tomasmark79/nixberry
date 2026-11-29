@@ -113,7 +113,7 @@
       };
       uiPackage = import ./management/ui/package.nix { pkgs = vmPkgs; };
       baseSystems = {
-        nixberry-vm = defaultVmSystems.libvirt;
+        nixberry-libvirt = defaultVmSystems.libvirt;
         nixberry-vmware = defaultVmSystems.vmware;
         nixberry-virtualbox = defaultVmSystems.virtualbox;
         nixberry-proxmox = defaultVmSystems.proxmox;

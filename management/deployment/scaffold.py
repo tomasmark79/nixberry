@@ -96,7 +96,7 @@ def new_vm(recipe, hosts, registry, name, backend, host=None, *, write=True, off
     text = ("# Another instance of the shared server recipe; the host is selected separately.\n{\n"
             + placement + f"  configuration = {quote(configuration)};\n" + network + f"  deploymentMethod = {quote(method or 'image')};\n"
             + f"  rootFilesystem = {quote(filesystem)};\n"
-            + f"  profile = {quote('nixberry-vm' if backend == 'libvirt' else 'nixberry-' + backend)};\n"
+            + f"  profile = {quote('nixberry-' + backend)};\n"
             + "  # Instance removal is disabled by default.\n  allowReset = false;\n"
             + "  # Optional controller backup policy is described in docs/backups.md.\n"
             + ("" if security_mode == "none" else

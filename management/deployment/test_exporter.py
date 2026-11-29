@@ -92,7 +92,7 @@ class ExportChecks(unittest.TestCase):
         self.image = self.root / "store-image"
         self.image.mkdir()
         (self.image / "system.qcow2").write_bytes(b"prepared-disk")
-        self.target = {"backend": "libvirt", "profile": "nixberry-vm", "spec": {"uuid": "test"}}
+        self.target = {"backend": "libvirt", "profile": "nixberry-libvirt", "spec": {"uuid": "test"}}
         self.snapshot = self.root / "snapshot"
         shutil.copytree(self.recipe, self.snapshot)
 
@@ -101,7 +101,7 @@ class ExportChecks(unittest.TestCase):
         for backend, extension in [("libvirt", "qcow2"), ("hyperv", "vhdx"),
                                    ("proxmox", "qcow2"), ("virtualbox", "vdi"), ("vmware", "vmdk")]:
             for method in ("image", "iso"):
-                self.target = {"backend": backend, "profile": "nixberry-vm" if backend == "libvirt" else "nixberry-" + backend,
+                self.target = {"backend": backend, "profile": "nixberry-" + backend,
                                "deploymentMethod": method, "spec": {**spec(backend), "vmid": 103},
                                "network": {"mode": "dhcp", "interfaces": {"lan0": {"mode": "static", "address": "10.123.0.1/24"}}}}
                 for old in self.image.iterdir():

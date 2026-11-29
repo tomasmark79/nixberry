@@ -248,7 +248,7 @@ class GenerationScriptChecks(unittest.TestCase):
         recipe = Path(__file__).resolve().parents[2]
         names = json.loads(subprocess.check_output([
             "nix", "eval", "--json", "--no-write-lock-file",
-            "path:" + str(recipe) + "#nixosConfigurations.nixberry-vm.config.environment.systemPackages",
+            "path:" + str(recipe) + "#nixosConfigurations.nixberry-libvirt.config.environment.systemPackages",
             "--apply", "pkgs: map (p: p.pname or p.name or \"\") pkgs",
         ], text=True))
         self.assertIn("nvd", names)
