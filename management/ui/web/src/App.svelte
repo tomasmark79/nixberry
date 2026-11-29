@@ -1,0 +1,849 @@
+<script>
+  import { onMount } from "svelte";
+  import { apiJson, streamJob } from "./lib/api.js";
+  import {
+    extractInterfaces,
+    formatBytes,
+    formatDelta,
+    formatUtc,
+    groupLabel,
+    platformLabel
+  } from "./lib/format.js";
+
+  let meta = $state({ recipe: "", version: "", phase: 1, readOnly: true });
+  let targetsMap = $state({});
+  let statusMap = $state({});
+  let selectedName = $state(null);
+  let targetDetail = $state(null);
+  let searchQuery = $state("");
+  let activeTab = $state("overview");
+  let lang = $state("cs");
+  let theme = $state("dark");
+  let loadingFleet = $state(true);
+  let fleetError = $state("");
+
+  // Per-target cached results from read-only CLI jobs
+  let results = $state({});
+
+  // Diff tab controls
+  let diffMode = $state("recipe");
+  let diffFilter = $state("ALL");
+  let showRawDiff = $state(false);
+
+  // Command & Log Drawer
+  let drawerOpen = $state(false);
+  let drawerView = $state("stderr");
+  let jobs = $state([]);
+  let selectedJobId = $state(null);
+
+  // Command Palette
+  let paletteOpen = $state(false);
+  let paletteQuery = $state("");
+  let paletteIndex = $state(0);
+  let paletteInput = $state(null);
+
+  $effect(() => {
+    if (paletteOpen) {
+      queueMicrotask(() => paletteInput?.focus());
+    }
+  });
+
+  // Toast
+  let toastText = $state("");
+  let toastTimer = null;
+
+  function showToast(text) {
+    toastText = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastText = "";
+    }, 2200);
+  }
+
+  function copyCli(cmd) {
+    if (!cmd) return;
+    navigator.clipboard?.writeText(cmd).catch(() => {});
+    showToast(`Zkopírováno: ${cmd}`);
+  }
+
+  let targetNames = $derived(Object.keys(targetsMap).sort());
+
+  let filteredGroups = $derived.by(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const groups = {};
+    for (const name of targetNames) {
+      const t = targetsMap[name];
+      const hay = [name, t.backend, t.configuration, t.host, platformLabel(t)].join(" ").toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      const g = groupLabel(t);
+      (groups[g] ||= []).push({ name, ...t });
+    }
+    return Object.entries(groups);
+  });
+
+  let selectedTarget = $derived(selectedName ? (targetDetail || targetsMap[selectedName] || null) : null);
+  let selectedStatus = $derived(selectedName ? (statusMap[selectedName] || null) : null);
+  let targetData = $derived(selectedName ? (results[selectedName] || {}) : {});
+  let activeJob = $derived(jobs.find((j) => j.id === selectedJobId) || jobs[0] || null);
+
+  let runningCount = $derived(
+    Object.values(statusMap).filter((s) => s?.state === "running").length
+  );
+
+  let doctorChecks = $derived.by(() => {
+    if (!selectedName) return [];
+    const doc = targetData.doctor;
+    if (!doc) return [];
+    return doc[selectedName]?.checks || doc.checks || [];
+  });
+
+  let doctorWarnCount = $derived(
+    doctorChecks.filter((c) => c.level && c.level !== "ok").length
+  );
+
+  let cleanupReport = $derived.by(() => {
+    if (!selectedName) return null;
+    return targetData.cleanup || null;
+  });
+
+  function setTargetResult(target, key, value) {
+    results = {
+      ...results,
+      [target]: { ...(results[target] || {}), [key]: value }
+    };
+  }
+
+  function upsertJob(patch) {
+    const idx = jobs.findIndex((j) => j.id === patch.id);
+    if (idx === -1) {
+      jobs = [patch, ...jobs];
+    } else {
+      const next = [...jobs];
+      next[idx] = { ...next[idx], ...patch };
+      jobs = next;
+    }
+  }
+
+  async function loadFleet() {
+    loadingFleet = true;
+    fleetError = "";
+    try {
+      const [m, listRes] = await Promise.all([
+        apiJson("/api/meta", { lang }),
+        apiJson("/api/targets", { lang })
+      ]);
+      meta = m;
+      targetsMap = listRes.targets || {};
+      const names = Object.keys(targetsMap).sort();
+      if (!selectedName || !targetsMap[selectedName]) {
+        selectedName = names[0] || null;
+      }
+      if (selectedName) {
+        await loadTargetDetail(selectedName);
+      }
+      refreshFleetStatus();
+    } catch (err) {
+      fleetError = err.message || String(err);
+    } finally {
+      loadingFleet = false;
+    }
+  }
+
+  async function loadTargetDetail(name) {
+    if (!name) return;
+    try {
+      const res = await apiJson(`/api/targets/${encodeURIComponent(name)}`, { lang });
+      if (selectedName === name) {
+        targetDetail = res.target;
+      }
+    } catch (err) {
+      showToast(`Chyba načtení ${name}: ${err.message}`);
+    }
+  }
+
+  async function refreshFleetStatus() {
+    try {
+      const summary = await apiJson("/api/fleet/status", { method: "POST", lang });
+      upsertJob({ ...summary, stderr: "", stdout: "", result: null });
+      selectedJobId = summary.id;
+      streamJob(summary.id, {
+        onStderr: (line) => {
+          const cur = jobs.find((j) => j.id === summary.id);
+          upsertJob({ id: summary.id, stderr: cur?.stderr ? `${cur.stderr}\n${line}` : line });
+        },
+        onDone: (detail) => {
+          upsertJob(detail);
+          if (detail.result && typeof detail.result === "object") {
+            statusMap = { ...statusMap, ...detail.result };
+          }
+        },
+        onError: (err) => {
+          upsertJob({ id: summary.id, status: "error", error: err.message });
+        }
+      });
+    } catch (err) {
+      showToast(`Status selhal: ${err.message}`);
+    }
+  }
+
+  async function runAction(action, { openDrawer = true } = {}) {
+    if (!selectedName) return;
+    const target = selectedName;
+    try {
+      const summary = await apiJson(`/api/targets/${encodeURIComponent(target)}/run/${encodeURIComponent(action)}`, {
+        method: "POST",
+        lang
+      });
+      upsertJob({ ...summary, stderr: "", stdout: "", result: null });
+      selectedJobId = summary.id;
+      if (openDrawer) drawerOpen = true;
+
+      streamJob(summary.id, {
+        onStderr: (line) => {
+          const cur = jobs.find((j) => j.id === summary.id);
+          upsertJob({ id: summary.id, stderr: cur?.stderr ? `${cur.stderr}\n${line}` : line });
+        },
+        onDone: (detail) => {
+          upsertJob(detail);
+          if (detail.result !== null && detail.result !== undefined) {
+            if (action === "status" && detail.result[target]) {
+              statusMap = { ...statusMap, [target]: detail.result[target] };
+            } else {
+              setTargetResult(target, action, detail.result);
+            }
+          }
+        },
+        onError: (err) => {
+          upsertJob({ id: summary.id, status: "error", error: err.message });
+        }
+      });
+    } catch (err) {
+      showToast(`Akce ${action} selhala: ${err.message}`);
+    }
+  }
+
+  async function selectTarget(name) {
+    selectedName = name;
+    targetDetail = null;
+    await loadTargetDetail(name);
+  }
+
+  function toggleTheme() {
+    theme = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = theme;
+  }
+
+  function toggleLang() {
+    lang = lang === "cs" ? "en" : "cs";
+    showToast(`NIXBERRY_LANG=${lang}`);
+  }
+
+  let paletteItems = $derived.by(() => {
+    const q = paletteQuery.trim().toLowerCase();
+    const base = [];
+    if (selectedName) {
+      base.push(
+        { title: `Doctor diagnostika (${selectedName})`, cmd: `nixberry doctor ${selectedName} --json`, run: () => { activeTab = "diagnostics"; runAction("doctor"); } },
+        { title: `Verify proti receptu (${selectedName})`, cmd: `nixberry verify ${selectedName} --json`, run: () => runAction("verify") },
+        { title: `Diff proti receptu (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { activeTab = "updates"; diffMode = "recipe"; runAction("diff"); } },
+        { title: `Diff generací (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { activeTab = "updates"; diffMode = "generations"; runAction("diffg"); } },
+        { title: `Update plán (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { activeTab = "updates"; runAction("update-plan"); } },
+        { title: `Probe (${selectedName})`, cmd: `nixberry probe ${selectedName} --json`, run: () => runAction("probe") },
+        { title: `Cleanup náhled (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { activeTab = "diagnostics"; runAction("cleanup"); } },
+        { title: `Backup freshness (${selectedName})`, cmd: `nixberry backup-check ${selectedName} --json`, run: () => { activeTab = "backups"; runAction("backup-check"); } }
+      );
+    }
+    base.push({ title: "Obnovit stav celé flotily", cmd: "nixberry status --json", run: () => refreshFleetStatus() });
+    for (const name of targetNames) {
+      const t = targetsMap[name];
+      base.push({
+        title: `Přepnout na cíl: ${name}`,
+        cmd: `${platformLabel(t)} · ${t.configuration || "default"}`,
+        run: () => selectTarget(name)
+      });
+    }
+    return base.filter((i) => !q || (i.title + " " + i.cmd).toLowerCase().includes(q));
+  });
+
+  function onKeydown(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      paletteOpen = true;
+      paletteQuery = "";
+      paletteIndex = 0;
+    } else if (e.key === "Escape") {
+      paletteOpen = false;
+    } else if (paletteOpen) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        paletteIndex = Math.min(paletteItems.length - 1, paletteIndex + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        paletteIndex = Math.max(0, paletteIndex - 1);
+      } else if (e.key === "Enter" && paletteItems[paletteIndex]) {
+        e.preventDefault();
+        const item = paletteItems[paletteIndex];
+        paletteOpen = false;
+        item.run();
+      }
+    }
+  }
+
+  onMount(() => {
+    document.documentElement.dataset.theme = theme;
+    window.addEventListener("keydown", onKeydown);
+    loadFleet();
+    return () => window.removeEventListener("keydown", onKeydown);
+  });
+
+  function statusDot(name) {
+    const st = statusMap[name]?.state;
+    if (st === "running") return "running";
+    if (st === "error") return "error";
+    return "stopped";
+  }
+
+  function opAvailable(op) {
+    const ops = selectedTarget?.operations;
+    if (!Array.isArray(ops)) return true;
+    return ops.includes(op);
+  }
+</script>
+
+<div class="h-screen grid grid-rows-[48px_1fr_auto] overflow-hidden" style="background: var(--bg); color: var(--text);">
+  <!-- Topbar -->
+  <header class="flex items-center justify-between px-4 gap-3 border-b" style="background: var(--bg-elev); border-color: var(--border);">
+    <div class="flex items-center gap-2.5 font-semibold min-w-0">
+      <div class="w-6 h-6 rounded-md grid place-items-center text-white mono font-bold" style="background: linear-gradient(135deg, #5b8cff, #a78bfa);">NB</div>
+      <span>NixBerry</span>
+      <span class="pill accent mono">Phase 1 · read-only</span>
+      {#if meta.recipe}
+        <span class="pill mono truncate max-w-[340px]" title={meta.recipe}>{meta.recipe}</span>
+      {/if}
+    </div>
+    <div class="flex items-center gap-2">
+      <button
+        class="hidden md:inline-flex items-center justify-between gap-3 px-2.5 py-1 rounded-md border text-xs cursor-pointer min-w-[210px]"
+        style="background: var(--bg); border-color: var(--border); color: var(--text-muted);"
+        onclick={() => { paletteOpen = true; paletteQuery = ""; paletteIndex = 0; }}
+      >
+        <span>Rychlý příkaz nebo cíl…</span>
+        <kbd class="mono px-1.5 py-0.5 rounded border text-[11px]" style="background: var(--bg-panel); border-color: var(--border-strong);">Ctrl+K</kbd>
+      </button>
+      <button class="btn" onclick={refreshFleetStatus}>Obnovit stav</button>
+      <button class="btn ghost uppercase" onclick={toggleLang} title="NIXBERRY_LANG">{lang}</button>
+      <button class="btn ghost" onclick={toggleTheme} title="Přepnout motiv">{theme === "dark" ? "☾" : "☀"}</button>
+    </div>
+  </header>
+
+  <!-- Workspace -->
+  <div class="grid grid-cols-[280px_1fr] min-h-0 overflow-hidden">
+    <!-- Fleet Sidebar -->
+    <aside class="flex flex-col min-h-0 border-r" style="background: var(--bg-elev); border-color: var(--border);">
+      <div class="p-3 border-b flex flex-col gap-2" style="border-color: var(--border);">
+        <input
+          bind:value={searchQuery}
+          placeholder="Filtrovat cíle, platformy, konfigurace…"
+          class="w-full rounded-md px-2.5 py-1.5 text-xs outline-none border"
+          style="background: var(--bg); border-color: var(--border); color: var(--text);"
+        />
+        <div class="flex gap-1.5 flex-wrap">
+          <span class="pill">{targetNames.length} cílů</span>
+          <span class="pill green">{runningCount} běží</span>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-2">
+        {#if loadingFleet}
+          <div class="p-4 text-xs" style="color: var(--text-muted);">Načítám deklarace (`nixberry list --json`)…</div>
+        {:else if fleetError}
+          <div class="p-3 rounded-md text-xs" style="background: var(--red-soft); color: var(--red);">{fleetError}</div>
+        {:else if filteredGroups.length === 0}
+          <div class="p-4 text-xs text-center" style="color: var(--text-muted);">Žádné deklarované cíle.</div>
+        {:else}
+          {#each filteredGroups as [group, items]}
+            <div class="text-[10.5px] uppercase tracking-wider font-semibold px-2 pt-2.5 pb-1" style="color: var(--text-dim);">
+              {group}
+            </div>
+            {#each items as item}
+              {@const st = statusMap[item.name]}
+              <button
+                class="w-full text-left rounded-lg px-2.5 py-2 mb-0.5 border cursor-pointer flex flex-col gap-1 transition-colors"
+                style="background: {selectedName === item.name ? 'var(--bg-active)' : 'transparent'}; border-color: {selectedName === item.name ? 'var(--border-strong)' : 'transparent'};"
+                onclick={() => selectTarget(item.name)}
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-2 font-semibold text-[13px] truncate">
+                    <span class="dot {statusDot(item.name)}"></span>
+                    <span class="truncate">{item.name}</span>
+                  </span>
+                  <span class="pill {item.configuration === 'router' ? 'purple' : ''}" style="font-size: 10.5px; padding: 1px 6px;">
+                    {item.configuration || "default"}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between text-[11.5px] pl-4" style="color: var(--text-muted);">
+                  <span class="mono truncate">{st?.addresses?.[0] || st?.state || item.host || "—"}</span>
+                  <span class="mono text-[10.5px]" style="color: var(--text-dim);">{item.backend}</span>
+                </div>
+              </button>
+            {/each}
+          {/each}
+        {/if}
+      </div>
+    </aside>
+
+    <!-- Main Panel -->
+    <main class="flex flex-col min-h-0 overflow-hidden">
+      {#if !selectedTarget}
+        <div class="flex-1 grid place-items-center text-sm" style="color: var(--text-muted);">
+          Vyber cíl v levém panelu.
+        </div>
+      {:else}
+        <div class="px-5 pt-3.5 border-b" style="background: var(--bg-elev); border-color: var(--border);">
+          <div class="flex items-start justify-between gap-4 flex-wrap mb-3">
+            <div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h1 class="m-0 text-lg font-semibold tracking-tight">{selectedName}</h1>
+                {#if selectedStatus?.state === "running"}
+                  <span class="pill green">● running</span>
+                {:else if selectedStatus?.state}
+                  <span class="pill {selectedStatus.state === 'error' ? 'red' : ''}">○ {selectedStatus.state}</span>
+                {:else}
+                  <span class="pill">stav se načítá…</span>
+                {/if}
+                <span class="pill accent">{selectedTarget.configuration || "default"}</span>
+                {#if selectedTarget.rootFilesystem}
+                  <span class="pill mono">{selectedTarget.rootFilesystem}</span>
+                {/if}
+                {#if selectedTarget.security?.mode && selectedTarget.security.mode !== "none"}
+                  <span class="pill purple">{selectedTarget.security.mode.toUpperCase()}</span>
+                {/if}
+              </div>
+              <div class="mono mt-1 text-xs" style="color: var(--text-muted);">
+                {platformLabel(selectedTarget)} · host: {selectedTarget.host || "unmanaged"}
+                {#if selectedTarget.deploymentMethod} · method: {selectedTarget.deploymentMethod}{/if}
+                {#if selectedStatus?.addresses?.length} · {selectedStatus.addresses.join(", ")}{/if}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <button class="btn" disabled={!opAvailable("status")} onclick={() => runAction("status")}>Status</button>
+              <button class="btn" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
+              <button class="btn" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
+              <button class="btn" disabled={!opAvailable("doctor")} onclick={() => { activeTab = "diagnostics"; runAction("doctor"); }}>Doctor</button>
+              <button class="btn primary" disabled={!opAvailable("update")} onclick={() => { activeTab = "updates"; runAction("update-plan"); }}>Update plán</button>
+            </div>
+          </div>
+
+          <nav class="flex gap-1 overflow-x-auto">
+            {#each [
+              ["overview", "Overview & Network"],
+              ["updates", "Updates & Diff"],
+              ["backups", "Backups & Snapshots"],
+              ["diagnostics", "Diagnostics & Cleanup"],
+              ["deployment", "Deployment & Plan"]
+            ] as [id, label]}
+              <button
+                class="px-3 py-2 text-[12.8px] font-medium border-b-2 cursor-pointer flex items-center gap-1.5 bg-transparent border-x-0 border-t-0"
+                style="color: {activeTab === id ? 'var(--text)' : 'var(--text-muted)'}; border-bottom-color: {activeTab === id ? 'var(--accent)' : 'transparent'};"
+                onclick={() => (activeTab = id)}
+              >
+                <span>{label}</span>
+                {#if id === "diagnostics" && doctorWarnCount > 0}
+                  <span class="pill amber" style="padding: 0 5px; font-size: 10.5px;">{doctorWarnCount}</span>
+                {/if}
+              </button>
+            {/each}
+          </nav>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="flex-1 overflow-y-auto p-5">
+          {#if activeTab === "overview"}
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+              <div class="card">
+                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Stav &amp; Adresa</div>
+                <div class="text-base font-semibold">{selectedStatus?.state || "—"}</div>
+                <div class="mono text-xs mt-1" style="color: var(--text-dim);">{selectedStatus?.addresses?.join(", ") || selectedStatus?.error || "—"}</div>
+              </div>
+              <div class="card">
+                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Konfigurace &amp; Profil</div>
+                <div class="text-base font-semibold">{selectedTarget.configuration || "default"}</div>
+                <div class="mono text-xs mt-1" style="color: var(--text-dim);">{selectedTarget.profile || "—"}</div>
+              </div>
+              <div class="card">
+                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Hardware / Zdroje</div>
+                {#if selectedTarget.backend === "rpi"}
+                  <div class="text-base font-semibold mono">{selectedTarget.spec?.hardwareSerial || "RPi 5"}</div>
+                  <div class="mono text-xs mt-1 truncate" style="color: var(--text-dim);" title={selectedTarget.spec?.diskDevice}>{selectedTarget.spec?.diskDevice || "—"}</div>
+                {:else}
+                  <div class="text-base font-semibold">{selectedTarget.spec?.vcpus || "—"} vCPU · {selectedTarget.spec?.memoryMiB || "—"} MiB</div>
+                  <div class="mono text-xs mt-1" style="color: var(--text-dim);">disk: {selectedTarget.spec?.diskGiB || "—"} GiB · fs: {selectedTarget.rootFilesystem || "ext4"}</div>
+                {/if}
+              </div>
+              <div class="card">
+                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Bezpečnost &amp; Reset</div>
+                <div class="text-base font-semibold uppercase">{selectedTarget.security?.mode || "none"}</div>
+                <div class="mono text-xs mt-1" style="color: var(--text-dim);">allowReset: {String(Boolean(selectedTarget.allowReset))}</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5 mb-4">
+              <div class="card">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="font-semibold text-xs">Síťová rozhraní (deklarace)</span>
+                  <span class="mono text-xs" style="color: var(--text-dim);">nixberry show {selectedName} --json</span>
+                </div>
+                <table>
+                  <thead><tr><th>Rozhraní</th><th>MAC</th><th>Režim</th><th>Adresa</th></tr></thead>
+                  <tbody>
+                    {#each extractInterfaces(selectedTarget) as nic}
+                      <tr>
+                        <td><strong>{nic.name}</strong> {#if nic.role}<span class="text-[11px]" style="color: var(--text-dim);">{nic.role}</span>{/if}</td>
+                        <td class="mono">{nic.mac}</td>
+                        <td><span class="pill">{nic.mode}</span></td>
+                        <td class="mono">{nic.address}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="card">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="font-semibold text-xs">Poslední výsledek Verify / Probe</span>
+                  <div class="flex gap-1.5">
+                    <button class="btn" style="padding: 3px 8px;" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
+                    <button class="btn" style="padding: 3px 8px;" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
+                  </div>
+                </div>
+                {#if targetData.verify}
+                  <pre class="code-box max-h-56">{JSON.stringify(targetData.verify, null, 2)}</pre>
+                {:else if targetData.probe}
+                  <pre class="code-box max-h-56">{JSON.stringify(targetData.probe, null, 2)}</pre>
+                {:else}
+                  <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>Verify</strong> nebo <strong>Probe</strong> pro živé ověření cíle.</div>
+                {/if}
+              </div>
+            </div>
+
+            {#if selectedTarget.operations?.length}
+              <div class="card">
+                <div class="font-semibold text-xs mb-2">Dostupné operace pro tento cíl</div>
+                <div class="flex gap-1.5 flex-wrap">
+                  {#each selectedTarget.operations as op}
+                    <span class="pill mono">{op}</span>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+
+          {:else if activeTab === "updates"}
+            {@const activeDiff = diffMode === "recipe" ? targetData.diff : targetData.diffg}
+            {@const changes = activeDiff?.changes || []}
+            {@const filteredChanges = diffFilter === "ALL" ? changes : changes.filter((c) => c.status.startsWith(diffFilter))}
+            <div class="card mb-4">
+              <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button class="btn {diffMode === 'recipe' ? 'primary' : ''}" onclick={() => (diffMode = "recipe")}>Recept vs. Běžící (diff)</button>
+                  <button class="btn {diffMode === 'generations' ? 'primary' : ''}" onclick={() => (diffMode = "generations")}>Generace (diffg)</button>
+                  <button class="btn" disabled={!opAvailable(diffMode === "recipe" ? "diff" : "diffg")} onclick={() => runAction(diffMode === "recipe" ? "diff" : "diffg")}>
+                    Spustit {diffMode === "recipe" ? "diff --json" : "diffg --json"}
+                  </button>
+                </div>
+                <div class="flex items-center gap-2">
+                  {#if diffMode === "recipe" && activeDiff?.closureSize}
+                    <span class="pill mono">Closure delta: {formatDelta(activeDiff.closureSize.delta)}</span>
+                  {/if}
+                  <button class="btn primary" disabled={!opAvailable("update")} onclick={() => runAction("update-plan")}>Načíst update plán</button>
+                </div>
+              </div>
+
+              {#if activeDiff}
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 mb-3">
+                  <div class="code-box">{diffMode === "recipe" ? `Running: ${activeDiff.runningSystem}` : `Previous: ${activeDiff.previousGeneration}`}</div>
+                  <div class="code-box">{diffMode === "recipe" ? `Recipe:  ${activeDiff.recipeSystem}` : `Newer:    ${activeDiff.newerGeneration} (${activeDiff.activeIsNewer ? "active" : "not active"})`}</div>
+                </div>
+
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+                  <div class="flex gap-1.5">
+                    {#each [["ALL", "Vše"], ["U", "Aktualizováno"], ["A", "Přidáno"], ["R", "Odebráno"], ["D", "Downgrade"]] as [code, label]}
+                      <button class="btn {diffFilter === code ? 'primary' : 'ghost'}" style="padding: 4px 8px;" onclick={() => (diffFilter = code)}>{label}</button>
+                    {/each}
+                  </div>
+                  <button class="btn ghost" onclick={() => (showRawDiff = !showRawDiff)}>{showRawDiff ? "Tabulka" : "Surový nvd výstup"}</button>
+                </div>
+
+                {#if showRawDiff}
+                  <pre class="code-box max-h-96">{activeDiff.output || "(prázdný výstup)"}</pre>
+                {:else if filteredChanges.length}
+                  <table>
+                    <thead><tr><th class="w-20">Typ</th><th>Balíček</th><th>Verze</th></tr></thead>
+                    <tbody>
+                      {#each filteredChanges as row}
+                        <tr>
+                          <td><span class="diff-badge {row.status[0]}">[{row.status}]</span></td>
+                          <td class="mono font-semibold">{row.name}</td>
+                          <td class="mono" style="color: var(--text-muted);">{row.versions}</td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                {:else}
+                  <div class="p-4 text-center text-xs" style="color: var(--text-muted);">
+                    {activeDiff.changed === false ? "Běžící systém přesně odpovídá receptu." : "Žádné položky pro zvolený filtr."}
+                  </div>
+                {/if}
+              {:else}
+                <div class="text-xs" style="color: var(--text-muted);">
+                  Spusť <strong>diff --json</strong> nebo <strong>diffg --json</strong> pro zobrazení změn balíčků.
+                </div>
+              {/if}
+            </div>
+
+            {#if targetData["update-plan"]}
+              {@const uplan = targetData["update-plan"]}
+              <div class="card">
+                <div class="flex items-center justify-between mb-2.5">
+                  <span class="font-semibold text-xs">Update plán (read-only · Phase 1)</span>
+                  <button class="btn" onclick={() => copyCli(uplan.command)}>Copy as CLI</button>
+                </div>
+                <pre class="code-box">{JSON.stringify(uplan, null, 2)}</pre>
+              </div>
+            {/if}
+
+          {:else if activeTab === "backups"}
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+              <div class="card">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="font-semibold text-xs">Restic zálohy &amp; čerstvost</span>
+                  <div class="flex gap-1.5">
+                    <button class="btn" disabled={!opAvailable("backup-check")} onclick={() => runAction("backup-check")}>backup-check</button>
+                    <button class="btn" disabled={!opAvailable("backups")} onclick={() => runAction("backups")}>backups</button>
+                  </div>
+                </div>
+                {#if targetData["backup-check"]}
+                  <pre class="code-box max-h-64 mb-3">{JSON.stringify(targetData["backup-check"], null, 2)}</pre>
+                {/if}
+                {#if targetData.backups?.snapshots?.length}
+                  <table>
+                    <thead><tr><th>Snapshot ID</th><th>Vytvořeno</th><th>Stav</th></tr></thead>
+                    <tbody>
+                      {#each targetData.backups.snapshots as snap}
+                        <tr>
+                          <td class="mono">{snap.snapshotId}</td>
+                          <td class="mono" style="color: var(--text-muted);">{formatUtc(snap.createdAt)}</td>
+                          <td><span class="pill">{snap.state}</span></td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                {:else if targetData.backups}
+                  <pre class="code-box max-h-64">{JSON.stringify(targetData.backups, null, 2)}</pre>
+                {:else}
+                  <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>backup-check</strong> nebo <strong>backups</strong>.</div>
+                {/if}
+              </div>
+
+              <div class="card">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="font-semibold text-xs">Lokální Btrfs snapshoty</span>
+                  <button class="btn" disabled={!opAvailable("snapshots")} onclick={() => runAction("snapshots")}>snapshots</button>
+                </div>
+                {#if targetData.snapshots}
+                  <pre class="code-box max-h-80">{JSON.stringify(targetData.snapshots, null, 2)}</pre>
+                {:else}
+                  <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>snapshots</strong> pro načtení lokálních capture záznamů.</div>
+                {/if}
+              </div>
+            </div>
+
+          {:else if activeTab === "diagnostics"}
+            <div class="card mb-4">
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-semibold text-xs">Diagnostika (nixberry doctor {selectedName} --json)</span>
+                <button class="btn" disabled={!opAvailable("doctor")} onclick={() => runAction("doctor")}>Spustit doctor</button>
+              </div>
+              {#if doctorChecks.length}
+                <table>
+                  <thead><tr><th class="w-32">Kontrola</th><th class="w-24">Stav</th><th>Detail</th></tr></thead>
+                  <tbody>
+                    {#each doctorChecks as check}
+                      <tr>
+                        <td class="mono font-semibold">{check.name}</td>
+                        <td><span class="pill {check.level === 'ok' ? 'green' : (check.level === 'warning' ? 'amber' : 'red')}">{check.level}</span></td>
+                        <td>
+                          {check.message}
+                          {#if check.hint}<div class="text-xs mt-0.5" style="color: var(--text-dim);">{check.hint}</div>{/if}
+                        </td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              {:else}
+                <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>Spustit doctor</strong> pro živou kontrolu identity, sítě, služeb a disků.</div>
+              {/if}
+            </div>
+
+            <div class="card">
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-semibold text-xs">Náhled úklidu (nixberry cleanup {selectedName} --json)</span>
+                <button class="btn" disabled={!opAvailable("cleanup")} onclick={() => runAction("cleanup")}>Načíst cleanup</button>
+              </div>
+              {#if cleanupReport?.targets?.[selectedName]?.generations?.length}
+                <table>
+                  <thead><tr><th>Generace</th><th>Vytvořeno</th><th>Closure</th><th>Hodnocení</th><th>Ochrana</th></tr></thead>
+                  <tbody>
+                    {#each cleanupReport.targets[selectedName].generations as g}
+                      <tr>
+                        <td class="mono">#{g.generation}</td>
+                        <td class="mono" style="color: var(--text-muted);">{formatUtc(g.timestamp)}</td>
+                        <td class="mono">{formatBytes(g.closureBytes)}</td>
+                        <td><span class="pill {g.classification === 'protected' ? 'green' : 'amber'}">{g.classification}</span></td>
+                        <td class="mono" style="color: var(--text-muted);">{(g.protectedBy || []).join(", ") || "—"}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              {:else if cleanupReport}
+                <pre class="code-box max-h-72">{JSON.stringify(cleanupReport, null, 2)}</pre>
+              {:else}
+                <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>Načíst cleanup</strong> (čistě read-only, nic nemaže).</div>
+              {/if}
+            </div>
+
+          {:else if activeTab === "deployment"}
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+              <div class="card">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="font-semibold text-xs">Pre-flight plán (nixberry plan {selectedName} --json)</span>
+                  <button class="btn primary" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Načíst plan</button>
+                </div>
+                {#if targetData.plan}
+                  <pre class="code-box max-h-96">{JSON.stringify(targetData.plan, null, 2)}</pre>
+                {:else}
+                  <div class="text-xs" style="color: var(--text-muted);">Spustí read-only ověření hypervizoru / RPi bez vytváření VM nebo zápisu na disk.</div>
+                {/if}
+              </div>
+
+              <div class="card">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="font-semibold text-xs">Reset plán (read-only · Phase 1)</span>
+                  <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Načíst reset plán</button>
+                </div>
+                {#if !selectedTarget.allowReset}
+                  <div class="text-xs" style="color: var(--text-muted);">Odstranění není povoleno (`allowReset = false`).</div>
+                {:else if targetData["reset-plan"]}
+                  <pre class="code-box max-h-96">{JSON.stringify(targetData["reset-plan"], null, 2)}</pre>
+                {:else}
+                  <div class="text-xs" style="color: var(--text-muted);">Ověří disky, snapshoty a symlinky bez vypnutí nebo mazání.</div>
+                {/if}
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </main>
+  </div>
+
+  <!-- Bottom Command & Log Drawer -->
+  <section class="border-t flex flex-col transition-all" style="background: var(--bg-elev); border-color: var(--border); height: {drawerOpen ? '230px' : '36px'};">
+    <div
+      class="h-9 min-h-[36px] px-3.5 flex items-center justify-between border-b cursor-pointer select-none"
+      style="border-color: var(--border);"
+      role="button"
+      tabindex="0"
+      onclick={() => (drawerOpen = !drawerOpen)}
+      onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") drawerOpen = !drawerOpen; }}
+    >
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="font-semibold text-xs">Command &amp; Log Drawer</span>
+        <span class="mono text-xs truncate" style="color: var(--text-muted);">{activeJob?.cmd || "—"}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="pill {activeJob?.status === 'running' ? 'accent' : (activeJob?.status === 'error' ? 'red' : 'green')}">
+          {activeJob?.status || "idle"}
+        </span>
+        <span style="color: var(--text-muted);">{drawerOpen ? "▼" : "▲"}</span>
+      </div>
+    </div>
+
+    {#if drawerOpen}
+      <div class="flex-1 grid grid-cols-[280px_1fr] min-h-0 overflow-hidden">
+        <div class="border-r overflow-y-auto p-1.5" style="border-color: var(--border);">
+          {#each jobs as job}
+            <button
+              class="w-full text-left rounded-md px-2 py-1.5 mb-0.5 border cursor-pointer flex flex-col gap-0.5"
+              style="background: {activeJob?.id === job.id ? 'var(--bg-active)' : 'transparent'}; border-color: {activeJob?.id === job.id ? 'var(--border-strong)' : 'transparent'};"
+              onclick={() => (selectedJobId = job.id)}
+            >
+              <span class="mono text-[11.5px] truncate">{job.cmd}</span>
+              <div class="flex justify-between text-[10.5px]" style="color: var(--text-dim);">
+                <span>{job.id}</span>
+                <span style="color: {job.status === 'running' ? 'var(--accent)' : (job.status === 'error' ? 'var(--red)' : 'var(--green)')};">
+                  {job.status}{job.exitCode !== null && job.exitCode !== undefined ? ` (${job.exitCode})` : ""}
+                </span>
+              </div>
+            </button>
+          {/each}
+        </div>
+
+        <div class="flex flex-col min-h-0">
+          <div class="flex items-center justify-between px-3 py-1.5 border-b gap-2" style="border-color: var(--border);">
+            <div class="flex gap-1.5">
+              <button class="btn {drawerView === 'stderr' ? 'primary' : 'ghost'}" style="padding: 3px 9px;" onclick={() => (drawerView = "stderr")}>stderr (průběh)</button>
+              <button class="btn {drawerView === 'stdout' ? 'primary' : 'ghost'}" style="padding: 3px 9px;" onclick={() => (drawerView = "stdout")}>stdout (JSON)</button>
+            </div>
+            <button class="btn" style="padding: 3px 9px;" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy as CLI</button>
+          </div>
+          <pre class="flex-1 overflow-y-auto m-0 p-3 mono text-[11.8px] whitespace-pre-wrap" style="background: var(--bg);">{drawerView === "stderr" ? (activeJob?.stderr || "") : (activeJob?.stdout || "")}</pre>
+        </div>
+      </div>
+    {/if}
+  </section>
+</div>
+
+<!-- Command Palette -->
+{#if paletteOpen}
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center p-5"
+    style="background: rgba(5, 8, 14, 0.68); backdrop-filter: blur(3px);"
+    role="dialog"
+    tabindex="-1"
+    onclick={(e) => { if (e.target === e.currentTarget) paletteOpen = false; }}
+    onkeydown={(e) => { if (e.key === "Escape") paletteOpen = false; }}
+  >
+    <div class="w-full max-w-[560px] rounded-xl border overflow-hidden shadow-2xl" style="background: var(--bg-elev); border-color: var(--border-strong);">
+      <div class="px-3.5 py-2.5 border-b flex items-center gap-2" style="border-color: var(--border);">
+        <input
+          bind:this={paletteInput}
+          bind:value={paletteQuery}
+          placeholder="Napiš akci nebo cíl (doctor, diff, verify, broucek…)"
+          class="flex-1 bg-transparent border-none outline-none text-sm"
+          style="color: var(--text);"
+        />
+        <kbd class="mono px-1.5 py-0.5 rounded border text-[11px]" style="background: var(--bg-panel); border-color: var(--border-strong); color: var(--text-muted);">Esc</kbd>
+      </div>
+      <div class="max-h-80 overflow-y-auto p-2">
+        {#each paletteItems as item, idx}
+          <button
+            class="w-full text-left px-2.5 py-2 rounded-md border-none cursor-pointer flex items-center justify-between gap-3"
+            style="background: {idx === paletteIndex ? 'var(--bg-active)' : 'transparent'}; color: var(--text);"
+            onclick={() => { paletteOpen = false; item.run(); }}
+          >
+            <span class="text-xs font-medium">{item.title}</span>
+            <span class="mono text-[11px] truncate" style="color: var(--text-dim);">{item.cmd}</span>
+          </button>
+        {:else}
+          <div class="p-3 text-xs" style="color: var(--text-muted);">Nic nenalezeno.</div>
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if toastText}
+  <div class="fixed right-4 bottom-12 z-50 px-3 py-2 rounded-lg border text-xs shadow-xl" style="background: var(--bg-panel); border-color: var(--border-strong);">
+    {toastText}
+  </div>
+{/if}

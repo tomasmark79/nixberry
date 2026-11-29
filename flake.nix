@@ -111,6 +111,7 @@
       deploymentTools = import ./management/deployment/package.nix {
         pkgs = vmPkgs;
       };
+      uiPackage = import ./management/ui/package.nix { pkgs = vmPkgs; };
       baseSystems = {
         nixberry-vm = defaultVmSystems.libvirt;
         nixberry-vmware = defaultVmSystems.vmware;
@@ -216,6 +217,7 @@
         hstr = vmPkgs.callPackage ./modules/applications/hstr/package.nix { inherit hstrSource; };
         nixberry = deploymentTools;
         nixberry-source = deploymentSource;
+        nixberry-ui = uiPackage;
         nixberry-qemu-image = mkVmImage defaultVmSystems.libvirt 32;
         nixberry-hyperv-image = mkHypervImage defaultVmSystems.hyperv 32;
         nixberry-proxmox-image = mkVmImage defaultVmSystems.proxmox 32;
@@ -259,6 +261,10 @@
         nixberry = {
           type = "app";
           program = "${deploymentTools}/bin/nixberry";
+        };
+        nixberry-ui = {
+          type = "app";
+          program = "${uiPackage}/bin/nixberry-ui";
         };
         nixberry-rpi-install = {
           type = "app";

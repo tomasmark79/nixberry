@@ -8,6 +8,8 @@
 # Builds, media and operational data.
 /result
 /result-*
+/management/ui/web/node_modules/
+/management/ui/web/dist/
 *.qcow2
 *.vmdk
 *.vhdx
