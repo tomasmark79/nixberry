@@ -114,6 +114,21 @@
 
   let selectedTarget = $derived(selectedName ? (targetDetail || targetsMap[selectedName] || null) : null);
   let selectedStatus = $derived(selectedName ? (statusMap[selectedName] || null) : null);
+  let isAbsent = $derived(selectedStatus?.state === "absent");
+  let isEncrypted = $derived((selectedTarget?.security?.mode || "none") !== "none");
+  let canWebDeploy = $derived(
+    Boolean(selectedTarget && !selectedTarget.offline && selectedTarget.backend !== "rpi" && !isEncrypted && opAvailable("reproduce"))
+  );
+  let luksDeployScript = $derived(
+    selectedName
+      ? [
+          `nixberry prepare-image ${selectedName}`,
+          `nixberry plan ${selectedName}`,
+          `nixberry reproduce ${selectedName} --apply`,
+          `nixberry verify ${selectedName}`
+        ].join("\n")
+      : ""
+  );
   let targetData = $derived(selectedName ? (results[selectedName] || {}) : {});
   let activeJob = $derived(jobs.find((j) => j.id === selectedJobId) || jobs[0] || null);
   let providerBackupEnabled = $derived(Boolean(selectedTarget?.backup?.enable));
@@ -593,6 +608,22 @@
     });
   }
 
+  function openReproduceGate() {
+    if (!selectedName) return;
+    openGate({
+      title: `První nasazení VM: ${selectedName}`,
+      cliCommand: `nixberry reproduce ${selectedName} --apply`,
+      planAction: "plan",
+      applyAction: "reproduce-apply",
+      confirmLabel: "Spustit reproduce --apply",
+      checklist: [
+        { tone: "ok", title: "Pre-flight kontrola hypervizoru", detail: "Ověří úložiště, síť, MAC adresy a že VM ještě neexistuje." },
+        { tone: "info", title: "Vytvoření, import/instalace a ověření bootu", detail: "CLI vytvoří VM podle metody (image/iso), spustí ji a ověří boot z disku." },
+        { tone: "ok", title: "Živý log v Draweru", detail: "Operace běží neinteraktivně a celý průběh uvidíš v Command & Log Draweru." }
+      ]
+    });
+  }
+
   async function handleVmCreated(result, cliCommand) {
     wizardOpen = false;
     showToast(`Deklarace vytvořena: ${result?.target || ""}`);
@@ -610,6 +641,7 @@
     await loadFleet();
     if (result?.target && targetsMap[result.target]) {
       await selectTarget(result.target);
+      activeTab = "deployment";
     }
   }
 </script>
@@ -740,7 +772,13 @@
               <button class="btn" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
               <button class="btn" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
               <button class="btn" disabled={!opAvailable("doctor")} onclick={() => { activeTab = "diagnostics"; runAction("doctor"); }}>Doctor</button>
-              <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update Plan → Apply</button>
+              {#if isAbsent && canWebDeploy}
+                <button class="btn primary" onclick={openReproduceGate}>Nasadit VM (reproduce)</button>
+              {:else if isAbsent}
+                <button class="btn primary" onclick={() => (activeTab = "deployment")}>Postup nasazení</button>
+              {:else}
+                <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update Plan → Apply</button>
+              {/if}
             </div>
           </div>
 
@@ -1087,11 +1125,59 @@
             </div>
 
           {:else if activeTab === "deployment"}
+            {#if isAbsent}
+              <div
+                class="card mb-4"
+                style="border-color: {isEncrypted ? 'rgba(245, 158, 11, 0.45)' : 'rgba(91, 140, 255, 0.45)'}; background: {isEncrypted ? 'var(--amber-soft)' : 'var(--accent-soft)'};"
+              >
+                {#if isEncrypted}
+                  <div class="flex items-start justify-between gap-3 flex-wrap mb-2.5">
+                    <div>
+                      <div class="font-semibold text-xs">Šifrovaný VM ({selectedTarget.security?.mode?.toUpperCase()}) ještě není nasazený</div>
+                      <div class="text-xs mt-1" style="color: var(--text-muted);">
+                        <code>prepare-image</code> i první odemčení při <code>reproduce</code> vyžadují interaktivní zadání LUKS hesla v terminálu (hesla do prohlížeče nepřenášíme).
+                      </div>
+                    </div>
+                    <div class="flex gap-1.5">
+                      <button class="btn" onclick={() => runAction("prepare-image-plan")}>prepare-image --dry-run</button>
+                      <button class="btn primary" onclick={() => copyCli(luksDeployScript)}>Copy příkazy do terminálu</button>
+                    </div>
+                  </div>
+                  <pre class="code-box">{luksDeployScript}</pre>
+                {:else if selectedTarget.offline}
+                  <div class="flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <div class="font-semibold text-xs">Offline deklarace — bez správy hypervizoru</div>
+                      <div class="text-xs mt-0.5" style="color: var(--text-muted);">
+                        Připrav offline balíček (disk/ISO + manifest + recept) přes <strong>Export Plan → Apply</strong> níže.
+                      </div>
+                    </div>
+                    <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export Plan → Apply</button>
+                  </div>
+                {:else if canWebDeploy}
+                  <div class="flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <div class="font-semibold text-xs">VM zatím existuje jen jako deklarace (stav: absent)</div>
+                      <div class="text-xs mt-0.5" style="color: var(--text-muted);">
+                        <code>update</code> vyžaduje běžící SSH. Pro první vytvoření, import/instalaci a ověření bootu spusť <strong>Nasadit VM (reproduce)</strong>.
+                      </div>
+                    </div>
+                    <button class="btn primary" onclick={openReproduceGate}>Nasadit VM (Plan → Apply)</button>
+                  </div>
+                {/if}
+              </div>
+            {/if}
+
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
               <div class="card">
-                <div class="flex items-center justify-between mb-3">
-                  <span class="font-semibold text-xs">Pre-flight plán (nixberry plan {selectedName} --json)</span>
-                  <button class="btn primary" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Načíst plan</button>
+                <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
+                  <span class="font-semibold text-xs">Pre-flight plán &amp; nasazení</span>
+                  <div class="flex gap-1.5">
+                    <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Načíst plan</button>
+                    {#if canWebDeploy}
+                      <button class="btn primary" onclick={openReproduceGate}>Reproduce Plan → Apply</button>
+                    {/if}
+                  </div>
                 </div>
                 {#if targetData.plan}
                   <pre class="code-box max-h-96">{JSON.stringify(targetData.plan, null, 2)}</pre>

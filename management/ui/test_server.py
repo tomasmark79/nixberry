@@ -166,6 +166,19 @@ class ServerChecks(unittest.TestCase):
             job = json.loads(resp.read())
         self.assertEqual(job["cmd"], "nixberry export broucek --dry-run --output /tmp/out-bundle --json")
 
+        with self._req(
+            "/api/targets/broucek/run/reproduce-apply",
+            method="POST",
+            token=self.token,
+            body={"confirm": True},
+        ) as resp:
+            self.assertEqual(resp.status, 202)
+            job = json.loads(resp.read())
+        self.assertEqual(job["cmd"], "nixberry reproduce broucek --apply")
+        with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
+            stream = resp.read().decode("utf-8")
+        self.assertIn('"status": "ok"', stream)
+
     def test_scaffold_options_and_vm_preview_and_write_require_confirmation(self):
         root = Path(self.temp.name)
         (root / "configurations").mkdir()

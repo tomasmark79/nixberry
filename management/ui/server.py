@@ -44,6 +44,7 @@ READ_ONLY_ACTIONS: dict[str, list[str]] = {
     "backup-plan": ["backup", "{target}", "--json"],
     "snapshot-plan": ["snapshot", "{target}", "--json"],
     "export-plan": ["export", "{target}", "--dry-run", "--json"],
+    "prepare-image-plan": ["prepare-image", "{target}", "--dry-run", "--json"],
     "backups": ["backups", "{target}", "--json"],
     "snapshots": ["snapshots", "{target}", "--json"],
     "backup-check": ["backup-check", "{target}", "--json"],
@@ -56,7 +57,11 @@ WRITE_ACTIONS: dict[str, list[str]] = {
     "snapshot-apply": ["snapshot", "{target}", "--apply", "--json"],
     "reset-apply": ["reset", "{target}", "--apply", "--json"],
     "export-apply": ["export", "{target}", "--json"],
+    "reproduce-apply": ["reproduce", "{target}", "--apply"],
 }
+
+# Actions whose CLI output is a live progress stream rather than a JSON payload.
+STREAM_ONLY_ACTIONS = {"reproduce-apply"}
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 BACKUP_ACCESS_ACTIONS = {"backups", "backup-check"}
@@ -232,12 +237,22 @@ def build_action_args(action: str, target: str, body: dict | None = None) -> lis
 
 
 class Job:
-    def __init__(self, job_id: str, action: str, target: str | None, args: list[str], display_cmd: str):
+    def __init__(
+        self,
+        job_id: str,
+        action: str,
+        target: str | None,
+        args: list[str],
+        display_cmd: str,
+        *,
+        expect_json: bool = True,
+    ):
         self.id = job_id
         self.action = action
         self.target = target
         self.args = args
         self.cmd = display_cmd
+        self.expect_json = expect_json
         self.status = "running"
         self.exit_code: int | None = None
         self.stderr_lines: list[str] = []
@@ -296,15 +311,18 @@ class Job:
     def finish(self, exit_code: int, stdout_text: str, error: str | None = None) -> None:
         parsed = None
         parse_error = error
-        if stdout_text.strip():
-            try:
-                parsed = strict_json_loads(stdout_text)
-            except (json.JSONDecodeError, ValueError):
-                parsed = None
-                if exit_code == 0 and parse_error is None:
-                    parse_error = "Invalid JSON output received from CLI."
+        if self.expect_json:
+            if stdout_text.strip():
+                try:
+                    parsed = strict_json_loads(stdout_text)
+                except (json.JSONDecodeError, ValueError):
+                    parsed = None
+                    if exit_code == 0 and parse_error is None:
+                        parse_error = "Invalid JSON output received from CLI."
+            elif exit_code == 0 and parse_error is None:
+                parse_error = "Empty JSON output received from CLI."
         elif exit_code == 0 and parse_error is None:
-            parse_error = "Empty JSON output received from CLI."
+            parsed = {"completed": True, "action": self.action, "target": self.target}
         with self._lock:
             self.exit_code = exit_code
             self.stdout_text = stdout_text
@@ -363,7 +381,14 @@ class NixBerryRunner:
         with self._lock:
             self._counter += 1
             job_id = f"job-{self._counter}"
-            job = Job(job_id, action, target, cli_args, display_cmd)
+            job = Job(
+                job_id,
+                action,
+                target,
+                cli_args,
+                display_cmd,
+                expect_json=action not in STREAM_ONLY_ACTIONS,
+            )
             self._jobs[job_id] = job
             self._job_order.insert(0, job_id)
             if len(self._job_order) > 100:
@@ -376,6 +401,7 @@ class NixBerryRunner:
                     [*self.cli_bin, *cli_args],
                     cwd=str(self.recipe),
                     env=self.env(lang),
+                    stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     text=True,

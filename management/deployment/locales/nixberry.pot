@@ -1041,7 +1041,7 @@ msgstr ""
 msgid "Direct SSH to VM: {endpoint}; verifying the SSH key and declared hostname."
 msgstr ""
 
-#: ui/server.py:748
+#: ui/server.py:774
 msgid "Directory containing the built static SPA bundle"
 msgstr ""
 
@@ -1141,7 +1141,7 @@ msgstr ""
 msgid "Disko does not match."
 msgstr ""
 
-#: ui/server.py:758
+#: ui/server.py:784
 msgid "Do not open the browser automatically"
 msgstr ""
 
@@ -1853,7 +1853,7 @@ msgstr ""
 msgid "Linked configuration is not a directory with a regular default.nix: {path}."
 msgstr ""
 
-#: ui/server.py:776
+#: ui/server.py:802
 #, python-brace-format
 msgid "Listening on 127.0.0.1:{port}"
 msgstr ""
@@ -1900,7 +1900,7 @@ msgstr ""
 msgid "Loopback TCP port for ui on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
-#: ui/server.py:743
+#: ui/server.py:769
 msgid "Loopback TCP port on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
@@ -2039,7 +2039,7 @@ msgstr ""
 msgid "No unpublished restore transaction exists to abort."
 msgstr ""
 
-#: ui/server.py:764
+#: ui/server.py:790
 #, python-brace-format
 msgid "Not a NixBerry recipe directory (missing flake.nix): {recipe}"
 msgstr ""
@@ -2106,7 +2106,7 @@ msgstr ""
 msgid "Only verify the plan without writing"
 msgstr ""
 
-#: ui/server.py:777
+#: ui/server.py:803
 #, python-brace-format
 msgid "Open: {url}"
 msgstr ""
@@ -2148,7 +2148,7 @@ msgstr ""
 msgid "Outputs transferred and verified. Partitions, the active system and RPi boot state were not changed."
 msgstr ""
 
-#: ui/server.py:753
+#: ui/server.py:779
 msgid "Override nixberry CLI command"
 msgstr ""
 
@@ -2160,7 +2160,7 @@ msgstr ""
 msgid "Part of the diagnostic response is missing."
 msgstr ""
 
-#: ui/server.py:737
+#: ui/server.py:763
 msgid "Path to the NixBerry recipe directory (defaults to NIXBERRY_RECIPE or cwd)"
 msgstr ""
 
@@ -2428,7 +2428,7 @@ msgstr ""
 msgid "Receive bounded restore credentials through SSH standard input"
 msgstr ""
 
-#: ui/server.py:775
+#: ui/server.py:801
 #, python-brace-format
 msgid "Recipe: {recipe}"
 msgstr ""
@@ -2989,7 +2989,7 @@ msgstr ""
 msgid "Show help and exit"
 msgstr ""
 
-#: ui/server.py:783
+#: ui/server.py:809
 msgid "Shutting down."
 msgstr ""
 
@@ -3095,7 +3095,7 @@ msgstr ""
 msgid "Staging, recovery or interrupted creation; review is required."
 msgstr ""
 
-#: ui/server.py:728
+#: ui/server.py:754
 msgid "Start the local read-only NixBerry Mission Control UI."
 msgstr ""
 
