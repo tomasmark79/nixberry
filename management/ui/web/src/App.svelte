@@ -33,7 +33,7 @@
   // Restic independent storage access (--backup-access) per target (paths only, never secret contents)
   const BACKUP_ACCESS_STORAGE_KEY = "nixberry_ui_backup_access";
   let backupAccessByTarget = $state({});
-  let independentBackupCheck = $state(false);
+  let independentBackupCheck = $state(true);
   let backupMaxAgeSeconds = $state("129600");
 
   // Command & Log Drawer
@@ -207,6 +207,30 @@
     }
   }
 
+  function shellQuote(value) {
+    if (/^[a-zA-Z0-9_@%+=:,./~-]+$/.test(value)) return value;
+    return `'${value.replace(/'/g, "'\"'\"'")}'`;
+  }
+
+  let useIndependentBackupCheck = $derived(needsBackupAccess && independentBackupCheck && Boolean(trimmedBackupAccess));
+
+  function backupCheckCliCmd() {
+    if (!selectedName) return "";
+    if (useIndependentBackupCheck) {
+      const age = String(backupMaxAgeSeconds).trim() || "129600";
+      return `nixberry backup-check ${selectedName} --backup-access ${shellQuote(trimmedBackupAccess)} --max-age-seconds ${age} --json`;
+    }
+    return `nixberry backup-check ${selectedName} --json`;
+  }
+
+  function backupsCliCmd() {
+    if (!selectedName) return "";
+    if (trimmedBackupAccess) {
+      return `nixberry backups ${selectedName} --backup-access ${shellQuote(trimmedBackupAccess)} --json`;
+    }
+    return `nixberry backups ${selectedName} --json`;
+  }
+
   function runBackups() {
     if (!selectedName) return;
     if (needsBackupAccess && !trimmedBackupAccess) {
@@ -219,11 +243,7 @@
 
   function runBackupCheck() {
     if (!selectedName) return;
-    if (needsBackupAccess && independentBackupCheck) {
-      if (!trimmedBackupAccess) {
-        showToast("Zadej cestu k --backup-access souboru pro nezávislý backup-check.");
-        return;
-      }
+    if (useIndependentBackupCheck) {
       const maxAge = Number.parseInt(String(backupMaxAgeSeconds).trim(), 10);
       if (!Number.isInteger(maxAge) || maxAge < 1 || maxAge > 31536000) {
         showToast("Zadej platný limit stáří v sekundách (1–31536000).");
@@ -300,7 +320,7 @@
         { title: `Update plán (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { activeTab = "updates"; runAction("update-plan"); } },
         { title: `Probe (${selectedName})`, cmd: `nixberry probe ${selectedName} --json`, run: () => runAction("probe") },
         { title: `Cleanup náhled (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { activeTab = "diagnostics"; runAction("cleanup"); } },
-        { title: `Backup freshness (${selectedName})`, cmd: `nixberry backup-check ${selectedName} --json`, run: () => { activeTab = "backups"; runBackupCheck(); } }
+        { title: `Backup freshness (${selectedName})`, cmd: backupCheckCliCmd(), run: () => { activeTab = "backups"; runBackupCheck(); } }
       );
     }
     base.push({ title: "Obnovit stav celé flotily", cmd: "nixberry status --json", run: () => refreshFleetStatus() });
@@ -671,21 +691,20 @@
             {/if}
 
           {:else if activeTab === "backups"}
-            <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+            <div class="flex flex-col gap-3.5">
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <span class="font-semibold text-xs">Restic zálohy &amp; čerstvost</span>
-                  <div class="flex gap-1.5">
+                  <div class="flex gap-1.5 flex-wrap">
                     <button
                       class="btn"
-                      disabled={!opAvailable("backup-check") || (needsBackupAccess && independentBackupCheck && !trimmedBackupAccess)}
-                      title={needsBackupAccess && independentBackupCheck && !trimmedBackupAccess ? "Vyplň cestu k --backup-access souboru" : ""}
+                      disabled={!opAvailable("backup-check")}
                       onclick={runBackupCheck}
                     >backup-check</button>
                     <button
                       class="btn"
                       disabled={!opAvailable("backups") || (needsBackupAccess && !trimmedBackupAccess)}
-                      title={needsBackupAccess && !trimmedBackupAccess ? "Restic backups vyžaduje --backup-access PRIVATE_CONTEXT_FILE" : ""}
+                      title={needsBackupAccess && !trimmedBackupAccess ? "Restic backups vyžaduje --backup-access PRIVATE_CONTEXT_FILE" : backupsCliCmd()}
                       onclick={runBackups}
                     >backups</button>
                   </div>
@@ -709,9 +728,9 @@
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                       <label class="inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer" style="color: var(--text-muted);">
                         <input type="checkbox" bind:checked={independentBackupCheck} />
-                        <span>Nezávislý <code>backup-check</code> přes <code>--backup-access</code> (bez SSH na zdroj)</span>
+                        <span>Použít <code>--backup-access</code> i pro <code>backup-check</code> (bez SSH na zdroj)</span>
                       </label>
-                      {#if independentBackupCheck}
+                      {#if useIndependentBackupCheck}
                         <label class="inline-flex items-center gap-1.5 text-[11.5px]" style="color: var(--text-muted);">
                           <code>--max-age-seconds</code>
                           <input
@@ -727,7 +746,7 @@
                     </div>
                     <div class="text-[11px]" style="color: var(--text-muted);">
                       <code>backups</code> u Restic nekontaktuje zdroj a vyžaduje <code>--backup-access</code>.
-                      <code>backup-check</code> bez zaškrtnutí kontroluje přes zdrojový server (SSH).
+                      <code>backup-check</code> s vyplněným kontextem běží nezávisle přes <code>--backup-access</code>; bez kontextu (nebo po odškrtnutí) přes SSH na zdroj.
                     </div>
                   </div>
                 {/if}
@@ -735,18 +754,20 @@
                   <pre class="code-box max-h-64 mb-3">{JSON.stringify(targetData["backup-check"], null, 2)}</pre>
                 {/if}
                 {#if targetData.backups?.snapshots?.length}
-                  <table>
-                    <thead><tr><th>Snapshot ID</th><th>Vytvořeno</th><th>Stav</th></tr></thead>
-                    <tbody>
-                      {#each targetData.backups.snapshots as snap}
-                        <tr>
-                          <td class="mono">{snap.snapshotId}</td>
-                          <td class="mono" style="color: var(--text-muted);">{formatUtc(snap.createdAt)}</td>
-                          <td><span class="pill">{snap.state}</span></td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
+                  <div class="overflow-x-auto">
+                    <table>
+                      <thead><tr><th>Snapshot ID</th><th>Vytvořeno</th><th>Stav</th></tr></thead>
+                      <tbody>
+                        {#each targetData.backups.snapshots as snap}
+                          <tr>
+                            <td class="mono whitespace-nowrap">{snap.snapshotId}</td>
+                            <td class="mono whitespace-nowrap" style="color: var(--text-muted);">{formatUtc(snap.createdAt)}</td>
+                            <td class="whitespace-nowrap"><span class="pill">{snap.state}</span></td>
+                          </tr>
+                        {/each}
+                      </tbody>
+                    </table>
+                  </div>
                 {:else if targetData.backups}
                   <pre class="code-box max-h-64">{JSON.stringify(targetData.backups, null, 2)}</pre>
                 {:else}

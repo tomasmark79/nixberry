@@ -19,17 +19,19 @@ export function getToken() {
   return captureTokenFromUrl();
 }
 
-export async function apiJson(path, { method = "GET", lang = "cs" } = {}) {
+export async function apiJson(path, { method = "GET", lang = "cs", body } = {}) {
   const token = getToken();
   const sep = path.includes("?") ? "&" : "?";
   const headers = { "X-NixBerry-Lang": lang };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  const resp = await fetch(`${path}${sep}lang=${encodeURIComponent(lang)}`, {
-    method,
-    headers
-  });
+  const init = { method, headers };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+  const resp = await fetch(`${path}${sep}lang=${encodeURIComponent(lang)}`, init);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     throw new Error(data.error || `HTTP ${resp.status}`);

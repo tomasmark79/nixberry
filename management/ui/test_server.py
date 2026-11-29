@@ -170,9 +170,10 @@ class ServerChecks(unittest.TestCase):
         ) as resp:
             self.assertEqual(resp.status, 202)
             job = json.loads(resp.read())
+        self.assertEqual(job["cmd"], "nixberry backups broucek --backup-access /private/access.json --json")
         with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
             stream = resp.read().decode("utf-8")
-        self.assertIn('"args": ["backups", "broucek", "--json", "--backup-access", "/private/access.json"]', stream)
+        self.assertIn('"args": ["backups", "broucek", "--backup-access", "/private/access.json", "--json"]', stream)
 
         with self._req(
             "/api/targets/broucek/run/backup-check",
@@ -182,10 +183,14 @@ class ServerChecks(unittest.TestCase):
         ) as resp:
             self.assertEqual(resp.status, 202)
             job = json.loads(resp.read())
+        self.assertEqual(
+            job["cmd"],
+            "nixberry backup-check broucek --backup-access /private/access.json --max-age-seconds 129600 --json",
+        )
         with self._req(f"/api/jobs/{job['id']}/events", token=self.token) as resp:
             stream = resp.read().decode("utf-8")
         self.assertIn(
-            '"args": ["backup-check", "broucek", "--json", "--backup-access", "/private/access.json", "--max-age-seconds", "129600"]',
+            '"args": ["backup-check", "broucek", "--backup-access", "/private/access.json", "--max-age-seconds", "129600", "--json"]',
             stream,
         )
 

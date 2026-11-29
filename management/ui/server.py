@@ -74,6 +74,7 @@ def build_action_args(action: str, target: str, body: dict | None = None) -> lis
     cli_args = [part.format(target=target) for part in READ_ONLY_ACTIONS[action]]
     backup_access = payload.get("backupAccess")
     max_age = payload.get("maxAgeSeconds")
+    extra_args: list[str] = []
     if backup_access is not None and backup_access != "":
         if action not in BACKUP_ACCESS_ACTIONS:
             raise ValueError(f"Action '{action}' does not accept backupAccess.")
@@ -85,17 +86,22 @@ def build_action_args(action: str, target: str, body: dict | None = None) -> lis
             or backup_access.startswith("-")
         ):
             raise ValueError("Invalid backupAccess path.")
-        cli_args.extend(["--backup-access", backup_access])
+        extra_args.extend(["--backup-access", backup_access])
         if action == "backup-check":
             if max_age is None:
                 raise ValueError("Independent backup-check with backupAccess requires maxAgeSeconds.")
             if type(max_age) is not int or not 1 <= max_age <= MAX_BACKUP_AGE_SECONDS:
                 raise ValueError("maxAgeSeconds must be an integer between 1 and 31536000.")
-            cli_args.extend(["--max-age-seconds", str(max_age)])
+            extra_args.extend(["--max-age-seconds", str(max_age)])
         elif max_age is not None:
             raise ValueError(f"Action '{action}' does not accept maxAgeSeconds.")
     elif max_age is not None:
         raise ValueError("maxAgeSeconds requires backupAccess for backup-check.")
+    if extra_args:
+        if cli_args and cli_args[-1] == "--json":
+            cli_args = [*cli_args[:-1], *extra_args, "--json"]
+        else:
+            cli_args.extend(extra_args)
     return cli_args
 
 
