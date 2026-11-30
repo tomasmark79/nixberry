@@ -1,5 +1,5 @@
 # Default NixBerry server assembled from shared modules.
-{ pkgs, ... }:
+{ pkgs, nixoncpp, ... }:
 {
   imports = [
     ../modules/common.nix
@@ -8,8 +8,7 @@
   ];
 
   # Additional host tools belong to this configuration.
-  environment.systemPackages = with pkgs; [
-    htop
-    tmux
+  environment.systemPackages = [
+    nixoncpp.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 }

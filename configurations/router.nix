@@ -2,9 +2,7 @@
 { pkgs, ... }:
 {
   imports = [
-    ../modules/common.nix
-    ../modules/applications/emcx
-    ../modules/applications/hstr
+    ./default.nix
     ../modules/services/router.nix
   ];
 
