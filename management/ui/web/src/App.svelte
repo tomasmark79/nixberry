@@ -1091,9 +1091,38 @@
               </div>
 
               {#if activeDiff}
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 mb-3">
-                  <div class="code-box">{diffMode === "recipe" ? `Running: ${activeDiff.runningSystem}` : `Previous: ${activeDiff.previousGeneration}`}</div>
-                  <div class="code-box">{diffMode === "recipe" ? `Recipe:  ${activeDiff.recipeSystem}` : `Newer:    ${activeDiff.newerGeneration} (${activeDiff.activeIsNewer ? "active" : "not active"})`}</div>
+                <div class="rounded-md border px-3 py-2 mb-3 flex flex-col gap-1.5 overflow-x-auto" style="background: var(--bg); border-color: var(--border);">
+                  {#if diffMode === "recipe"}
+                    <div class="flex items-center justify-between gap-3">
+                      <div class="flex items-baseline gap-2 min-w-0">
+                        <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Running</span>
+                        <span class="mono text-[12px] whitespace-nowrap">{activeDiff.runningSystem || "—"}</span>
+                      </div>
+                      {#if activeDiff.changed === false}
+                        <span class="pill green shrink-0">Shodné</span>
+                      {:else if activeDiff.changed === true}
+                        <span class="pill accent shrink-0">Rozdíl</span>
+                      {/if}
+                    </div>
+                    <div class="flex items-baseline gap-2 min-w-0">
+                      <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Recipe</span>
+                      <span class="mono text-[12px] whitespace-nowrap">{activeDiff.recipeSystem || "—"}</span>
+                    </div>
+                  {:else}
+                    <div class="flex items-baseline gap-2 min-w-0">
+                      <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Previous</span>
+                      <span class="mono text-[12px] whitespace-nowrap">{activeDiff.previousGeneration || "—"}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-3">
+                      <div class="flex items-baseline gap-2 min-w-0">
+                        <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Newer</span>
+                        <span class="mono text-[12px] whitespace-nowrap">{activeDiff.newerGeneration || "—"}</span>
+                      </div>
+                      <span class="pill {activeDiff.activeIsNewer ? 'green' : 'amber'} shrink-0">
+                        {activeDiff.activeIsNewer ? "active" : "not active"}
+                      </span>
+                    </div>
+                  {/if}
                 </div>
 
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
