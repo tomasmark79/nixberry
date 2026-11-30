@@ -36,6 +36,7 @@ and exits cleanly without running a background daemon.
   <img src="assets/nixberry-ui.png" alt="NixBerry web UI fleet view, system update diff workflow and integrated SSH terminal" width="40%">
   <img src="assets/nixberry-ui2.png" alt="NixBerry web UI infrastructure topology, Hyper-V LUKS target inspector and SSH terminal" width="40%">
   <img src="assets/nixberry-ui3.png" alt="NixBerry web UI infrastructure topology, Raspberry Pi 5 target inspector and concurrent SSH sessions" width="40%">
+  <img src="assets/nixberry-ui4.png" alt="NixBerry web UI fleet view, Raspberry Pi 5 Deployment and Recovery inspector" width="40%">
 </p>
 
 - **Fleet and topology views**: browse declared hypervisors, Raspberry Pi 5
@@ -180,12 +181,12 @@ configuration's own guide supplies its service-specific recovery procedure.
 
 ## Configuration and local files
 
-| Change | Location |
-| --- | --- |
-| Which RPi/SSD or VM, its identity and network | `machines/rpi/NAME.nix` or `machines/vm/NAME.nix` |
-| Packages and services | The module selected by `configuration` under `configurations/` |
-| Hypervisor connections | Local `hosts.local.nix`, loaded by [hosts.nix](hosts.nix) |
-| Administrator public key | Local `admin.pub` |
+| Change                                        | Location                                                       |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| Which RPi/SSD or VM, its identity and network | `machines/rpi/NAME.nix` or `machines/vm/NAME.nix`              |
+| Packages and services                         | The module selected by `configuration` under `configurations/` |
+| Hypervisor connections                        | Local `hosts.local.nix`, loaded by [hosts.nix](hosts.nix)      |
+| Administrator public key                      | Local `admin.pub`                                              |
 
 Each target selects one configuration, defaulting to `default`. For an existing
 machine, edit that field and use `diff` and `update`. The
@@ -226,13 +227,13 @@ VM method selection or reset operation.
 
 ## Troubleshooting and command help
 
-| Situation | Next step |
-| --- | --- |
-| Server does not respond | `doctor TARGET`; inspect the physical or hypervisor console. |
-| SSH was interrupted during update | Inspect `journalctl -u nixberry-update` on the server, then run `verify`. |
-| SSH host key changed | Independently verify the fingerprint; old keys are not removed automatically. |
-| Need to inspect disk use | `cleanup TARGET` previews findings without deleting. |
-| Need to remove a managed VM | Follow [protected reset](docs/vm.md#reset). |
+| Situation                         | Next step                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| Server does not respond           | `doctor TARGET`; inspect the physical or hypervisor console.                  |
+| SSH was interrupted during update | Inspect `journalctl -u nixberry-update` on the server, then run `verify`.     |
+| SSH host key changed              | Independently verify the fingerprint; old keys are not removed automatically. |
+| Need to inspect disk use          | `cleanup TARGET` previews findings without deleting.                          |
+| Need to remove a managed VM       | Follow [protected reset](docs/vm.md#reset).                                   |
 
 Disconnect a stuck interactive SSH session with **Enter, `~`, `.`**.
 Use `nixberry --help` and the [CLI reference](docs/cli.md) for commands and write
@@ -243,15 +244,15 @@ Load Bash completion with `source ./completion.bash`. Launcher and completion us
 exported `NIXBERRY_RECIPE`, otherwise their project directory. Invalid explicit
 paths fail without switching recipes.
 
-| Detailed guide | Purpose |
-| --- | --- |
-| [RPi recovery](docs/rpi-recovery.md) | Direct SSD preparation, SD installation and physical networking. |
-| [Backups](docs/backups.md) | Application coverage, storage, schedules and independent recovery. |
-| [VMs](docs/vm.md) · [VM networking](docs/vm-networking.md) | Hosts, deployment, adapters, SSH and removal. |
-| [Offline bundles](docs/offline.md) · [Encryption](docs/security.md) | Handoff and manual LUKS unlock. |
-| [Technical reference](docs/reference.md) | Configuration ownership, Nix outputs and system details. |
-| [Testing](docs/test-plan.md) · [Platform contract](docs/platform-consistency.md) | Checks, supported variants and evidence boundaries. |
-| [Messages](docs/messages.md) | Translation and output conventions for contributors. |
+| Detailed guide                                                                   | Purpose                                                            |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [RPi recovery](docs/rpi-recovery.md)                                             | Direct SSD preparation, SD installation and physical networking.   |
+| [Backups](docs/backups.md)                                                       | Application coverage, storage, schedules and independent recovery. |
+| [VMs](docs/vm.md) · [VM networking](docs/vm-networking.md)                       | Hosts, deployment, adapters, SSH and removal.                      |
+| [Offline bundles](docs/offline.md) · [Encryption](docs/security.md)              | Handoff and manual LUKS unlock.                                    |
+| [Technical reference](docs/reference.md)                                         | Configuration ownership, Nix outputs and system details.           |
+| [Testing](docs/test-plan.md) · [Platform contract](docs/platform-consistency.md) | Checks, supported variants and evidence boundaries.                |
+| [Messages](docs/messages.md)                                                     | Translation and output conventions for contributors.               |
 
 Author: Tomáš Mark. Source: [MIT license](LICENSE).
 Dependencies and external tools retain their own licenses.
