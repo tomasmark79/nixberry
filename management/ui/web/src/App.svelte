@@ -1074,10 +1074,20 @@
             <div class="card mb-4">
               <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <button class="btn {diffMode === 'recipe' ? 'primary' : ''}" onclick={() => (diffMode = "recipe")}>Recept vs. Běžící (diff)</button>
-                  <button class="btn {diffMode === 'generations' ? 'primary' : ''}" onclick={() => (diffMode = "generations")}>Generace (diffg)</button>
+                  <div class="inline-flex rounded-md border p-0.5 gap-0.5" style="background: var(--bg); border-color: var(--border);">
+                    <button
+                      class="btn {diffMode === 'recipe' ? 'primary' : 'ghost'}"
+                      style="padding: 3px 10px; border: none;"
+                      onclick={() => (diffMode = "recipe")}
+                    >Recept vs. běžící (diff)</button>
+                    <button
+                      class="btn {diffMode === 'generations' ? 'primary' : 'ghost'}"
+                      style="padding: 3px 10px; border: none;"
+                      onclick={() => (diffMode = "generations")}
+                    >Generace (diffg)</button>
+                  </div>
                   <button class="btn" disabled={!opAvailable(diffMode === "recipe" ? "diff" : "diffg")} onclick={() => runAction(diffMode === "recipe" ? "diff" : "diffg")}>
-                    Spustit {diffMode === "recipe" ? "diff --json" : "diffg --json"}
+                    Spustit {diffMode === "recipe" ? "diff" : "diffg"}
                   </button>
                 </div>
                 <div class="flex items-center gap-2">
@@ -1120,12 +1130,14 @@
                   </table>
                 {:else}
                   <div class="p-4 text-center text-xs" style="color: var(--text-muted);">
-                    {activeDiff.changed === false ? "Běžící systém přesně odpovídá receptu." : "Žádné položky pro zvolený filtr."}
+                    {activeDiff.changed === false
+                      ? (diffMode === "recipe" ? "Běžící systém přesně odpovídá receptu." : "Mezi porovnávanými generacemi nejsou žádné změny balíčků.")
+                      : "Žádné položky pro zvolený filtr."}
                   </div>
                 {/if}
               {:else}
                 <div class="text-xs" style="color: var(--text-muted);">
-                  Spusť <strong>diff --json</strong> nebo <strong>diffg --json</strong> pro zobrazení změn balíčků.
+                  Spusť <strong>diff</strong> nebo <strong>diffg</strong> pro zobrazení změn balíčků.
                 </div>
               {/if}
             </div>
@@ -1134,7 +1146,7 @@
               {@const uplan = targetData["update-plan"]}
               <div class="card">
                 <div class="flex items-center justify-between mb-2.5">
-                  <span class="font-semibold text-xs">Update plán (read-only · Phase 1)</span>
+                  <span class="font-semibold text-xs">Update plán (read-only)</span>
                   <button class="btn" onclick={() => copyCli(uplan.command)}>Copy as CLI</button>
                 </div>
                 <pre class="code-box">{JSON.stringify(uplan, null, 2)}</pre>
