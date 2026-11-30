@@ -954,12 +954,8 @@
               <button class="btn" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
               <button class="btn" disabled={!opAvailable("doctor")} onclick={() => { activeTab = "diagnostics"; runAction("doctor"); }}>Doctor</button>
               <button class="btn" disabled={!opAvailable("ssh")} onclick={() => openTerminal(selectedName, "ssh")}>SSH</button>
-              {#if isAbsent && canWebDeploy}
-                <button class="btn primary" onclick={openReproduceGate}>Nasadit VM (reproduce)</button>
-              {:else if isAbsent}
-                <button class="btn primary" onclick={() => (activeTab = "deployment")}>Postup nasazení</button>
-              {:else}
-                <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update Plan → Apply</button>
+              {#if isAbsent}
+                <button class="btn" onclick={() => (activeTab = "deployment")}>Postup nasazení</button>
               {/if}
             </div>
           </div>
