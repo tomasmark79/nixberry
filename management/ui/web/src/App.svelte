@@ -146,6 +146,11 @@
     }
   });
 
+  $effect(() => {
+    void paletteQuery;
+    paletteIndex = 0;
+  });
+
   // Toast
   let toastText = $state("");
   let toastTimer = null;
@@ -243,6 +248,23 @@
     };
   }
 
+  function clearTargetResults(target, keys) {
+    const cur = results[target];
+    if (!cur) return;
+    const next = { ...cur };
+    for (const k of keys) {
+      delete next[k];
+    }
+    results = { ...results, [target]: next };
+  }
+
+  function clearFinishedJobs() {
+    jobs = jobs.filter((j) => j.status === "running");
+    if (!jobs.some((j) => j.id === selectedJobId)) {
+      selectedJobId = jobs[0]?.id || null;
+    }
+  }
+
   function upsertJob(patch) {
     const idx = jobs.findIndex((j) => j.id === patch.id);
     if (idx === -1) {
@@ -283,12 +305,23 @@
 
   function upsertTerminalSession(patch) {
     const idx = terminalSessions.findIndex((s) => s.id === patch.id);
+    const prev = idx === -1 ? null : terminalSessions[idx];
     if (idx === -1) {
       terminalSessions = [patch, ...terminalSessions];
     } else {
       const next = [...terminalSessions];
       next[idx] = { ...next[idx], ...patch };
       terminalSessions = next;
+    }
+    const merged = idx === -1 ? patch : { ...prev, ...patch };
+    if (
+      prev?.status === "running" &&
+      merged.status === "exited" &&
+      merged.exitCode === 0 &&
+      merged.target &&
+      ["reproduce", "install", "unlock"].includes(merged.mode)
+    ) {
+      runAction("status", { openDrawer: false, targetOverride: merged.target });
     }
   }
 
@@ -462,6 +495,17 @@
               statusMap = { ...statusMap, [target]: detail.result[target] };
             } else {
               setTargetResult(target, action, detail.result);
+            }
+          }
+          if (detail.status === "ok") {
+            if (action === "update-apply") {
+              clearTargetResults(target, ["diff", "update-plan"]);
+              runAction("status", { openDrawer: false, targetOverride: target });
+            } else if (action === "reset-apply") {
+              clearTargetResults(target, ["verify", "probe", "doctor", "diff", "diffg", "plan", "reset-plan"]);
+              runAction("status", { openDrawer: false, targetOverride: target });
+            } else if (action === "reproduce-apply") {
+              runAction("status", { openDrawer: false, targetOverride: target });
             }
           }
         },
@@ -774,7 +818,7 @@
     exportOutputDir = outDir;
     openGate({
       title: `Offline bundle export: ${selectedName}`,
-      cliCommand: `nixberry export ${selectedName} --output ${outDir} --json`,
+      cliCommand: `nixberry export ${selectedName} --output ${shellQuote(outDir)} --json`,
       planAction: "export-plan",
       applyAction: "export-apply",
       extraBody: { output: outDir },
@@ -2062,6 +2106,7 @@
                   onclick={() => { drawerAutoFollow = true; if (drawerLogEl) drawerLogEl.scrollTop = drawerLogEl.scrollHeight; }}
                 >↓ Jump to end</button>
               {/if}
+              <button class="btn sm ghost" disabled={!jobs.some((j) => j.status !== "running")} onclick={clearFinishedJobs}>Clear finished</button>
               <button class="btn sm" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy CLI</button>
             </div>
           </div>

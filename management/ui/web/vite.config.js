@@ -6,7 +6,14 @@ export default defineConfig({
   plugins: [tailwindcss(), svelte()],
   build: {
     outDir: "dist",
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          xterm: ["@xterm/xterm", "@xterm/addon-fit"]
+        }
+      }
+    }
   },
   server: {
     host: "127.0.0.1",

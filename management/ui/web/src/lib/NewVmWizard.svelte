@@ -33,6 +33,7 @@
   let previewSeq = 0;
   let creating = $state(false);
   let debounceTimer = null;
+  let nameInputEl = $state(null);
 
   let backendHosts = $derived(options.hostsByBackend?.[backend] || []);
 
@@ -106,6 +107,7 @@
   $effect(() => {
     if (open) {
       loadOptions().then(schedulePreview);
+      queueMicrotask(() => nameInputEl?.focus());
     }
   });
 
@@ -175,6 +177,7 @@
                 <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-name">Target name (1–40 chars: a-z, 0-9, -)</label>
                 <input
                   id="wiz-name"
+                  bind:this={nameInputEl}
                   bind:value={name}
                   class="field w-full mono"
                 />

@@ -16,10 +16,14 @@
   } = $props();
 
   let typedTarget = $state("");
+  let confirmInputEl = $state(null);
 
   $effect(() => {
     if (open) {
       typedTarget = "";
+      if (destructive) {
+        queueMicrotask(() => confirmInputEl?.focus());
+      }
     }
   });
 
@@ -105,6 +109,7 @@
                 </label>
                 <input
                   id="gate-confirm-target"
+                  bind:this={confirmInputEl}
                   bind:value={typedTarget}
                   placeholder={targetName}
                   autocomplete="off"

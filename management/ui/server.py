@@ -1035,8 +1035,8 @@ def make_handler(runner: NixBerryRunner):
                 return {}
             raw = self.rfile.read(length)
             try:
-                data = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
+                data = strict_json_loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
                 raise ValueError("Request body must be valid JSON.") from None
             if not isinstance(data, dict):
                 raise ValueError("Request body must be a JSON object.")
