@@ -35,6 +35,10 @@ elif args == ["verify", "broucek", "--json"]:
     print("not valid json")
 elif args == ["probe", "broucek", "--json"]:
     print('{"value": NaN}')
+elif args[:1] == ["ssh"]:
+    print("PTY_READY", flush=True)
+    line = sys.stdin.readline().strip()
+    print(f"ECHO:{line}", flush=True)
 else:
     print(json.dumps({"args": args, "lang": lang}))
 """
@@ -345,6 +349,53 @@ class ServerChecks(unittest.TestCase):
                 self._req(path, method="POST", token=self.token, body=payload)
             self.assertEqual(ctx.exception.code, 400, f"Expected 400 for {path} with {payload!r}")
             ctx.exception.close()
+
+    def test_topology_and_pty_terminal_session_roundtrip(self):
+        root = Path(self.temp.name)
+        (root / "hosts.nix").write_text(
+            '{\n  musicbox-hyperv = { backend = "hyperv"; connection = { sshHost = "192.168.79.126"; windowsComputerName = "MUSICBOX"; switchName = "Default Switch"; }; };\n}\n'
+        )
+        with self._req("/api/topology", token=self.token) as resp:
+            topo = json.loads(resp.read())
+        self.assertEqual(topo["hosts"]["musicbox-hyperv"]["backend"], "hyperv")
+        self.assertEqual(topo["hosts"]["musicbox-hyperv"]["endpoint"], "192.168.79.126")
+
+        with self._req(
+            "/api/targets/broucek/terminal",
+            method="POST",
+            token=self.token,
+            body={"mode": "ssh", "cols": 90, "rows": 24},
+        ) as resp:
+            self.assertEqual(resp.status, 201)
+            session = json.loads(resp.read())
+        self.assertEqual(session["cmd"], "nixberry ssh broucek")
+
+        with self._req(
+            f"/api/terminals/{session['id']}/resize",
+            method="POST",
+            token=self.token,
+            body={"cols": 110, "rows": 30},
+        ) as resp:
+            self.assertEqual(resp.status, 204)
+
+        with self._req(
+            f"/api/terminals/{session['id']}/input",
+            method="POST",
+            token=self.token,
+            body={"data": "hello-pty\n"},
+        ) as resp:
+            self.assertEqual(resp.status, 204)
+
+        with self._req(f"/api/terminals/{session['id']}/events", token=self.token) as resp:
+            stream = resp.read().decode("utf-8")
+        import base64
+        decoded = ""
+        for line in stream.splitlines():
+            if line.startswith("data: ") and '"b64"' in line:
+                decoded += base64.b64decode(json.loads(line[6:])["b64"]).decode("utf-8", errors="replace")
+        self.assertIn("PTY_READY", decoded)
+        self.assertIn("ECHO:hello-pty", decoded)
+        self.assertIn("event: exit", stream)
 
 
 if __name__ == "__main__":

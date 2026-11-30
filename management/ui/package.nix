@@ -22,7 +22,7 @@ let
         ./web/src
       ];
     };
-    npmDepsHash = "sha256-4syisI5VkPKY3J4cm/wceEd+MUAXfu3z07HOyWxbK9Y=";
+    npmDepsHash = "sha256-PVL/eFsGS7lhXwNw6jLoj7nsz3TSoF81cM1xFKfwGA8=";
     installPhase = ''
       runHook preInstall
       mkdir -p "$out"

@@ -4161,3 +4161,15 @@ msgstr "maxAgeSeconds musí být celé číslo mezi 1 a 31536000."
 
 msgid "maxAgeSeconds requires backupAccess for backup-check."
 msgstr "maxAgeSeconds vyžaduje backupAccess pro backup-check."
+
+msgid "Address is only supported for unlock terminal sessions."
+msgstr "Adresa je podporována pouze pro terminálové relace odemčení (unlock)."
+
+msgid "Invalid unlock address."
+msgstr "Neplatná adresa pro odemčení."
+
+msgid "Terminal session is not running."
+msgstr "Terminálová relace neběží."
+
+msgid "Unsupported terminal mode."
+msgstr "Nepodporovaný režim terminálu."

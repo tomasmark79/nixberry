@@ -1,0 +1,366 @@
+<script>
+  import { extractInterfaces, platformLabel } from "./format.js";
+
+  let {
+    recipe = "",
+    hosts = {},
+    targets = {},
+    statusMap = {},
+    selectedTargetName = null,
+    onOpenDetail,
+    onRunAction,
+    onOpenTerminal,
+    onOpenWizard
+  } = $props();
+
+  let zoom = $state(1);
+  let hideEmptyHosts = $state(false);
+  let inspected = $state(null); // { kind: "host" | "target", id: string }
+
+  const NODE_W = 196;
+  const NODE_H = 68;
+  const COL_GAP = 24;
+
+  let layout = $derived.by(() => {
+    const targetEntries = Object.entries(targets)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, t]) => ({ name, ...t }));
+
+    const groups = [];
+    for (const [hostName, hostInfo] of Object.entries(hosts).sort(([a], [b]) => a.localeCompare(b))) {
+      const children = targetEntries.filter((t) => !t.offline && t.backend !== "rpi" && t.host === hostName);
+      if (hideEmptyHosts && children.length === 0) continue;
+      groups.push({
+        id: hostName,
+        kind: "host",
+        label: hostName,
+        sub: `${hostInfo.backend} · ${hostInfo.endpoint}`,
+        transport: hostInfo.transport || "ssh",
+        info: hostInfo,
+        children
+      });
+    }
+
+    const rpiChildren = targetEntries.filter((t) => t.backend === "rpi");
+    if (rpiChildren.length > 0) {
+      groups.push({
+        id: "__rpi__",
+        kind: "virtual",
+        label: "Raspberry Pi 5",
+        sub: "fyzický hardware · SSH",
+        transport: "ssh",
+        info: { backend: "rpi", transport: "ssh", endpoint: "LAN / direct" },
+        children: rpiChildren
+      });
+    }
+
+    const offlineChildren = targetEntries.filter((t) => t.offline);
+    if (offlineChildren.length > 0) {
+      groups.push({
+        id: "__offline__",
+        kind: "virtual",
+        label: "Offline / Direct SSH",
+        sub: "nespravovaný hypervizor",
+        transport: "ssh",
+        info: { backend: "offline", transport: "ssh", endpoint: "direct SSH" },
+        children: offlineChildren
+      });
+    }
+
+    // Compute X coordinates so every parent sits centered over its children.
+    let cursorX = 36;
+    const hostNodes = [];
+    const targetNodes = [];
+    const edges = [];
+
+    for (const g of groups) {
+      const spanCount = Math.max(1, g.children.length);
+      const groupWidth = spanCount * NODE_W + (spanCount - 1) * COL_GAP;
+      const hostX = cursorX + (groupWidth - NODE_W) / 2;
+      const hostY = 140;
+      hostNodes.push({ ...g, x: hostX, y: hostY });
+
+      g.children.forEach((child, idx) => {
+        const tx = cursorX + idx * (NODE_W + COL_GAP);
+        const ty = 276;
+        targetNodes.push({ ...child, x: tx, y: ty, parentId: g.id });
+        edges.push({
+          fromX: hostX + NODE_W / 2,
+          fromY: hostY + NODE_H,
+          toX: tx + NODE_W / 2,
+          toY: ty,
+          dashed: g.transport !== "local"
+        });
+      });
+
+      cursorX += groupWidth + 40;
+    }
+
+    const totalW = Math.max(760, cursorX + 16);
+    const controller = {
+      x: (totalW - 240) / 2,
+      y: 22,
+      w: 240,
+      h: 58
+    };
+
+    const topEdges = hostNodes.map((h) => ({
+      fromX: controller.x + controller.w / 2,
+      fromY: controller.y + controller.h,
+      toX: h.x + NODE_W / 2,
+      toY: h.y,
+      dashed: h.transport !== "local"
+    }));
+
+    return {
+      width: totalW,
+      height: targetNodes.length ? 390 : 250,
+      controller,
+      hostNodes,
+      targetNodes,
+      topEdges,
+      edges
+    };
+  });
+
+  function statusColor(name) {
+    const st = statusMap[name]?.state;
+    if (st === "running") return "var(--green)";
+    if (st === "error") return "var(--red)";
+    return "var(--text-dim)";
+  }
+
+  function curvePath(e) {
+    const midY = (e.fromY + e.toY) / 2;
+    return `M ${e.fromX} ${e.fromY} C ${e.fromX} ${midY}, ${e.toX} ${midY}, ${e.toX} ${e.toY}`;
+  }
+
+  let activeInspect = $derived.by(() => {
+    if (inspected) return inspected;
+    if (selectedTargetName && targets[selectedTargetName]) {
+      return { kind: "target", id: selectedTargetName };
+    }
+    return null;
+  });
+
+  let inspectedTarget = $derived(
+    activeInspect?.kind === "target" ? targets[activeInspect.id] || null : null
+  );
+  let inspectedHost = $derived(
+    activeInspect?.kind === "host" ? layout.hostNodes.find((h) => h.id === activeInspect.id) || null : null
+  );
+</script>
+
+<div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_340px] min-h-0 overflow-hidden">
+  <!-- Canvas -->
+  <div class="flex flex-col min-h-0 overflow-hidden" style="background: var(--bg);">
+    <div class="px-4 py-2.5 border-b flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-elev); border-color: var(--border);">
+      <div class="flex items-center gap-3 flex-wrap">
+        <span class="font-semibold text-xs">Topologie infrastruktury</span>
+        <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer" style="color: var(--text-muted);">
+          <input type="checkbox" bind:checked={hideEmptyHosts} />
+          <span>Skrýt prázdné hosty</span>
+        </label>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button class="btn ghost" style="padding: 3px 8px;" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
+        <span class="mono text-xs w-11 text-center" style="color: var(--text-muted);">{Math.round(zoom * 100)}%</span>
+        <button class="btn ghost" style="padding: 3px 8px;" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
+        <button class="btn" style="padding: 3px 8px;" onclick={() => (zoom = 1)}>Reset</button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-auto p-4">
+      <svg
+        width={layout.width * zoom}
+        height={layout.height * zoom}
+        viewBox="0 0 {layout.width} {layout.height}"
+        class="block mx-auto select-none"
+      >
+        <!-- Edges: Controller -> Hosts -->
+        {#each layout.topEdges as e}
+          <path
+            d={curvePath(e)}
+            fill="none"
+            stroke="var(--border-strong)"
+            stroke-width="1.5"
+            stroke-dasharray={e.dashed ? "5 4" : undefined}
+          />
+        {/each}
+
+        <!-- Edges: Hosts -> Targets -->
+        {#each layout.edges as e}
+          <path
+            d={curvePath(e)}
+            fill="none"
+            stroke="var(--border-strong)"
+            stroke-width="1.5"
+            stroke-dasharray={e.dashed ? "4 4" : undefined}
+          />
+        {/each}
+
+        <!-- Controller Node -->
+        <g transform="translate({layout.controller.x}, {layout.controller.y})">
+          <rect
+            width={layout.controller.w}
+            height={layout.controller.h}
+            rx="10"
+            fill="var(--bg-panel)"
+            stroke="var(--accent)"
+            stroke-width="1.5"
+          />
+          <text x="14" y="24" fill="var(--text)" font-size="13" font-weight="650">NixBerry Controller</text>
+          <text x="14" y="42" fill="var(--text-muted)" font-size="11" font-family="var(--mono)">
+            {Object.keys(hosts).length} hostů · {Object.keys(targets).length} cílů
+          </text>
+        </g>
+
+        <!-- Host Nodes -->
+        {#each layout.hostNodes as h}
+          {@const selected = activeInspect?.kind === "host" && activeInspect.id === h.id}
+          <g
+            transform="translate({h.x}, {h.y})"
+            class="cursor-pointer"
+            role="button"
+            tabindex="0"
+            onclick={() => (inspected = { kind: "host", id: h.id })}
+            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") inspected = { kind: "host", id: h.id }; }}
+          >
+            <rect
+              width={NODE_W}
+              height={NODE_H}
+              rx="8"
+              fill={selected ? "var(--bg-active)" : "var(--bg-elev)"}
+              stroke={selected ? "var(--accent)" : "var(--border-strong)"}
+              stroke-width={selected ? "2" : "1"}
+            />
+            <text x="12" y="24" fill="var(--text)" font-size="12.5" font-weight="600">{h.label}</text>
+            <text x="12" y="42" fill="var(--text-muted)" font-size="10.8" font-family="var(--mono)">
+              {h.sub.length > 26 ? h.sub.slice(0, 25) + "…" : h.sub}
+            </text>
+            <text x="12" y="57" fill="var(--text-dim)" font-size="10.5">
+              {h.transport} · {h.children.length} VM/uzlů
+            </text>
+          </g>
+        {/each}
+
+        <!-- Target Nodes -->
+        {#each layout.targetNodes as t}
+          {@const selected = activeInspect?.kind === "target" && activeInspect.id === t.name}
+          {@const st = statusMap[t.name]}
+          {@const encrypted = (t.security?.mode || "none") !== "none"}
+          <g
+            transform="translate({t.x}, {t.y})"
+            class="cursor-pointer"
+            role="button"
+            tabindex="0"
+            onclick={() => (inspected = { kind: "target", id: t.name })}
+            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") inspected = { kind: "target", id: t.name }; }}
+          >
+            <rect
+              width={NODE_W}
+              height={NODE_H}
+              rx="8"
+              fill={selected ? "var(--bg-active)" : "var(--bg-panel)"}
+              stroke={selected ? "var(--accent)" : "var(--border)"}
+              stroke-width={selected ? "2" : "1"}
+            />
+            <circle cx="16" cy="21" r="4.5" fill={statusColor(t.name)} />
+            <text x="27" y="25" fill="var(--text)" font-size="12.5" font-weight="600">
+              {t.name.length > 20 ? t.name.slice(0, 19) + "…" : t.name}
+            </text>
+            <text x="12" y="43" fill="var(--text-muted)" font-size="10.8" font-family="var(--mono)">
+              {st?.addresses?.[0] || st?.state || "—"}
+            </text>
+            <text x="12" y="58" fill="var(--accent-text)" font-size="10.5" font-family="var(--mono)">
+              {t.configuration || "default"}{encrypted ? " · LUKS" : ""}
+            </text>
+          </g>
+        {/each}
+      </svg>
+    </div>
+  </div>
+
+  <!-- Right Inspector -->
+  <aside class="border-l p-4 overflow-y-auto flex flex-col gap-3" style="background: var(--bg-elev); border-color: var(--border);">
+    {#if inspectedTarget}
+      {@const name = activeInspect.id}
+      {@const st = statusMap[name]}
+      <div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color: var(--text-dim);">Inspektor cíle</div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="m-0 text-base font-semibold">{name}</h2>
+          <span class="pill {st?.state === 'running' ? 'green' : (st?.state === 'error' ? 'red' : '')}">{st?.state || "unknown"}</span>
+          <span class="pill accent">{inspectedTarget.configuration || "default"}</span>
+        </div>
+        <div class="mono text-xs mt-1" style="color: var(--text-muted);">{platformLabel(inspectedTarget)}</div>
+      </div>
+
+      <div class="card flex flex-col gap-1.5 text-xs">
+        <div><span style="color: var(--text-dim);">Host:</span> <span class="mono">{inspectedTarget.host || "unmanaged"}</span></div>
+        <div><span style="color: var(--text-dim);">IP:</span> <span class="mono">{st?.addresses?.join(", ") || "—"}</span></div>
+        <div><span style="color: var(--text-dim);">Filesystem:</span> <span class="mono">{inspectedTarget.rootFilesystem || "ext4"}</span></div>
+        <div><span style="color: var(--text-dim);">Security:</span> <span class="mono">{inspectedTarget.security?.mode || "none"}</span></div>
+      </div>
+
+      <div class="card">
+        <div class="font-semibold text-xs mb-2">Síťová rozhraní</div>
+        {#each extractInterfaces(inspectedTarget) as nic}
+          <div class="text-xs py-1 border-b last:border-b-0" style="border-color: var(--border);">
+            <div class="flex justify-between">
+              <strong>{nic.name}</strong>
+              <span class="pill" style="padding: 0 6px; font-size: 10.5px;">{nic.mode}</span>
+            </div>
+            <div class="mono text-[11px] mt-0.5" style="color: var(--text-muted);">{nic.address} · {nic.mac}</div>
+          </div>
+        {/each}
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <button class="btn primary justify-center" onclick={() => onOpenDetail?.(name)}>Otevřít detail stroje</button>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button class="btn justify-center" onclick={() => onOpenTerminal?.(name, "ssh")}>SSH terminál</button>
+          <button class="btn justify-center" onclick={() => onRunAction?.(name, "status")}>Status</button>
+          <button class="btn justify-center" onclick={() => onRunAction?.(name, "doctor")}>Doctor</button>
+          <button class="btn justify-center" onclick={() => onRunAction?.(name, "verify")}>Verify</button>
+        </div>
+      </div>
+    {:else if inspectedHost}
+      <div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color: var(--text-dim);">Inspektor hostitele</div>
+        <h2 class="m-0 text-base font-semibold">{inspectedHost.label}</h2>
+        <div class="mono text-xs mt-1" style="color: var(--text-muted);">{inspectedHost.sub}</div>
+      </div>
+      <div class="card flex flex-col gap-1.5 text-xs">
+        <div><span style="color: var(--text-dim);">Backend:</span> <span class="mono">{inspectedHost.info.backend}</span></div>
+        <div><span style="color: var(--text-dim);">Transport:</span> <span class="mono">{inspectedHost.transport}</span></div>
+        <div><span style="color: var(--text-dim);">Endpoint:</span> <span class="mono">{inspectedHost.info.endpoint}</span></div>
+        {#if inspectedHost.info.network}
+          <div><span style="color: var(--text-dim);">Síť / Bridge:</span> <span class="mono">{inspectedHost.info.network}</span></div>
+        {/if}
+      </div>
+      {#if inspectedHost.children.length}
+        <div class="card">
+          <div class="font-semibold text-xs mb-2">Navázané cíle ({inspectedHost.children.length})</div>
+          {#each inspectedHost.children as child}
+            <button
+              class="w-full text-left px-2 py-1.5 rounded-md mb-1 border flex items-center justify-between cursor-pointer"
+              style="background: var(--bg); border-color: var(--border); color: var(--text);"
+              onclick={() => (inspected = { kind: "target", id: child.name })}
+            >
+              <span class="mono text-xs">{child.name}</span>
+              <span class="text-[11px]" style="color: var(--text-muted);">{statusMap[child.name]?.state || "—"}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+      {#if inspectedHost.kind === "host"}
+        <button class="btn primary justify-center" onclick={() => onOpenWizard?.()}>+ Nový VM (Wizard)</button>
+      {/if}
+    {:else}
+      <div class="text-xs" style="color: var(--text-muted);">
+        Klikni na libovolný hostitel nebo stroj v mapě topologie pro zobrazení detailů a rychlých akcí.
+      </div>
+    {/if}
+  </aside>
+</div>

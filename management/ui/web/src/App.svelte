@@ -1,8 +1,10 @@
 <script>
   import { onMount } from "svelte";
-  import { apiJson, streamJob } from "./lib/api.js";
+  import { apiJson, closeTerminal, streamJob } from "./lib/api.js";
   import GateModal from "./lib/GateModal.svelte";
   import NewVmWizard from "./lib/NewVmWizard.svelte";
+  import TerminalDrawer from "./lib/TerminalDrawer.svelte";
+  import TopologyView from "./lib/TopologyView.svelte";
   import {
     extractInterfaces,
     formatBytes,
@@ -12,7 +14,9 @@
     platformLabel
   } from "./lib/format.js";
 
-  let meta = $state({ recipe: "", version: "", phase: 1, readOnly: true });
+  let meta = $state({ recipe: "", version: "", phase: 3, readOnly: false });
+  let mainView = $state("fleet"); // "fleet" | "topology"
+  let topologyHosts = $state({});
   let targetsMap = $state({});
   let statusMap = $state({});
   let selectedName = $state(null);
@@ -43,9 +47,10 @@
   let independentBackupCheck = $state(true);
   let backupMaxAgeSeconds = $state("129600");
 
-  // Command & Log Drawer
+  // Command & Log Drawer + Embedded Terminal
   const DRAWER_HEIGHT_STORAGE_KEY = "nixberry_ui_drawer_height";
   let drawerOpen = $state(false);
+  let drawerMode = $state("logs"); // "logs" | "terminal"
   let drawerView = $state("stderr");
   let drawerHeight = $state(240);
   let drawerResizing = $state(false);
@@ -53,9 +58,13 @@
   let drawerLogEl = $state(null);
   let jobs = $state([]);
   let selectedJobId = $state(null);
+  let terminalSessions = $state([]);
+  let activeTerminalId = $state(null);
+  let unlockAddressInput = $state("");
+  let runningTerminalCount = $derived(terminalSessions.filter((s) => s.status === "running").length);
 
   $effect(() => {
-    if (!drawerOpen || !drawerLogEl || !drawerAutoFollow) return;
+    if (!drawerOpen || drawerMode !== "logs" || !drawerLogEl || !drawerAutoFollow) return;
     void [drawerView, activeJob?.id, activeJob?.stderr, activeJob?.stdout];
     queueMicrotask(() => {
       if (drawerLogEl && drawerAutoFollow) {
@@ -239,12 +248,14 @@
     loadingFleet = true;
     fleetError = "";
     try {
-      const [m, listRes] = await Promise.all([
+      const [m, listRes, topoRes] = await Promise.all([
         apiJson("/api/meta", { lang }),
-        apiJson("/api/targets", { lang })
+        apiJson("/api/targets", { lang }),
+        apiJson("/api/topology", { lang }).catch(() => ({ hosts: {} }))
       ]);
       meta = m;
       targetsMap = listRes.targets || {};
+      topologyHosts = topoRes.hosts || {};
       const names = Object.keys(targetsMap).sort();
       if (!selectedName || !targetsMap[selectedName]) {
         selectedName = names[0] || null;
@@ -257,6 +268,54 @@
       fleetError = err.message || String(err);
     } finally {
       loadingFleet = false;
+    }
+  }
+
+  function upsertTerminalSession(patch) {
+    const idx = terminalSessions.findIndex((s) => s.id === patch.id);
+    if (idx === -1) {
+      terminalSessions = [patch, ...terminalSessions];
+    } else {
+      const next = [...terminalSessions];
+      next[idx] = { ...next[idx], ...patch };
+      terminalSessions = next;
+    }
+  }
+
+  async function openTerminal(target, mode = "ssh", { address = "" } = {}) {
+    if (!target) return;
+    try {
+      const body = { mode };
+      if (address.trim()) {
+        body.address = address.trim();
+      }
+      const session = await apiJson(`/api/targets/${encodeURIComponent(target)}/terminal`, {
+        method: "POST",
+        lang,
+        body
+      });
+      upsertTerminalSession(session);
+      activeTerminalId = session.id;
+      drawerMode = "terminal";
+      if (drawerHeight < 320) {
+        drawerHeight = 320;
+      }
+      drawerOpen = true;
+    } catch (err) {
+      showToast(`Terminál (${mode}) selhal: ${err.message}`);
+    }
+  }
+
+  async function handleCloseTerminal(sessionId) {
+    try {
+      await closeTerminal(sessionId);
+    } catch {
+      // Session may already have ended
+    }
+    const next = terminalSessions.filter((s) => s.id !== sessionId);
+    terminalSessions = next;
+    if (activeTerminalId === sessionId) {
+      activeTerminalId = next[0]?.id || null;
     }
   }
 
@@ -367,7 +426,10 @@
       });
       upsertJob({ ...summary, stderr: "", stdout: "", result: null });
       selectedJobId = summary.id;
-      if (openDrawer) drawerOpen = true;
+      if (openDrawer) {
+        drawerMode = "logs";
+        drawerOpen = true;
+      }
 
       streamJob(summary.id, {
         onStderr: (line) => {
@@ -437,17 +499,22 @@
     const base = [];
     if (selectedName) {
       base.push(
-        { title: `Doctor diagnostika (${selectedName})`, cmd: `nixberry doctor ${selectedName} --json`, run: () => { activeTab = "diagnostics"; runAction("doctor"); } },
+        { title: `Otevřít SSH terminál (${selectedName})`, cmd: `nixberry ssh ${selectedName}`, run: () => openTerminal(selectedName, "ssh") },
+        { title: `Doctor diagnostika (${selectedName})`, cmd: `nixberry doctor ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "diagnostics"; runAction("doctor"); } },
         { title: `Verify proti receptu (${selectedName})`, cmd: `nixberry verify ${selectedName} --json`, run: () => runAction("verify") },
-        { title: `Diff proti receptu (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { activeTab = "updates"; diffMode = "recipe"; runAction("diff"); } },
-        { title: `Diff generací (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { activeTab = "updates"; diffMode = "generations"; runAction("diffg"); } },
-        { title: `Update plán (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { activeTab = "updates"; runAction("update-plan"); } },
+        { title: `Diff proti receptu (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "recipe"; runAction("diff"); } },
+        { title: `Diff generací (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "generations"; runAction("diffg"); } },
+        { title: `Update plán (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; runAction("update-plan"); } },
         { title: `Probe (${selectedName})`, cmd: `nixberry probe ${selectedName} --json`, run: () => runAction("probe") },
-        { title: `Cleanup náhled (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { activeTab = "diagnostics"; runAction("cleanup"); } },
-        { title: `Backup freshness (${selectedName})`, cmd: backupCheckCliCmd(), run: () => { activeTab = "backups"; runBackupCheck(); } }
+        { title: `Cleanup náhled (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "diagnostics"; runAction("cleanup"); } },
+        { title: `Backup freshness (${selectedName})`, cmd: backupCheckCliCmd(), run: () => { mainView = "fleet"; activeTab = "backups"; runBackupCheck(); } }
       );
     }
-    base.push({ title: "Obnovit stav celé flotily", cmd: "nixberry status --json", run: () => refreshFleetStatus() });
+    base.push(
+      { title: "Přepnout na Topologii infrastruktury", cmd: "GET /api/topology", run: () => (mainView = "topology") },
+      { title: "Přepnout na přehled Flotily", cmd: "Flotila", run: () => (mainView = "fleet") },
+      { title: "Obnovit stav celé flotily", cmd: "nixberry status --json", run: () => refreshFleetStatus() }
+    );
     for (const name of targetNames) {
       const t = targetsMap[name];
       base.push({
@@ -741,9 +808,21 @@
     <div class="flex items-center gap-2.5 font-semibold min-w-0">
       <div class="w-6 h-6 rounded-md grid place-items-center text-white mono font-bold" style="background: linear-gradient(135deg, #5b8cff, #a78bfa);">NB</div>
       <span>NixBerry</span>
-      <span class="pill accent mono">Phase 2 · Plan → Apply</span>
+      <span class="pill accent mono">Phase 3 · Mission Control</span>
+      <div class="inline-flex rounded-md border p-0.5 gap-0.5" style="background: var(--bg); border-color: var(--border);">
+        <button
+          class="btn {mainView === 'fleet' ? 'primary' : 'ghost'}"
+          style="padding: 2px 9px; font-size: 11.5px; border: none;"
+          onclick={() => (mainView = "fleet")}
+        >Flotila</button>
+        <button
+          class="btn {mainView === 'topology' ? 'primary' : 'ghost'}"
+          style="padding: 2px 9px; font-size: 11.5px; border: none;"
+          onclick={() => (mainView = "topology")}
+        >Topologie</button>
+      </div>
       {#if meta.recipe}
-        <span class="pill mono truncate max-w-[340px]" title={meta.recipe}>{meta.recipe}</span>
+        <span class="pill mono truncate max-w-[300px] hidden xl:inline-flex" title={meta.recipe}>{meta.recipe}</span>
       {/if}
     </div>
     <div class="flex items-center gap-2">
@@ -767,6 +846,19 @@
   </header>
 
   <!-- Workspace -->
+  {#if mainView === "topology"}
+    <TopologyView
+      recipe={meta.recipe}
+      hosts={topologyHosts}
+      targets={targetsMap}
+      {statusMap}
+      selectedTargetName={selectedName}
+      onOpenDetail={(name) => { mainView = "fleet"; selectTarget(name); }}
+      onRunAction={(name, action) => runAction(action, { targetOverride: name })}
+      onOpenTerminal={(name, mode) => openTerminal(name, mode)}
+      onOpenWizard={() => (wizardOpen = true)}
+    />
+  {:else}
   <div class="grid grid-cols-[280px_1fr] min-h-0 overflow-hidden">
     <!-- Fleet Sidebar -->
     <aside class="flex flex-col min-h-0 border-r" style="background: var(--bg-elev); border-color: var(--border);">
@@ -861,6 +953,7 @@
               <button class="btn" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
               <button class="btn" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
               <button class="btn" disabled={!opAvailable("doctor")} onclick={() => { activeTab = "diagnostics"; runAction("doctor"); }}>Doctor</button>
+              <button class="btn" disabled={!opAvailable("ssh")} onclick={() => openTerminal(selectedName, "ssh")}>SSH</button>
               {#if isAbsent && canWebDeploy}
                 <button class="btn primary" onclick={openReproduceGate}>Nasadit VM (reproduce)</button>
               {:else if isAbsent}
@@ -1229,16 +1322,30 @@
                         <code>prepare-image</code>{selectedTarget.offline ? " vyžaduje interaktivní LUKS heslo před exportem." : " i první odemčení při reproduce vyžadují interaktivní LUKS heslo v terminálu (hesla do prohlížeče nepřenášíme)."}
                       </div>
                     </div>
-                    <div class="flex gap-1.5">
+                    <div class="flex gap-1.5 flex-wrap">
                       <button class="btn" onclick={() => runAction("prepare-image-plan")}>prepare-image --dry-run</button>
-                      <button class="btn primary" onclick={() => copyCli(luksDeployScript)}>Copy příkazy do terminálu</button>
+                      <button class="btn primary" onclick={() => openTerminal(selectedName, "prepare-image")}>prepare-image (terminál)</button>
+                      <button class="btn" onclick={() => copyCli(luksDeployScript)}>Copy příkazy</button>
                     </div>
                   </div>
                   <pre class="code-box">{luksDeployScript}</pre>
                   {#if !selectedTarget.offline}
-                    <div class="text-[11.5px] mt-2" style="color: var(--text-muted);">
-                      Pokud po vytvoření VM chybí initrd IP adresa, odemkni a dokonči ručně:
-                      <code class="mono">nixberry unlock {selectedName} --address IP &amp;&amp; nixberry install {selectedName} --apply</code>
+                    <div class="flex items-center justify-between gap-2 flex-wrap mt-2.5 pt-2.5 border-t" style="border-color: var(--border);">
+                      <div class="text-[11.5px]" style="color: var(--text-muted);">
+                        Odemknout běžící initrd (volitelně s ruční IP adresou):
+                      </div>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <input
+                          bind:value={unlockAddressInput}
+                          placeholder="IP adresa (volitelné)"
+                          class="rounded-md px-2 py-1 text-xs border outline-none mono w-40"
+                          style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                        />
+                        <button
+                          class="btn"
+                          onclick={() => openTerminal(selectedName, "unlock", { address: unlockAddressInput })}
+                        >unlock (terminál)</button>
+                      </div>
                     </div>
                   {/if}
                 {:else if selectedTarget.offline}
@@ -1326,8 +1433,9 @@
       {/if}
     </main>
   </div>
+  {/if}
 
-  <!-- Bottom Command & Log Drawer -->
+  <!-- Bottom Command & Log Drawer + Embedded Terminal -->
   <section
     class="relative border-t flex flex-col {drawerResizing ? '' : 'transition-all'}"
     style="background: var(--bg-elev); border-color: var(--border); height: {drawerOpen ? `${drawerHeight}px` : '36px'};"
@@ -1345,27 +1453,55 @@
       ></div>
     </div>
     <div
-      class="h-9 min-h-[36px] px-3.5 flex items-center justify-between border-b cursor-pointer select-none"
+      class="h-9 min-h-[36px] px-3.5 flex items-center justify-between border-b cursor-pointer select-none gap-2"
       style="border-color: var(--border);"
       role="button"
       tabindex="0"
-      onclick={() => { drawerOpen = !drawerOpen; if (drawerOpen) drawerAutoFollow = true; }}
-      onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { drawerOpen = !drawerOpen; if (drawerOpen) drawerAutoFollow = true; } }}
+      onclick={() => { drawerOpen = !drawerOpen; if (drawerOpen && drawerMode === "logs") drawerAutoFollow = true; }}
+      onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { drawerOpen = !drawerOpen; if (drawerOpen && drawerMode === "logs") drawerAutoFollow = true; } }}
     >
       <div class="flex items-center gap-2.5 min-w-0">
-        <span class="font-semibold text-xs">Command &amp; Log Drawer</span>
-        <span class="mono text-xs truncate" style="color: var(--text-muted);">{activeJob?.cmd || "—"}</span>
-      </div>
-      <div class="flex items-center gap-2">
-        <span class="pill {activeJob?.status === 'running' ? 'accent' : (activeJob?.status === 'error' ? 'red' : 'green')}">
-          {activeJob?.status || "idle"}
+        <div
+          class="inline-flex rounded-md border p-0.5 gap-0.5 shrink-0"
+          style="background: var(--bg); border-color: var(--border);"
+          role="presentation"
+          onclick={(e) => e.stopPropagation()}
+        >
+          <button
+            class="btn {drawerMode === 'logs' ? 'primary' : 'ghost'}"
+            style="padding: 1px 8px; font-size: 11px; border: none;"
+            onclick={() => { drawerMode = "logs"; drawerOpen = true; drawerAutoFollow = true; }}
+          >Logy</button>
+          <button
+            class="btn {drawerMode === 'terminal' ? 'primary' : 'ghost'}"
+            style="padding: 1px 8px; font-size: 11px; border: none;"
+            onclick={() => { drawerMode = "terminal"; drawerOpen = true; if (drawerHeight < 320) drawerHeight = 320; }}
+          >
+            Terminál{#if runningTerminalCount > 0} ({runningTerminalCount}){/if}
+          </button>
+        </div>
+        <span class="mono text-xs truncate" style="color: var(--text-muted);">
+          {drawerMode === "terminal"
+            ? (terminalSessions.find((s) => s.id === activeTerminalId)?.cmd || "Lokální PTY terminál")
+            : (activeJob?.cmd || "—")}
         </span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        {#if drawerMode === "terminal"}
+          <span class="pill {runningTerminalCount > 0 ? 'green' : ''}">
+            {runningTerminalCount > 0 ? `${runningTerminalCount} aktivní` : "idle"}
+          </span>
+        {:else}
+          <span class="pill {activeJob?.status === 'running' ? 'accent' : (activeJob?.status === 'error' ? 'red' : 'green')}">
+            {activeJob?.status || "idle"}
+          </span>
+        {/if}
         <span style="color: var(--text-muted);">{drawerOpen ? "▼" : "▲"}</span>
       </div>
     </div>
 
-    {#if drawerOpen}
-      <div class="flex-1 grid grid-cols-[280px_1fr] min-h-0 overflow-hidden">
+    <div class="flex-1 min-h-0 overflow-hidden" style="display: {drawerOpen ? 'flex' : 'none'};">
+      <div class="flex-1 grid grid-cols-[280px_1fr] min-h-0 overflow-hidden" style="display: {drawerMode === 'logs' ? 'grid' : 'none'};">
         <div class="border-r overflow-y-auto p-1.5" style="border-color: var(--border);">
           {#each jobs as job}
             <button
@@ -1414,7 +1550,20 @@
           >{drawerView === "stderr" ? (activeJob?.stderr || "") : (activeJob?.stdout || "")}</pre>
         </div>
       </div>
-    {/if}
+
+      <div class="flex-1 min-h-0 overflow-hidden" style="display: {drawerMode === 'terminal' ? 'flex' : 'none'};">
+        <TerminalDrawer
+          sessions={terminalSessions}
+          activeSessionId={activeTerminalId}
+          {theme}
+          visible={drawerOpen && drawerMode === "terminal"}
+          onSelectSession={(id) => (activeTerminalId = id)}
+          onCloseSession={handleCloseTerminal}
+          onSessionUpdate={upsertTerminalSession}
+          onCopyCli={copyCli}
+        />
+      </div>
+    </div>
   </section>
 </div>
 

@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""Local on-demand Mission Control BFF for NixBerry (Phase 2: Plan -> Apply & Wizard)."""
+"""Local on-demand Mission Control BFF for NixBerry (Phase 3: Topology & Terminal)."""
 
 from __future__ import annotations
 
+import base64
 from datetime import datetime, timezone
+import fcntl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
 import json
 import mimetypes
 import os
 from pathlib import Path
+import pty
 import queue
 import re
 import secrets
 import shlex
+import signal
+import struct
 import subprocess
 import sys
+import termios
 import threading
 from urllib.parse import parse_qs, urlparse
 import webbrowser
@@ -73,6 +80,7 @@ PLAN_ACTION_FOR_WRITE: dict[str, str] = {
 }
 
 WRITE_ACTION_FOR_PLAN: dict[str, str] = {v: k for k, v in PLAN_ACTION_FOR_WRITE.items()}
+TERMINAL_MODES = ("ssh", "unlock", "prepare-image")
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 BACKUP_ACCESS_ACTIONS = {"backups", "backup-check"}
@@ -106,6 +114,50 @@ def valid_path_arg(value: object) -> bool:
     )
 
 
+def evaluate_hosts(recipe: Path) -> dict[str, dict]:
+    hosts_nix = recipe / "hosts.nix"
+    if not hosts_nix.is_file():
+        return {}
+    try:
+        evaluated = subprocess.run(
+            [
+                "nix", "eval", "--offline", "--impure", "--json",
+                "--option", "allow-import-from-derivation", "false",
+                "--file", str(hosts_nix),
+            ],
+            cwd=str(recipe),
+            text=True,
+            capture_output=True,
+            timeout=15,
+            check=False,
+        )
+        if evaluated.returncode == 0 and evaluated.stdout.strip():
+            hosts_data = strict_json_loads(evaluated.stdout)
+            if isinstance(hosts_data, dict):
+                return {k: v for k, v in hosts_data.items() if isinstance(v, dict)}
+    except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
+        pass
+    return {}
+
+
+def topology_hosts(recipe: Path) -> dict[str, dict]:
+    result: dict[str, dict] = {}
+    for host_name, cfg in sorted(evaluate_hosts(recipe).items()):
+        conn = cfg.get("connection") or {}
+        if not isinstance(conn, dict):
+            conn = {}
+        transport = conn.get("transport") or ("local" if conn.get("uri") == "qemu:///system" else "ssh")
+        result[host_name] = {
+            "backend": cfg.get("backend", "unknown"),
+            "transport": transport,
+            "endpoint": conn.get("sshHost") or conn.get("uri") or conn.get("hostName") or "local",
+            "hostName": conn.get("hostName") or conn.get("windowsComputerName") or host_name,
+            "platform": conn.get("hostPlatform") or ("windows" if cfg.get("backend") == "hyperv" else "linux"),
+            "network": conn.get("network") or conn.get("bridge") or conn.get("switchName") or "",
+        }
+    return result
+
+
 def discover_scaffold_options(recipe: Path) -> dict:
     """List local configurations and declared hypervisor hosts without network access."""
     configurations: list[str] = []
@@ -124,41 +176,41 @@ def discover_scaffold_options(recipe: Path) -> dict:
                 configurations.append(candidate)
 
     hosts_by_backend: dict[str, list[str]] = {backend: [] for backend in SCAFFOLD_BACKENDS}
-    hosts_nix = recipe / "hosts.nix"
-    if hosts_nix.is_file():
-        try:
-            evaluated = subprocess.run(
-                [
-                    "nix", "eval", "--offline", "--impure", "--json",
-                    "--option", "allow-import-from-derivation", "false",
-                    "--file", str(hosts_nix),
-                ],
-                cwd=str(recipe),
-                text=True,
-                capture_output=True,
-                timeout=15,
-                check=False,
-            )
-            if evaluated.returncode == 0 and evaluated.stdout.strip():
-                hosts_data = strict_json_loads(evaluated.stdout)
-                if isinstance(hosts_data, dict):
-                    for host_name, host_cfg in sorted(hosts_data.items()):
-                        if not isinstance(host_cfg, dict):
-                            continue
-                        backend = host_cfg.get("backend")
-                        if backend not in hosts_by_backend:
-                            continue
-                        if backend == "libvirt" and (host_cfg.get("connection") or {}).get("uri") != "qemu:///system":
-                            continue
-                        hosts_by_backend[backend].append(host_name)
-        except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
-            pass
+    for host_name, host_cfg in sorted(evaluate_hosts(recipe).items()):
+        backend = host_cfg.get("backend")
+        if backend not in hosts_by_backend:
+            continue
+        if backend == "libvirt" and (host_cfg.get("connection") or {}).get("uri") != "qemu:///system":
+            continue
+        hosts_by_backend[backend].append(host_name)
 
     return {
         "backends": list(SCAFFOLD_BACKENDS),
         "configurations": configurations or ["default"],
         "hostsByBackend": hosts_by_backend,
     }
+
+
+def build_terminal_args(mode: str, target: str, body: dict | None = None) -> list[str]:
+    payload = body or {}
+    unknown = set(payload) - {"mode", "address", "cols", "rows"}
+    if unknown:
+        raise ValueError(_("Unsupported parameters: {params}.").format(params=", ".join(sorted(unknown))))
+    if mode not in TERMINAL_MODES:
+        raise ValueError(_("Unsupported terminal mode."))
+    cli_args = [mode, target]
+    address = payload.get("address")
+    if address is not None and address != "":
+        if mode != "unlock":
+            raise ValueError(_("Address is only supported for unlock terminal sessions."))
+        if not isinstance(address, str):
+            raise ValueError(_("Invalid unlock address."))
+        try:
+            parsed_ip = str(ipaddress.ip_address(address.strip()))
+        except ValueError:
+            raise ValueError(_("Invalid unlock address.")) from None
+        cli_args.extend(["--address", parsed_ip])
+    return cli_args
 
 
 def build_scaffold_args(body: dict | None) -> tuple[list[str], bool]:
@@ -384,8 +436,127 @@ class Job:
             q.put(None)
 
 
+class TerminalSession:
+    """Interactive PTY session for nixberry ssh, unlock, or prepare-image."""
+
+    def __init__(self, session_id: str, mode: str, target: str, display_cmd: str, master_fd: int, proc: subprocess.Popen):
+        self.id = session_id
+        self.mode = mode
+        self.target = target
+        self.cmd = display_cmd
+        self._master_fd: int | None = master_fd
+        self._proc = proc
+        self.status = "running"
+        self.exit_code: int | None = None
+        self.started_at = datetime.now(timezone.utc).isoformat()
+        self.finished_at: str | None = None
+        self._lock = threading.RLock()
+        self._buffer: list[str] = []
+        self._buffer_bytes = 0
+        self._subscribers: list[queue.Queue[tuple[str, dict] | None]] = []
+
+    def summary(self) -> dict:
+        with self._lock:
+            return {
+                "id": self.id,
+                "mode": self.mode,
+                "target": self.target,
+                "cmd": self.cmd,
+                "status": self.status,
+                "exitCode": self.exit_code,
+                "startedAt": self.started_at,
+                "finishedAt": self.finished_at,
+            }
+
+    def subscribe(self) -> tuple[list[str], bool, queue.Queue[tuple[str, dict] | None]]:
+        q: queue.Queue[tuple[str, dict] | None] = queue.Queue()
+        with self._lock:
+            history = list(self._buffer)
+            done = self.status != "running"
+            if not done:
+                self._subscribers.append(q)
+        return history, done, q
+
+    def unsubscribe(self, q: queue.Queue[tuple[str, dict] | None]) -> None:
+        with self._lock:
+            if q in self._subscribers:
+                self._subscribers.remove(q)
+
+    def push_chunk(self, raw: bytes) -> None:
+        encoded = base64.b64encode(raw).decode("ascii")
+        with self._lock:
+            self._buffer.append(encoded)
+            self._buffer_bytes += len(raw)
+            while self._buffer_bytes > 131072 and len(self._buffer) > 1:
+                dropped = self._buffer.pop(0)
+                self._buffer_bytes -= (len(dropped) * 3) // 4
+            subs = list(self._subscribers)
+        for q in subs:
+            q.put(("data", {"b64": encoded}))
+
+    def write_input(self, text: str) -> None:
+        data = text.encode("utf-8")
+        with self._lock:
+            fd = self._master_fd
+            if fd is None or self.status != "running":
+                raise ValueError(_("Terminal session is not running."))
+        os.write(fd, data)
+
+    def resize(self, cols: int, rows: int) -> None:
+        c = max(20, min(400, cols))
+        r = max(5, min(120, rows))
+        with self._lock:
+            fd = self._master_fd
+            if fd is None or self.status != "running":
+                return
+            try:
+                fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", r, c, 0, 0))
+            except OSError:
+                pass
+
+    def finish(self, exit_code: int) -> None:
+        with self._lock:
+            if self._master_fd is not None:
+                try:
+                    os.close(self._master_fd)
+                except OSError:
+                    pass
+                self._master_fd = None
+            self.exit_code = exit_code
+            self.status = "exited"
+            self.finished_at = datetime.now(timezone.utc).isoformat()
+            payload = self.summary()
+            subs = list(self._subscribers)
+            self._subscribers.clear()
+        for q in subs:
+            q.put(("exit", payload))
+            q.put(None)
+
+    def close(self) -> None:
+        with self._lock:
+            running = self.status == "running"
+            pid = self._proc.pid
+            fd = self._master_fd
+        if running:
+            try:
+                os.killpg(pid, signal.SIGHUP)
+            except OSError:
+                try:
+                    self._proc.terminate()
+                except OSError:
+                    pass
+        if fd is not None:
+            with self._lock:
+                if self._master_fd == fd:
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                    self._master_fd = None
+
+
 class NixBerryRunner:
-    """Executes local nixberry CLI commands and tracks read-only jobs."""
+    """Executes local nixberry CLI commands and tracks jobs and PTY sessions."""
 
     def __init__(self, recipe: Path, cli_bin: list[str], *, dist_dir: Path, token: str):
         self.recipe = recipe.resolve()
@@ -395,6 +566,9 @@ class NixBerryRunner:
         self._jobs: dict[str, Job] = {}
         self._job_order: list[str] = []
         self._counter = 0
+        self._terminals: dict[str, TerminalSession] = {}
+        self._terminal_order: list[str] = []
+        self._terminal_counter = 0
         self._lock = threading.RLock()
 
     def env(self, lang: str) -> dict[str, str]:
@@ -513,6 +687,89 @@ class NixBerryRunner:
         with self._lock:
             return [self._jobs[jid].summary() for jid in self._job_order if jid in self._jobs]
 
+    def start_terminal(
+        self,
+        mode: str,
+        target: str,
+        cli_args: list[str],
+        *,
+        lang: str = "en",
+        cols: int = 100,
+        rows: int = 28,
+    ) -> TerminalSession:
+        display_cmd = "nixberry " + " ".join(shlex.quote(a) for a in cli_args)
+        master_fd, slave_fd = pty.openpty()
+        try:
+            fcntl.ioctl(
+                slave_fd,
+                termios.TIOCSWINSZ,
+                struct.pack("HHHH", max(5, min(120, rows)), max(20, min(400, cols)), 0, 0),
+            )
+        except OSError:
+            pass
+        env = self.env(lang)
+        env.pop("NO_COLOR", None)
+        env["TERM"] = "xterm-256color"
+        try:
+            proc = subprocess.Popen(
+                [*self.cli_bin, *cli_args],
+                cwd=str(self.recipe),
+                env=env,
+                stdin=slave_fd,
+                stdout=slave_fd,
+                stderr=slave_fd,
+                start_new_session=True,
+                close_fds=True,
+            )
+        except OSError:
+            os.close(master_fd)
+            os.close(slave_fd)
+            raise
+        os.close(slave_fd)
+
+        with self._lock:
+            self._terminal_counter += 1
+            session_id = f"term-{self._terminal_counter}"
+            session = TerminalSession(session_id, mode, target, display_cmd, master_fd, proc)
+            self._terminals[session_id] = session
+            self._terminal_order.insert(0, session_id)
+            if len(self._terminal_order) > 20:
+                stale_id = self._terminal_order.pop()
+                stale = self._terminals.pop(stale_id, None)
+                if stale:
+                    stale.close()
+
+        def reader() -> None:
+            try:
+                while True:
+                    try:
+                        chunk = os.read(master_fd, 4096)
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    session.push_chunk(chunk)
+            finally:
+                exit_code = proc.wait()
+                session.finish(exit_code)
+
+        threading.Thread(target=reader, daemon=True).start()
+        return session
+
+    def get_terminal(self, session_id: str) -> TerminalSession | None:
+        with self._lock:
+            return self._terminals.get(session_id)
+
+    def list_terminals(self) -> list[dict]:
+        with self._lock:
+            return [self._terminals[tid].summary() for tid in self._terminal_order if tid in self._terminals]
+
+    def close_all_terminals(self) -> None:
+        with self._lock:
+            sessions = list(self._terminals.values())
+        for session in sessions:
+            session.close()
+
 
 def make_handler(runner: NixBerryRunner):
     class Handler(BaseHTTPRequestHandler):
@@ -606,11 +863,32 @@ def make_handler(runner: NixBerryRunner):
                 self._send_json(200, {
                     "recipe": str(runner.recipe),
                     "version": version,
-                    "phase": 2,
+                    "phase": 3,
                     "readOnly": False,
                     "actions": sorted(READ_ONLY_ACTIONS.keys()),
                     "writeActions": sorted(WRITE_ACTIONS.keys()),
+                    "terminalModes": list(TERMINAL_MODES),
                 })
+                return
+
+            if parsed.path == "/api/topology":
+                self._send_json(200, {
+                    "recipe": str(runner.recipe),
+                    "hosts": topology_hosts(runner.recipe),
+                })
+                return
+
+            if parsed.path == "/api/terminals":
+                self._send_json(200, {"terminals": runner.list_terminals()})
+                return
+
+            m_term_events = re.fullmatch(r"/api/terminals/(term-\d+)/events", parsed.path)
+            if m_term_events:
+                session = runner.get_terminal(m_term_events.group(1))
+                if session is None:
+                    self._send_json(404, {"error": "Terminal session not found."})
+                    return
+                self._stream_terminal_sse(session)
                 return
 
             if parsed.path == "/api/scaffold/options":
@@ -777,7 +1055,129 @@ def make_handler(runner: NixBerryRunner):
                 self._send_json(202, job.summary())
                 return
 
+            m_term_start = re.fullmatch(r"/api/targets/([^/]+)/terminal", parsed.path)
+            if m_term_start:
+                name = m_term_start.group(1)
+                if not valid_target_name(name):
+                    self._send_json(400, {"error": "Invalid target name."})
+                    return
+                try:
+                    body = self._read_json_body()
+                    mode = body.get("mode", "ssh")
+                    cli_args = build_terminal_args(mode, name, body)
+                    cols = int(body.get("cols", 100))
+                    rows = int(body.get("rows", 28))
+                except (ValueError, TypeError) as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                try:
+                    session = runner.start_terminal(mode, name, cli_args, lang=lang, cols=cols, rows=rows)
+                except OSError as exc:
+                    self._send_json(500, {"error": str(exc)})
+                    return
+                self._send_json(201, session.summary())
+                return
+
+            m_term_in = re.fullmatch(r"/api/terminals/(term-\d+)/input", parsed.path)
+            if m_term_in:
+                session = runner.get_terminal(m_term_in.group(1))
+                if session is None:
+                    self._send_json(404, {"error": "Terminal session not found."})
+                    return
+                try:
+                    body = self._read_json_body(limit=65536)
+                    data = body.get("data")
+                    if not isinstance(data, str):
+                        raise ValueError("Input data must be a string.")
+                    session.write_input(data)
+                except (ValueError, OSError) as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+
+            m_term_resize = re.fullmatch(r"/api/terminals/(term-\d+)/resize", parsed.path)
+            if m_term_resize:
+                session = runner.get_terminal(m_term_resize.group(1))
+                if session is None:
+                    self._send_json(404, {"error": "Terminal session not found."})
+                    return
+                try:
+                    body = self._read_json_body()
+                    session.resize(int(body.get("cols", 100)), int(body.get("rows", 28)))
+                except (ValueError, TypeError) as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+
             self._send_json(404, {"error": "Not found."})
+
+        def do_DELETE(self) -> None:
+            if not self._valid_host():
+                self._send_text(403, "Forbidden host.")
+                return
+            if not self._authorized():
+                self._send_text(401, "Unauthorized.")
+                return
+            parsed = urlparse(self.path)
+            m_term = re.fullmatch(r"/api/terminals/(term-\d+)", parsed.path)
+            if m_term:
+                session = runner.get_terminal(m_term.group(1))
+                if session is None:
+                    self._send_json(404, {"error": "Terminal session not found."})
+                    return
+                session.close()
+                self._send_json(200, {"closed": True, "id": session.id})
+                return
+            self._send_json(404, {"error": "Not found."})
+
+        def _stream_terminal_sse(self, session: TerminalSession) -> None:
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
+
+            def write_event(event_type: str, payload: dict) -> bool:
+                chunk = f"event: {event_type}\ndata: {json.dumps(payload, ensure_ascii=False, allow_nan=False)}\n\n".encode("utf-8")
+                try:
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+                    return True
+                except OSError:
+                    return False
+
+            history, done, q = session.subscribe()
+            try:
+                for b64_chunk in history:
+                    if not write_event("data", {"b64": b64_chunk}):
+                        return
+                if done:
+                    write_event("exit", session.summary())
+                    return
+                while True:
+                    try:
+                        item = q.get(timeout=15)
+                    except queue.Empty:
+                        try:
+                            self.wfile.write(b": keepalive\n\n")
+                            self.wfile.flush()
+                        except OSError:
+                            return
+                        continue
+                    if item is None:
+                        return
+                    ev_type, ev_payload = item
+                    if not write_event(ev_type, ev_payload):
+                        return
+            finally:
+                session.unsubscribe(q)
 
         def _stream_job_sse(self, job: Job) -> None:
             self.close_connection = True
@@ -905,6 +1305,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         info(_("Shutting down."))
     finally:
+        runner.close_all_terminals()
         server.server_close()
     return 0
 
