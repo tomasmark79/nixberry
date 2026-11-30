@@ -15,7 +15,38 @@
 NixBerry builds and manages NixOS systems on **Raspberry Pi 5**, **QEMU/KVM
 (libvirt), Hyper-V, Proxmox VE, VirtualBox and VMware Workstation**. A local
 machine declaration selects its configuration, hardware, network and resources.
-The same locked recipe supplies updates and installation media.
+The same locked recipe supplies updates, installation media and an on-demand
+local [web UI](#web-ui).
+
+<a id="web-ui"></a>
+
+## Web UI
+
+NixBerry includes a local, on-demand web interface alongside the CLI:
+
+```sh
+nixberry ui
+```
+
+It binds only to `127.0.0.1` on a free TCP port (or `--port PORT`) with a
+per-session token in the URL, opens in the browser unless `--no-open` is passed
+and exits cleanly without running a background daemon.
+
+![NixBerry web UI showing infrastructure topology, target inspector and integrated SSH terminal](assets/nixberry-ui.png)
+
+- **Fleet and topology views**: browse declared hypervisors, Raspberry Pi 5
+  boards and offline/direct-SSH targets, inspect live status and network
+  interfaces, or jump to targets and actions with `Ctrl+K`.
+- **Read-only inspection**: run `status`, `show`, `probe`, `doctor`, `verify`,
+  `cleanup`, `diff`, `diffg`, `backups`, `snapshots` and `backup-check` without
+  modifying targets.
+- **Plan → Apply workflows and VM wizard**: review plans before applying
+  `update`, `reproduce`, `backup`, `snapshot`, `export` or `reset` (with
+  explicit target confirmation for resets), and scaffold new VM declarations
+  with `+ New VM`.
+- **Integrated PTY terminal**: run interactive `ssh`, `unlock`, `prepare-image`,
+  `reproduce` and `install` sessions directly in the browser, with `EN`/`CS`
+  language switching.
 
 ## Management computer
 
