@@ -397,6 +397,13 @@ class ServerChecks(unittest.TestCase):
         self.assertIn("ECHO:hello-pty", decoded)
         self.assertIn("event: exit", stream)
 
+        self.assertEqual(ui_server.build_terminal_args("reproduce", "vm-demo-new"), ["reproduce", "vm-demo-new", "--apply"])
+        self.assertEqual(ui_server.build_terminal_args("install", "vm-demo-new"), ["install", "vm-demo-new", "--apply"])
+        self.assertEqual(
+            ui_server.build_terminal_args("unlock", "vm-demo-new", {"address": "192.168.1.50"}),
+            ["unlock", "vm-demo-new", "--address", "192.168.1.50"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

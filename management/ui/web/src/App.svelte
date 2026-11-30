@@ -1395,47 +1395,105 @@
             </div>
 
           {:else if activeTab === "deployment"}
-            {#if isAbsent || luksNeedsGuide}
+            {#if isAbsent || isEncrypted}
               <div
                 class="card mb-4"
                 style="border-color: {isEncrypted ? 'var(--amber-border)' : 'var(--accent-border)'}; background: {isEncrypted ? 'var(--amber-soft)' : 'var(--accent-soft)'};"
               >
                 {#if isEncrypted}
-                  <div class="flex items-start justify-between gap-3 flex-wrap mb-2.5">
+                  <div class="flex items-start justify-between gap-3 flex-wrap mb-3">
                     <div>
                       <div class="font-semibold text-xs">
-                        Encrypted VM ({selectedTarget.security?.mode?.toUpperCase()}){selectedTarget.offline ? " · offline" : ""} — interactive terminal preparation
+                        Encrypted VM ({selectedTarget.security?.mode?.toUpperCase()}){selectedTarget.offline ? " · offline" : ""} — interactive deployment workflow
                       </div>
                       <div class="text-xs mt-1" style="color: var(--text-muted);">
-                        <code>prepare-image</code>{selectedTarget.offline ? " requires an interactive LUKS passphrase before export." : " and the initial unlock during reproduce require an interactive LUKS passphrase in the terminal (passphrases are never logged)."}
+                        Interactive LUKS steps run in the local <code>127.0.0.1</code> PTY terminal (passphrases are never logged).
                       </div>
                     </div>
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <button class="btn" onclick={() => runAction("prepare-image-plan")}>prepare-image --dry-run</button>
-                      <button class="btn primary" onclick={() => openTerminal(selectedName, "prepare-image")}>prepare-image (terminal)</button>
-                      <button class="btn" onclick={() => copyCli(luksDeployScript)}>Copy commands</button>
-                    </div>
+                    <button class="btn" onclick={() => copyCli(luksDeployScript)}>Copy CLI</button>
                   </div>
-                  <pre class="code-box">{luksDeployScript}</pre>
-                  {#if !selectedTarget.offline}
-                    <div class="flex items-center justify-between gap-2 flex-wrap mt-2.5 pt-2.5 border-t" style="border-color: var(--border);">
-                      <div class="text-[11.5px]" style="color: var(--text-muted);">
-                        Unlock running initrd (optional manual IP address):
+
+                  <div class="flex flex-col gap-2">
+                    <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="pill accent mono">1</span>
+                        <div class="min-w-0">
+                          <div class="text-xs font-semibold">Prepare encrypted image</div>
+                          <div class="text-[11.5px]" style="color: var(--text-muted);">Builds the LUKS disk locally and prompts for a passphrase.</div>
+                        </div>
                       </div>
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <input
-                          bind:value={unlockAddressInput}
-                          placeholder="IP address (optional)"
-                          aria-label="IP address for unlock"
-                          class="field mono w-44"
-                        />
-                        <button
-                          class="btn"
-                          onclick={() => openTerminal(selectedName, "unlock", { address: unlockAddressInput })}
-                        >unlock (terminal)</button>
+                        <button class="btn" onclick={() => runAction("prepare-image-plan")}>Dry-run</button>
+                        <button class="btn" onclick={() => openTerminal(selectedName, "prepare-image")}>Prepare image (terminal)</button>
                       </div>
                     </div>
-                  {/if}
+
+                    {#if selectedTarget.offline}
+                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="pill accent mono">2</span>
+                          <div class="min-w-0">
+                            <div class="text-xs font-semibold">Export offline bundle</div>
+                            <div class="text-[11.5px]" style="color: var(--text-muted);">Packages the prepared encrypted media, manifest, and frozen recipe.</div>
+                          </div>
+                        </div>
+                        <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export bundle…</button>
+                      </div>
+                    {:else}
+                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="pill accent mono">2</span>
+                          <div class="min-w-0">
+                            <div class="text-xs font-semibold">Pre-flight hypervisor check</div>
+                            <div class="text-[11.5px]" style="color: var(--text-muted);">Verifies hypervisor storage, network, and prepared <code>encryption.json</code>.</div>
+                          </div>
+                        </div>
+                        <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Load plan</button>
+                      </div>
+
+                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="pill accent mono">3</span>
+                          <div class="min-w-0">
+                            <div class="text-xs font-semibold">Deploy VM (reproduce --apply)</div>
+                            <div class="text-[11.5px]" style="color: var(--text-muted);">Creates the VM, transfers/imports the encrypted disk, and boots it in the terminal.</div>
+                          </div>
+                        </div>
+                        <button class="btn primary" disabled={!opAvailable("reproduce")} onclick={() => openTerminal(selectedName, "reproduce")}>Deploy VM (terminal)</button>
+                      </div>
+
+                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="pill accent mono">4</span>
+                          <div class="min-w-0">
+                            <div class="text-xs font-semibold">Unlock &amp; finish (if waiting for passphrase)</div>
+                            <div class="text-[11.5px]" style="color: var(--text-muted);">Unlocks initrd (with optional manual IP) and finishes installation.</div>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <input
+                            bind:value={unlockAddressInput}
+                            placeholder="IP address (optional)"
+                            aria-label="IP address for unlock"
+                            class="field mono w-44"
+                          />
+                          <button class="btn" onclick={() => openTerminal(selectedName, "unlock", { address: unlockAddressInput })}>Unlock (terminal)</button>
+                          <button class="btn" onclick={() => openTerminal(selectedName, "install")}>Install (terminal)</button>
+                        </div>
+                      </div>
+
+                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="pill accent mono">5</span>
+                          <div class="min-w-0">
+                            <div class="text-xs font-semibold">Verify live target</div>
+                            <div class="text-[11.5px]" style="color: var(--text-muted);">Confirms SSH identity and running system match the recipe.</div>
+                          </div>
+                        </div>
+                        <button class="btn" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
+                      </div>
+                    {/if}
+                  </div>
                 {:else if selectedTarget.offline}
                   <div class="flex items-center justify-between gap-3 flex-wrap">
                     <div>

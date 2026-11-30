@@ -80,7 +80,7 @@ PLAN_ACTION_FOR_WRITE: dict[str, str] = {
 }
 
 WRITE_ACTION_FOR_PLAN: dict[str, str] = {v: k for k, v in PLAN_ACTION_FOR_WRITE.items()}
-TERMINAL_MODES = ("ssh", "unlock", "prepare-image")
+TERMINAL_MODES = ("ssh", "unlock", "prepare-image", "reproduce", "install")
 
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 BACKUP_ACCESS_ACTIONS = {"backups", "backup-check"}
@@ -199,6 +199,8 @@ def build_terminal_args(mode: str, target: str, body: dict | None = None) -> lis
     if mode not in TERMINAL_MODES:
         raise ValueError(_("Unsupported terminal mode."))
     cli_args = [mode, target]
+    if mode in ("reproduce", "install"):
+        cli_args.append("--apply")
     address = payload.get("address")
     if address is not None and address != "":
         if mode != "unlock":
