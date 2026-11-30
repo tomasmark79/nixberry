@@ -5,6 +5,7 @@
   import NewVmWizard from "./lib/NewVmWizard.svelte";
   import TerminalDrawer from "./lib/TerminalDrawer.svelte";
   import TopologyView from "./lib/TopologyView.svelte";
+  import WorkflowChecklist from "./lib/WorkflowChecklist.svelte";
   import {
     extractInterfaces,
     formatBytes,
@@ -62,6 +63,9 @@
   let terminalSessions = $state([]);
   let activeTerminalId = $state(null);
   let unlockAddressInput = $state("");
+  let rpiAddressInput = $state("");
+  let rpiLocalDiskInput = $state("");
+  let rpiEraseExisting = $state(false);
   let runningTerminalCount = $derived(terminalSessions.filter((s) => s.status === "running").length);
 
   $effect(() => {
@@ -288,12 +292,18 @@
     }
   }
 
-  async function openTerminal(target, mode = "ssh", { address = "" } = {}) {
+  async function openTerminal(target, mode = "ssh", { address = "", localDisk = "", eraseExisting = false } = {}) {
     if (!target) return;
     try {
       const body = { mode };
       if (address.trim()) {
         body.address = address.trim();
+      }
+      if (localDisk.trim()) {
+        body.localDisk = localDisk.trim();
+      }
+      if (eraseExisting) {
+        body.eraseExisting = true;
       }
       const session = await apiJson(`/api/targets/${encodeURIComponent(target)}/terminal`, {
         method: "POST",
@@ -467,6 +477,11 @@
   async function selectTarget(name) {
     selectedName = name;
     targetDetail = null;
+    unlockAddressInput = "";
+    rpiAddressInput = "";
+    rpiLocalDiskInput = "";
+    rpiEraseExisting = false;
+    exportOutputDir = "";
     await loadTargetDetail(name);
   }
 
@@ -824,6 +839,500 @@
       activeTab = "deployment";
     }
   }
+
+  function latestOkStartedAt(target, actions = []) {
+    if (!target || !actions.length) return "";
+    for (const j of jobs) {
+      if (j.target === target && actions.includes(j.action) && j.status === "ok" && j.startedAt) {
+        return j.startedAt;
+      }
+    }
+    return "";
+  }
+
+  function stepStatus(target, { actions = [], terminalModes = [], after = "" } = {}) {
+    if (!target) return "pending";
+    const candidates = [];
+    if (actions.length) {
+      for (const j of jobs) {
+        if (j.target === target && actions.includes(j.action)) {
+          if (after && (j.startedAt || "") <= after) continue;
+          candidates.push({
+            startedAt: j.startedAt || "",
+            status: j.status === "running" ? "running" : (j.status === "ok" ? "ok" : "error")
+          });
+          break;
+        }
+      }
+    }
+    if (terminalModes.length) {
+      for (const s of terminalSessions) {
+        if (s.target === target && terminalModes.includes(s.mode)) {
+          if (after && (s.startedAt || "") <= after) continue;
+          candidates.push({
+            startedAt: s.startedAt || "",
+            status: s.status === "running" ? "running" : (s.exitCode === 0 ? "ok" : "error")
+          });
+          break;
+        }
+      }
+    }
+    if (!candidates.length) return "pending";
+    if (candidates.some((c) => c.status === "running")) return "running";
+    candidates.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    return candidates[0].status;
+  }
+
+  let updateWorkflow = $derived.by(() => {
+    if (!selectedName || !selectedTarget) return null;
+    const name = selectedName;
+    const lastUpdateAt = latestOkStartedAt(name, ["update-apply"]);
+    return {
+      title: "Safe System Update Workflow",
+      subtitle: "Inspect changes against the recipe, check host health, apply update, then verify.",
+      tone: "neutral",
+      compact: true,
+      cliScript: [
+        `nixberry diff ${name}`,
+        `nixberry doctor ${name}`,
+        `nixberry update ${name} --apply`,
+        `nixberry verify ${name}`,
+        `nixberry diffg ${name}`
+      ].join(" && \\\n"),
+      steps: [
+        {
+          id: "upd-diff",
+          title: "Inspect changes",
+          detail: "Recipe vs. running",
+          status: stepStatus(name, { actions: ["diff"] }),
+          actions: [
+            {
+              label: "Run diff",
+              disabled: !opAvailable("diff"),
+              onClick: () => { diffMode = "recipe"; runAction("diff"); }
+            }
+          ]
+        },
+        {
+          id: "upd-pre-doctor",
+          title: "Pre-update health",
+          detail: "Identity, disks & services",
+          status: stepStatus(name, { actions: ["doctor"] }),
+          actions: [
+            {
+              label: "Run doctor",
+              disabled: !opAvailable("doctor"),
+              onClick: () => { activeTab = "diagnostics"; runAction("doctor"); }
+            }
+          ]
+        },
+        {
+          id: "upd-apply",
+          title: "Apply update",
+          detail: "Plan → confirm → activate",
+          status: stepStatus(name, { actions: ["update-apply"] }),
+          actions: [
+            {
+              label: "Update…",
+              primary: true,
+              disabled: !opAvailable("update"),
+              onClick: openUpdateGate
+            }
+          ]
+        },
+        {
+          id: "upd-post",
+          title: "Post-update check",
+          detail: "Verify & generation diff",
+          status: lastUpdateAt ? stepStatus(name, { actions: ["verify", "diffg"], after: lastUpdateAt }) : "pending",
+          actions: [
+            {
+              label: "Verify",
+              disabled: !opAvailable("verify"),
+              onClick: () => runAction("verify")
+            },
+            {
+              label: "Run diffg",
+              disabled: !opAvailable("diffg"),
+              onClick: () => { diffMode = "generations"; runAction("diffg"); }
+            }
+          ]
+        }
+      ]
+    };
+  });
+
+  let deploymentWorkflow = $derived.by(() => {
+    if (!selectedName || !selectedTarget) return null;
+    const name = selectedName;
+    const isRpi = selectedTarget.backend === "rpi";
+    const isOffline = Boolean(selectedTarget.offline);
+
+    // Scenario 4: Raspberry Pi 5 (standard or LUKS)
+    if (isRpi) {
+      const rpiExtraFlags = [
+        rpiAddressInput.trim() ? `--address ${shellQuote(rpiAddressInput.trim())}` : "",
+        rpiLocalDiskInput.trim() ? `--local-disk ${shellQuote(rpiLocalDiskInput.trim())}` : "",
+        rpiEraseExisting ? "--erase-existing" : ""
+      ].filter(Boolean).join(" ");
+      const rpiPlanCmd = [`nixberry plan ${name}`, rpiExtraFlags].filter(Boolean).join(" ");
+      const rpiReproduceCmd = [`nixberry reproduce ${name} --apply`, rpiExtraFlags].filter(Boolean).join(" ");
+      const rpiBody = {
+        ...(rpiAddressInput.trim() ? { address: rpiAddressInput.trim() } : {}),
+        ...(rpiLocalDiskInput.trim() ? { localDisk: rpiLocalDiskInput.trim() } : {}),
+        ...(rpiEraseExisting ? { eraseExisting: true } : {})
+      };
+      const steps = [
+        {
+          id: "rpi-plan",
+          title: "Pre-flight recovery plan",
+          detail: "Verifies RPi target, recovery IP or attached SSD, and erase option without writing to disk.",
+          status: stepStatus(name, { actions: ["plan"] }),
+          inputs: [
+            {
+              type: "text",
+              value: rpiAddressInput,
+              placeholder: "Recovery IP (optional)",
+              ariaLabel: "RPi recovery IP address",
+              widthClass: "w-40",
+              onChange: (v) => (rpiAddressInput = v)
+            },
+            {
+              type: "text",
+              value: rpiLocalDiskInput,
+              placeholder: "/dev/disk/by-id/… (optional)",
+              ariaLabel: "Local SSD device path",
+              widthClass: "w-52",
+              onChange: (v) => (rpiLocalDiskInput = v)
+            },
+            {
+              type: "checkbox",
+              value: rpiEraseExisting,
+              label: "--erase-existing",
+              onChange: (v) => (rpiEraseExisting = v)
+            }
+          ],
+          actions: [
+            {
+              label: "Load plan",
+              disabled: !opAvailable("plan"),
+              onClick: () => runAction("plan", { body: Object.keys(rpiBody).length ? rpiBody : undefined })
+            }
+          ]
+        },
+        {
+          id: "rpi-reproduce",
+          title: "Reproduce / recover Raspberry Pi 5",
+          detail: "Runs interactively in the local PTY terminal using the exact parameters verified in step 1.",
+          status: stepStatus(name, { terminalModes: ["reproduce"] }),
+          actions: [
+            {
+              label: "Reproduce (terminal)",
+              primary: true,
+              disabled: !opAvailable("reproduce"),
+              onClick: () => openTerminal(name, "reproduce", {
+                address: rpiAddressInput,
+                localDisk: rpiLocalDiskInput,
+                eraseExisting: rpiEraseExisting
+              })
+            }
+          ]
+        }
+      ];
+      if (isEncrypted) {
+        steps.push({
+          id: "rpi-unlock",
+          title: "Unlock encrypted root (LUKS)",
+          detail: "Unlocks initrd over SSH in the local PTY terminal.",
+          status: stepStatus(name, { terminalModes: ["unlock"] }),
+          inputs: [
+            {
+              type: "text",
+              value: unlockAddressInput,
+              placeholder: "IP address (optional)",
+              ariaLabel: "IP address for unlock",
+              widthClass: "w-44",
+              onChange: (v) => (unlockAddressInput = v)
+            }
+          ],
+          actions: [
+            {
+              label: "Unlock (terminal)",
+              onClick: () => openTerminal(name, "unlock", { address: unlockAddressInput })
+            }
+          ]
+        });
+      }
+      steps.push({
+        id: "rpi-verify",
+        title: "Verify live Raspberry Pi",
+        detail: "Confirms SSH identity, disk layout, and running system match the recipe.",
+        status: stepStatus(name, { actions: ["verify"] }),
+        actions: [
+          { label: "Verify", disabled: !opAvailable("verify"), onClick: () => runAction("verify") }
+        ]
+      });
+      return {
+        title: `Raspberry Pi 5 Deployment & Recovery${isEncrypted ? " (LUKS)" : ""}`,
+        subtitle: "Interactive deployment and SSD recovery workflow for physical RPi 5 hardware.",
+        tone: isEncrypted ? "amber" : "accent",
+        cliScript: [rpiPlanCmd, rpiReproduceCmd, `nixberry verify ${name}`].join(" && \\\n"),
+        steps
+      };
+    }
+
+    // Scenario 3: Offline VM (standard or LUKS)
+    if (isOffline) {
+      const outDir = exportOutputDir.trim() || `/tmp/${name}-offline`;
+      const steps = [];
+      if (isEncrypted) {
+        steps.push({
+          id: "off-prepare",
+          title: "Prepare encrypted image",
+          detail: "Builds the LUKS disk locally and prompts for a passphrase in the terminal.",
+          status: stepStatus(name, { actions: ["prepare-image-plan"], terminalModes: ["prepare-image"] }),
+          actions: [
+            { label: "Dry-run", onClick: () => runAction("prepare-image-plan") },
+            { label: "Prepare image (terminal)", onClick: () => openTerminal(name, "prepare-image") }
+          ]
+        });
+      }
+      steps.push(
+        {
+          id: "off-export",
+          title: "Export offline bundle",
+          detail: "Builds disk/ISO, manifest, SHA256SUMS, and frozen recipe into a new directory.",
+          status: stepStatus(name, { actions: ["export-apply"] }),
+          inputs: [
+            {
+              type: "text",
+              value: exportOutputDir,
+              placeholder: `/tmp/${name}-offline`,
+              ariaLabel: "Output directory for offline export",
+              widthClass: "w-56",
+              onChange: (v) => (exportOutputDir = v)
+            }
+          ],
+          actions: [
+            { label: "Export bundle…", primary: true, disabled: !opAvailable("export"), onClick: openExportGate }
+          ]
+        },
+        {
+          id: "off-verify",
+          title: "Verify running offline VM",
+          detail: "After importing and booting on the target host, verify live system state over SSH.",
+          status: stepStatus(name, { actions: ["verify", "status"] }),
+          actions: [
+            { label: "Status", disabled: !opAvailable("status"), onClick: () => runAction("status") },
+            { label: "Verify", disabled: !opAvailable("verify"), onClick: () => runAction("verify") }
+          ]
+        }
+      );
+      return {
+        title: `Offline VM Export Workflow${isEncrypted ? " (LUKS)" : ""}`,
+        subtitle: "Unmanaged hypervisor — prepare media locally and export a self-contained bundle.",
+        tone: isEncrypted ? "amber" : "accent",
+        cliScript: [
+          ...(isEncrypted ? [`nixberry prepare-image ${name}`] : []),
+          `nixberry export ${name} --output ${shellQuote(outDir)}`
+        ].join(" && \\\n"),
+        steps
+      };
+    }
+
+    // Scenario 2: Managed VM — Encrypted (LUKS)
+    if (isEncrypted) {
+      return {
+        title: `Encrypted VM Deployment (${selectedTarget.security?.mode?.toUpperCase()})`,
+        subtitle: "Interactive LUKS steps run in the local 127.0.0.1 PTY terminal (passphrases are never logged).",
+        tone: "amber",
+        cliScript: luksDeployScript,
+        steps: [
+          {
+            id: "luks-prepare",
+            title: "Prepare encrypted image",
+            detail: "Builds the LUKS disk locally and prompts for a passphrase.",
+            status: stepStatus(name, { terminalModes: ["prepare-image"] }),
+            actions: [
+              { label: "Dry-run", onClick: () => runAction("prepare-image-plan") },
+              { label: "Prepare image (terminal)", onClick: () => openTerminal(name, "prepare-image") }
+            ]
+          },
+          {
+            id: "luks-plan",
+            title: "Pre-flight hypervisor check",
+            detail: "Verifies hypervisor storage, network, and prepared encryption.json.",
+            status: stepStatus(name, { actions: ["plan"] }),
+            actions: [
+              { label: "Load plan", disabled: !opAvailable("plan"), onClick: () => runAction("plan") }
+            ]
+          },
+          {
+            id: "luks-reproduce",
+            title: "Deploy VM (reproduce --apply)",
+            detail: "Creates the VM, transfers/imports the encrypted disk, and boots it in the terminal.",
+            status: stepStatus(name, { terminalModes: ["reproduce"] }),
+            actions: [
+              {
+                label: "Deploy VM (terminal)",
+                primary: true,
+                disabled: !opAvailable("reproduce"),
+                onClick: () => openTerminal(name, "reproduce")
+              }
+            ]
+          },
+          {
+            id: "luks-unlock",
+            title: "Unlock & finish (if waiting for passphrase)",
+            detail: "Unlocks initrd (with optional manual IP) and finishes installation.",
+            status: stepStatus(name, { terminalModes: ["unlock", "install"] }),
+            inputs: [
+              {
+                type: "text",
+                value: unlockAddressInput,
+                placeholder: "IP address (optional)",
+                ariaLabel: "IP address for unlock",
+                widthClass: "w-44",
+                onChange: (v) => (unlockAddressInput = v)
+              }
+            ],
+            actions: [
+              {
+                label: "Unlock (terminal)",
+                onClick: () => openTerminal(name, "unlock", { address: unlockAddressInput })
+              },
+              {
+                label: "Install (terminal)",
+                onClick: () => openTerminal(name, "install")
+              }
+            ]
+          },
+          {
+            id: "luks-verify",
+            title: "Verify live target",
+            detail: "Confirms SSH identity and running system match the recipe.",
+            status: stepStatus(name, { actions: ["verify"] }),
+            actions: [
+              { label: "Verify", disabled: !opAvailable("verify"), onClick: () => runAction("verify") }
+            ]
+          }
+        ]
+      };
+    }
+
+    // Scenario 1: Managed VM — Standard (unencrypted)
+    return {
+      title: `Managed VM Deployment (${platformLabel(selectedTarget)})`,
+      subtitle: isAbsent
+        ? "VM exists only as a declaration (state: absent) — follow these steps to deploy and verify."
+        : "Pre-flight check, initial deployment, live verification, and diagnostics.",
+      tone: isAbsent ? "accent" : "neutral",
+      cliScript: [
+        `nixberry plan ${name}`,
+        `nixberry reproduce ${name} --apply`,
+        `nixberry verify ${name}`,
+        `nixberry doctor ${name}`
+      ].join(" && \\\n"),
+      steps: [
+        {
+          id: "vm-plan",
+          title: "Pre-flight hypervisor check",
+          detail: "Verifies storage, network, MAC addresses, and host reachability without writing.",
+          status: stepStatus(name, { actions: ["plan"] }),
+          actions: [
+            { label: "Load plan", disabled: !opAvailable("plan"), onClick: () => runAction("plan") }
+          ]
+        },
+        {
+          id: "vm-reproduce",
+          title: "Deploy VM (reproduce --apply)",
+          detail: "Creates the VM, imports/installs the disk, boots it, and verifies disk boot.",
+          status: stepStatus(name, { actions: ["reproduce-apply"] }),
+          actions: [
+            {
+              label: "Deploy VM…",
+              primary: isAbsent,
+              disabled: !canWebDeploy,
+              onClick: openReproduceGate
+            }
+          ]
+        },
+        {
+          id: "vm-verify",
+          title: "Verify live target",
+          detail: "Confirms SSH identity and running system match the recipe.",
+          status: stepStatus(name, { actions: ["verify"] }),
+          actions: [
+            { label: "Verify", disabled: !opAvailable("verify"), onClick: () => runAction("verify") }
+          ]
+        },
+        {
+          id: "vm-doctor",
+          title: "Diagnostics check",
+          detail: "Inspects identity, networking, services, and disks.",
+          status: stepStatus(name, { actions: ["doctor"] }),
+          actions: [
+            {
+              label: "Run doctor",
+              disabled: !opAvailable("doctor"),
+              onClick: () => { activeTab = "diagnostics"; runAction("doctor"); }
+            }
+          ]
+        }
+      ]
+    };
+  });
+
+  // Scenario 6: Clean Reset & Rebuild VM (when allowReset = true)
+  let resetWorkflow = $derived.by(() => {
+    if (!selectedName || !selectedTarget || !selectedTarget.allowReset || !opAvailable("reset")) return null;
+    const name = selectedName;
+    return {
+      title: "Clean Reset & Rebuild VM",
+      subtitle: "Safely shuts down and removes the VM disk while preserving machines/vm/ declaration, then redeploys.",
+      tone: "red",
+      cliScript: [
+        `nixberry reset ${name}`,
+        `nixberry reset ${name} --apply`,
+        `nixberry reproduce ${name} --apply`
+      ].join(" && \\\n"),
+      steps: [
+        {
+          id: "rst-plan",
+          title: "Reset pre-flight check",
+          detail: "Verifies disk ownership, snapshots, and symlinks without shutting down or deleting.",
+          status: stepStatus(name, { actions: ["reset-plan"] }),
+          actions: [
+            { label: "Load reset plan", onClick: () => runAction("reset-plan") }
+          ]
+        },
+        {
+          id: "rst-apply",
+          title: "Reset VM (destructive)",
+          detail: "Gracefully powers off and removes the VM and its owned disk (requires typing target name).",
+          status: stepStatus(name, { actions: ["reset-apply"] }),
+          actions: [
+            { label: "Reset VM…", danger: true, onClick: openResetGate }
+          ]
+        },
+        {
+          id: "rst-redeploy",
+          title: "Redeploy clean VM",
+          detail: isEncrypted
+            ? "Runs reproduce --apply interactively in the local PTY terminal."
+            : "Runs pre-flight plan and reproduce --apply via confirmation gate.",
+          status: stepStatus(name, { actions: ["reproduce-apply"], terminalModes: ["reproduce"] }),
+          actions: [
+            {
+              label: isEncrypted ? "Redeploy (terminal)" : "Redeploy VM…",
+              disabled: !opAvailable("reproduce"),
+              onClick: () => (isEncrypted ? openTerminal(name, "reproduce") : openReproduceGate())
+            }
+          ]
+        }
+      ]
+    };
+  });
 </script>
 
 <div class="h-screen grid grid-rows-[48px_1fr_auto] overflow-hidden" style="background: var(--bg); color: var(--text);">
@@ -1113,6 +1622,9 @@
             {@const activeDiff = diffMode === "recipe" ? targetData.diff : targetData.diffg}
             {@const changes = activeDiff?.changes || []}
             {@const filteredChanges = diffFilter === "ALL" ? changes : changes.filter((c) => c.status.startsWith(diffFilter))}
+            {#if updateWorkflow}
+              <WorkflowChecklist {...updateWorkflow} onCopyCli={copyCli} />
+            {/if}
             <div class="card mb-4">
               <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                 <div class="flex items-center gap-2 flex-wrap">
@@ -1395,139 +1907,19 @@
             </div>
 
           {:else if activeTab === "deployment"}
-            {#if isAbsent || isEncrypted}
-              <div
-                class="card mb-4"
-                style="border-color: {isEncrypted ? 'var(--amber-border)' : 'var(--accent-border)'}; background: {isEncrypted ? 'var(--amber-soft)' : 'var(--accent-soft)'};"
-              >
-                {#if isEncrypted}
-                  <div class="flex items-start justify-between gap-3 flex-wrap mb-3">
-                    <div>
-                      <div class="font-semibold text-xs">
-                        Encrypted VM ({selectedTarget.security?.mode?.toUpperCase()}){selectedTarget.offline ? " · offline" : ""} — interactive deployment workflow
-                      </div>
-                      <div class="text-xs mt-1" style="color: var(--text-muted);">
-                        Interactive LUKS steps run in the local <code>127.0.0.1</code> PTY terminal (passphrases are never logged).
-                      </div>
-                    </div>
-                    <button class="btn" onclick={() => copyCli(luksDeployScript)}>Copy CLI</button>
-                  </div>
+            {#if deploymentWorkflow}
+              <WorkflowChecklist {...deploymentWorkflow} onCopyCli={copyCli} />
+            {/if}
 
-                  <div class="flex flex-col gap-2">
-                    <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
-                      <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="pill accent mono">1</span>
-                        <div class="min-w-0">
-                          <div class="text-xs font-semibold">Prepare encrypted image</div>
-                          <div class="text-[11.5px]" style="color: var(--text-muted);">Builds the LUKS disk locally and prompts for a passphrase.</div>
-                        </div>
-                      </div>
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <button class="btn" onclick={() => runAction("prepare-image-plan")}>Dry-run</button>
-                        <button class="btn" onclick={() => openTerminal(selectedName, "prepare-image")}>Prepare image (terminal)</button>
-                      </div>
-                    </div>
-
-                    {#if selectedTarget.offline}
-                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          <span class="pill accent mono">2</span>
-                          <div class="min-w-0">
-                            <div class="text-xs font-semibold">Export offline bundle</div>
-                            <div class="text-[11.5px]" style="color: var(--text-muted);">Packages the prepared encrypted media, manifest, and frozen recipe.</div>
-                          </div>
-                        </div>
-                        <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export bundle…</button>
-                      </div>
-                    {:else}
-                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          <span class="pill accent mono">2</span>
-                          <div class="min-w-0">
-                            <div class="text-xs font-semibold">Pre-flight hypervisor check</div>
-                            <div class="text-[11.5px]" style="color: var(--text-muted);">Verifies hypervisor storage, network, and prepared <code>encryption.json</code>.</div>
-                          </div>
-                        </div>
-                        <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Load plan</button>
-                      </div>
-
-                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          <span class="pill accent mono">3</span>
-                          <div class="min-w-0">
-                            <div class="text-xs font-semibold">Deploy VM (reproduce --apply)</div>
-                            <div class="text-[11.5px]" style="color: var(--text-muted);">Creates the VM, transfers/imports the encrypted disk, and boots it in the terminal.</div>
-                          </div>
-                        </div>
-                        <button class="btn primary" disabled={!opAvailable("reproduce")} onclick={() => openTerminal(selectedName, "reproduce")}>Deploy VM (terminal)</button>
-                      </div>
-
-                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          <span class="pill accent mono">4</span>
-                          <div class="min-w-0">
-                            <div class="text-xs font-semibold">Unlock &amp; finish (if waiting for passphrase)</div>
-                            <div class="text-[11.5px]" style="color: var(--text-muted);">Unlocks initrd (with optional manual IP) and finishes installation.</div>
-                          </div>
-                        </div>
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                          <input
-                            bind:value={unlockAddressInput}
-                            placeholder="IP address (optional)"
-                            aria-label="IP address for unlock"
-                            class="field mono w-44"
-                          />
-                          <button class="btn" onclick={() => openTerminal(selectedName, "unlock", { address: unlockAddressInput })}>Unlock (terminal)</button>
-                          <button class="btn" onclick={() => openTerminal(selectedName, "install")}>Install (terminal)</button>
-                        </div>
-                      </div>
-
-                      <div class="rounded-md border px-3 py-2 flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-panel); border-color: var(--border);">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          <span class="pill accent mono">5</span>
-                          <div class="min-w-0">
-                            <div class="text-xs font-semibold">Verify live target</div>
-                            <div class="text-[11.5px]" style="color: var(--text-muted);">Confirms SSH identity and running system match the recipe.</div>
-                          </div>
-                        </div>
-                        <button class="btn" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
-                      </div>
-                    {/if}
-                  </div>
-                {:else if selectedTarget.offline}
-                  <div class="flex items-center justify-between gap-3 flex-wrap">
-                    <div>
-                      <div class="font-semibold text-xs">Offline declaration — unmanaged hypervisor</div>
-                      <div class="text-xs mt-0.5" style="color: var(--text-muted);">
-                        Build an offline bundle (disk/ISO + manifest + recipe) via <strong>Export bundle…</strong> below.
-                      </div>
-                    </div>
-                    <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export bundle…</button>
-                  </div>
-                {:else if canWebDeploy}
-                  <div class="flex items-center justify-between gap-3 flex-wrap">
-                    <div>
-                      <div class="font-semibold text-xs">VM exists only as a declaration (state: absent)</div>
-                      <div class="text-xs mt-0.5" style="color: var(--text-muted);">
-                        <code>update</code> requires running SSH. To create, import/install, and verify disk boot for the first time, run <strong>Deploy VM…</strong>.
-                      </div>
-                    </div>
-                    <button class="btn primary" onclick={openReproduceGate}>Deploy VM…</button>
-                  </div>
-                {/if}
-              </div>
+            {#if resetWorkflow}
+              <WorkflowChecklist {...resetWorkflow} onCopyCli={copyCli} />
             {/if}
 
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Pre-flight plan &amp; deployment</span>
-                  <div class="flex items-center gap-1.5">
-                    <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Load plan</button>
-                    {#if canWebDeploy}
-                      <button class="btn primary" onclick={openReproduceGate}>Deploy VM…</button>
-                    {/if}
-                  </div>
+                  <span class="font-semibold text-xs">Pre-flight plan output</span>
+                  <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Load plan</button>
                 </div>
                 {#if targetData.plan}
                   <pre class="code-box max-h-96">{JSON.stringify(targetData.plan, null, 2)}</pre>
@@ -1538,16 +1930,8 @@
 
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Reset VM</span>
-                  <div class="flex items-center gap-1.5">
-                    <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Load reset plan</button>
-                    <button
-                      class="btn"
-                      style="border-color: var(--red-border); color: var(--red);"
-                      disabled={!opAvailable("reset") || !selectedTarget.allowReset}
-                      onclick={openResetGate}
-                    >Reset VM…</button>
-                  </div>
+                  <span class="font-semibold text-xs">Reset plan output</span>
+                  <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Load reset plan</button>
                 </div>
                 {#if !selectedTarget.allowReset}
                   <div class="text-xs" style="color: var(--text-muted);">Removal is not allowed (<code>allowReset = false</code>).</div>
@@ -1558,21 +1942,23 @@
                 {/if}
               </div>
 
-              <div class="card xl:col-span-2">
-                <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Offline bundle export</span>
-                  <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export bundle…</button>
+              {#if !selectedTarget.offline && opAvailable("export")}
+                <div class="card xl:col-span-2">
+                  <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
+                    <span class="font-semibold text-xs">Offline bundle export</span>
+                    <button class="btn" disabled={!opAvailable("export")} onclick={openExportGate}>Export bundle…</button>
+                  </div>
+                  <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                    <input
+                      bind:value={exportOutputDir}
+                      placeholder={`/tmp/${selectedName}-offline`}
+                      aria-label="Output directory for offline export"
+                      class="field flex-1 mono"
+                    />
+                    <span class="text-xs" style="color: var(--text-dim);">New output directory outside the recipe (<code>--output</code>).</span>
+                  </div>
                 </div>
-                <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-                  <input
-                    bind:value={exportOutputDir}
-                    placeholder={`/tmp/${selectedName}-offline`}
-                    aria-label="Output directory for offline export"
-                    class="field flex-1 mono"
-                  />
-                  <span class="text-xs" style="color: var(--text-dim);">New output directory outside the recipe (<code>--output</code>).</span>
-                </div>
-              </div>
+              {/if}
             </div>
           {/if}
         </div>

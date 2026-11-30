@@ -191,9 +191,48 @@ def discover_scaffold_options(recipe: Path) -> dict:
     }
 
 
+def _parse_recovery_args(
+    payload: dict,
+    *,
+    allow_address: bool,
+    allow_disk: bool,
+    address_err: str,
+    disk_err: str,
+    erase_err: str,
+) -> list[str]:
+    extra: list[str] = []
+    address = payload.get("address")
+    if address is not None and address != "":
+        if not allow_address:
+            raise ValueError(address_err)
+        if not isinstance(address, str):
+            raise ValueError(_("Invalid unlock address."))
+        try:
+            parsed_ip = str(ipaddress.ip_address(address.strip()))
+        except ValueError:
+            raise ValueError(_("Invalid unlock address.")) from None
+        extra.extend(["--address", parsed_ip])
+    local_disk = payload.get("localDisk")
+    if local_disk is not None and local_disk != "":
+        if not allow_disk:
+            raise ValueError(disk_err)
+        if not valid_path_arg(local_disk) or not local_disk.startswith("/dev/"):
+            raise ValueError(_("Invalid local disk path."))
+        extra.extend(["--local-disk", local_disk])
+    erase_existing = payload.get("eraseExisting")
+    if erase_existing is not None:
+        if not allow_disk:
+            raise ValueError(erase_err)
+        if not isinstance(erase_existing, bool):
+            raise ValueError(_("eraseExisting must be a boolean."))
+        if erase_existing:
+            extra.append("--erase-existing")
+    return extra
+
+
 def build_terminal_args(mode: str, target: str, body: dict | None = None) -> list[str]:
     payload = body or {}
-    unknown = set(payload) - {"mode", "address", "cols", "rows"}
+    unknown = set(payload) - {"mode", "address", "localDisk", "eraseExisting", "cols", "rows"}
     if unknown:
         raise ValueError(_("Unsupported parameters: {params}.").format(params=", ".join(sorted(unknown))))
     if mode not in TERMINAL_MODES:
@@ -201,17 +240,16 @@ def build_terminal_args(mode: str, target: str, body: dict | None = None) -> lis
     cli_args = [mode, target]
     if mode in ("reproduce", "install"):
         cli_args.append("--apply")
-    address = payload.get("address")
-    if address is not None and address != "":
-        if mode != "unlock":
-            raise ValueError(_("Address is only supported for unlock terminal sessions."))
-        if not isinstance(address, str):
-            raise ValueError(_("Invalid unlock address."))
-        try:
-            parsed_ip = str(ipaddress.ip_address(address.strip()))
-        except ValueError:
-            raise ValueError(_("Invalid unlock address.")) from None
-        cli_args.extend(["--address", parsed_ip])
+    cli_args.extend(
+        _parse_recovery_args(
+            payload,
+            allow_address=mode in ("unlock", "reproduce"),
+            allow_disk=mode == "reproduce",
+            address_err=_("Address is only supported for unlock and reproduce terminal sessions."),
+            disk_err=_("Local disk is only supported for reproduce terminal sessions."),
+            erase_err=_("eraseExisting is only supported for reproduce terminal sessions."),
+        )
+    )
     return cli_args
 
 
@@ -264,7 +302,17 @@ def build_scaffold_args(body: dict | None) -> tuple[list[str], bool]:
 
 def build_action_args(action: str, target: str, body: dict | None = None) -> list[str]:
     payload = body or {}
-    unknown = set(payload) - {"backupAccess", "maxAgeSeconds", "output", "confirm", "confirmTarget", "planJobId"}
+    unknown = set(payload) - {
+        "backupAccess",
+        "maxAgeSeconds",
+        "output",
+        "address",
+        "localDisk",
+        "eraseExisting",
+        "confirm",
+        "confirmTarget",
+        "planJobId",
+    }
     if unknown:
         raise ValueError(_("Unsupported parameters: {params}.").format(params=", ".join(sorted(unknown))))
     is_write = action in WRITE_ACTIONS
@@ -308,6 +356,17 @@ def build_action_args(action: str, target: str, body: dict | None = None) -> lis
             raise ValueError(_("This action does not accept maxAgeSeconds."))
     elif max_age is not None:
         raise ValueError(_("maxAgeSeconds requires backupAccess for backup-check."))
+
+    extra_args.extend(
+        _parse_recovery_args(
+            payload,
+            allow_address=action == "plan",
+            allow_disk=action == "plan",
+            address_err=_("Address is only supported for plan actions."),
+            disk_err=_("Local disk is only supported for plan actions."),
+            erase_err=_("eraseExisting is only supported for plan actions."),
+        )
+    )
 
     if extra_args:
         if cli_args and cli_args[-1] == "--json":

@@ -398,6 +398,36 @@ class ServerChecks(unittest.TestCase):
         self.assertIn("event: exit", stream)
 
         self.assertEqual(ui_server.build_terminal_args("reproduce", "vm-demo-new"), ["reproduce", "vm-demo-new", "--apply"])
+        self.assertEqual(
+            ui_server.build_terminal_args(
+                "reproduce",
+                "broucek",
+                {"address": "192.168.78.20", "eraseExisting": True},
+            ),
+            ["reproduce", "broucek", "--apply", "--address", "192.168.78.20", "--erase-existing"],
+        )
+        self.assertEqual(
+            ui_server.build_terminal_args(
+                "reproduce",
+                "broucek",
+                {"localDisk": "/dev/disk/by-id/usb-test-0:0"},
+            ),
+            ["reproduce", "broucek", "--apply", "--local-disk", "/dev/disk/by-id/usb-test-0:0"],
+        )
+        with self.assertRaises(ValueError):
+            ui_server.build_terminal_args("reproduce", "broucek", {"localDisk": "/tmp/not-a-dev"})
+        with self.assertRaises(ValueError):
+            ui_server.build_terminal_args("ssh", "broucek", {"eraseExisting": True})
+        self.assertEqual(
+            ui_server.build_action_args(
+                "plan",
+                "broucek",
+                {"address": "192.168.78.20", "localDisk": "/dev/disk/by-id/usb-test-0:0", "eraseExisting": True},
+            ),
+            ["plan", "broucek", "--address", "192.168.78.20", "--local-disk", "/dev/disk/by-id/usb-test-0:0", "--erase-existing", "--json"],
+        )
+        with self.assertRaises(ValueError):
+            ui_server.build_action_args("verify", "broucek", {"eraseExisting": True})
         self.assertEqual(ui_server.build_terminal_args("install", "vm-demo-new"), ["install", "vm-demo-new", "--apply"])
         self.assertEqual(
             ui_server.build_terminal_args("unlock", "vm-demo-new", {"address": "192.168.1.50"}),

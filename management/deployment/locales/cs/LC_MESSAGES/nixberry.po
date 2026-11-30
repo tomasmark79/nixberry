@@ -4162,8 +4162,29 @@ msgstr "maxAgeSeconds musí být celé číslo mezi 1 a 31536000."
 msgid "maxAgeSeconds requires backupAccess for backup-check."
 msgstr "maxAgeSeconds vyžaduje backupAccess pro backup-check."
 
-msgid "Address is only supported for unlock terminal sessions."
-msgstr "Adresa je podporována pouze pro terminálové relace odemčení (unlock)."
+msgid "Address is only supported for unlock and reproduce terminal sessions."
+msgstr "Adresa je podporována pouze pro terminálové relace odemčení (unlock) a nasazení (reproduce)."
+
+msgid "Invalid local disk path."
+msgstr "Neplatná cesta k místnímu disku."
+
+msgid "Local disk is only supported for reproduce terminal sessions."
+msgstr "Místní disk je podporován pouze pro terminálové relace nasazení (reproduce)."
+
+msgid "eraseExisting is only supported for reproduce terminal sessions."
+msgstr "Parametr eraseExisting je podporován pouze pro terminálové relace nasazení (reproduce)."
+
+msgid "eraseExisting must be a boolean."
+msgstr "Parametr eraseExisting musí být logická hodnota (boolean)."
+
+msgid "Address is only supported for plan actions."
+msgstr "Adresa je podporována pouze pro akce plánu (plan)."
+
+msgid "Local disk is only supported for plan actions."
+msgstr "Místní disk je podporován pouze pro akce plánu (plan)."
+
+msgid "eraseExisting is only supported for plan actions."
+msgstr "Parametr eraseExisting je podporován pouze pro akce plánu (plan)."
 
 msgid "Invalid unlock address."
 msgstr "Neplatná adresa pro odemčení."
