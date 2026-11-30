@@ -809,15 +809,13 @@
       <div class="w-6 h-6 rounded-md grid place-items-center text-white mono font-bold" style="background: linear-gradient(135deg, #5b8cff, #a78bfa);">NB</div>
       <span>NixBerry</span>
       <span class="pill accent mono">Phase 3 · Mission Control</span>
-      <div class="inline-flex rounded-md border p-0.5 gap-0.5" style="background: var(--bg); border-color: var(--border);">
+      <div class="segmented">
         <button
           class="btn {mainView === 'fleet' ? 'primary' : 'ghost'}"
-          style="padding: 2px 9px; font-size: 11.5px; border: none;"
           onclick={() => (mainView = "fleet")}
         >Flotila</button>
         <button
           class="btn {mainView === 'topology' ? 'primary' : 'ghost'}"
-          style="padding: 2px 9px; font-size: 11.5px; border: none;"
           onclick={() => (mainView = "topology")}
         >Topologie</button>
       </div>
@@ -827,7 +825,7 @@
     </div>
     <div class="flex items-center gap-2">
       <button
-        class="hidden md:inline-flex items-center justify-between gap-3 px-2.5 py-1 rounded-md border text-xs cursor-pointer min-w-[210px]"
+        class="hidden md:inline-flex items-center justify-between gap-3 h-[30px] px-2.5 rounded-md border text-xs cursor-pointer min-w-[210px]"
         style="background: var(--bg); border-color: var(--border); color: var(--text-muted);"
         onclick={() => { paletteOpen = true; paletteQuery = ""; paletteIndex = 0; }}
       >
@@ -1037,9 +1035,9 @@
               <div class="card">
                 <div class="flex items-center justify-between mb-3">
                   <span class="font-semibold text-xs">Poslední výsledek Verify / Probe</span>
-                  <div class="flex gap-1.5">
-                    <button class="btn" style="padding: 3px 8px;" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
-                    <button class="btn" style="padding: 3px 8px;" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
+                  <div class="flex items-center gap-1.5">
+                    <button class="btn sm" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
+                    <button class="btn sm" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
                   </div>
                 </div>
                 {#if targetData.verify}
@@ -1070,15 +1068,13 @@
             <div class="card mb-4">
               <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <div class="inline-flex rounded-md border p-0.5 gap-0.5" style="background: var(--bg); border-color: var(--border);">
+                  <div class="segmented">
                     <button
                       class="btn {diffMode === 'recipe' ? 'primary' : 'ghost'}"
-                      style="padding: 3px 10px; border: none;"
                       onclick={() => (diffMode = "recipe")}
                     >Recept vs. běžící (diff)</button>
                     <button
                       class="btn {diffMode === 'generations' ? 'primary' : 'ghost'}"
-                      style="padding: 3px 10px; border: none;"
                       onclick={() => (diffMode = "generations")}
                     >Generace (diffg)</button>
                   </div>
@@ -1101,12 +1097,12 @@
                 </div>
 
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
-                  <div class="flex gap-1.5">
+                  <div class="flex items-center gap-1.5">
                     {#each [["ALL", "Vše"], ["U", "Aktualizováno"], ["A", "Přidáno"], ["R", "Odebráno"], ["D", "Downgrade"]] as [code, label]}
-                      <button class="btn {diffFilter === code ? 'primary' : 'ghost'}" style="padding: 4px 8px;" onclick={() => (diffFilter = code)}>{label}</button>
+                      <button class="btn sm {diffFilter === code ? 'primary' : 'ghost'}" onclick={() => (diffFilter = code)}>{label}</button>
                     {/each}
                   </div>
-                  <button class="btn ghost" onclick={() => (showRawDiff = !showRawDiff)}>{showRawDiff ? "Tabulka" : "Surový nvd výstup"}</button>
+                  <button class="btn sm ghost" onclick={() => (showRawDiff = !showRawDiff)}>{showRawDiff ? "Tabulka" : "Surový nvd výstup"}</button>
                 </div>
 
                 {#if showRawDiff}
@@ -1154,7 +1150,7 @@
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <span class="font-semibold text-xs">Restic zálohy &amp; čerstvost</span>
-                  <div class="flex gap-1.5 flex-wrap">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     <button
                       class="btn"
                       disabled={!opAvailable("backup-check")}
@@ -1247,7 +1243,7 @@
               <div class="card">
                 <div class="flex items-center justify-between mb-3">
                   <span class="font-semibold text-xs">Lokální Btrfs snapshoty</span>
-                  <div class="flex gap-1.5">
+                  <div class="flex items-center gap-1.5">
                     <button class="btn" disabled={!opAvailable("snapshots")} onclick={() => runAction("snapshots")}>snapshots</button>
                     <button class="btn primary" disabled={!opAvailable("snapshot")} onclick={openSnapshotGate}>Vytvořit snapshot…</button>
                   </div>
@@ -1330,7 +1326,7 @@
                         <code>prepare-image</code>{selectedTarget.offline ? " vyžaduje interaktivní LUKS heslo před exportem." : " i první odemčení při reproduce vyžadují interaktivní LUKS heslo v terminálu (hesla do prohlížeče nepřenášíme)."}
                       </div>
                     </div>
-                    <div class="flex gap-1.5 flex-wrap">
+                    <div class="flex items-center gap-1.5 flex-wrap">
                       <button class="btn" onclick={() => runAction("prepare-image-plan")}>prepare-image --dry-run</button>
                       <button class="btn primary" onclick={() => openTerminal(selectedName, "prepare-image")}>prepare-image (terminál)</button>
                       <button class="btn" onclick={() => copyCli(luksDeployScript)}>Copy příkazy</button>
@@ -1470,19 +1466,16 @@
     >
       <div class="flex items-center gap-2.5 min-w-0">
         <div
-          class="inline-flex rounded-md border p-0.5 gap-0.5 shrink-0"
-          style="background: var(--bg); border-color: var(--border);"
+          class="segmented sm shrink-0"
           role="presentation"
           onclick={(e) => e.stopPropagation()}
         >
           <button
             class="btn {drawerMode === 'logs' ? 'primary' : 'ghost'}"
-            style="padding: 1px 8px; font-size: 11px; border: none;"
             onclick={() => { drawerMode = "logs"; drawerOpen = true; drawerAutoFollow = true; }}
           >Logy</button>
           <button
             class="btn {drawerMode === 'terminal' ? 'primary' : 'ghost'}"
-            style="padding: 1px 8px; font-size: 11px; border: none;"
             onclick={() => { drawerMode = "terminal"; drawerOpen = true; if (drawerHeight < 320) drawerHeight = 320; }}
           >
             Terminál{#if runningTerminalCount > 0} ({runningTerminalCount}){/if}
@@ -1530,19 +1523,18 @@
 
         <div class="flex flex-col min-h-0">
           <div class="flex items-center justify-between px-3 py-1.5 border-b gap-2" style="border-color: var(--border);">
-            <div class="flex gap-1.5">
-              <button class="btn {drawerView === 'stderr' ? 'primary' : 'ghost'}" style="padding: 3px 9px;" onclick={() => { drawerView = "stderr"; drawerAutoFollow = true; }}>stderr (průběh)</button>
-              <button class="btn {drawerView === 'stdout' ? 'primary' : 'ghost'}" style="padding: 3px 9px;" onclick={() => { drawerView = "stdout"; drawerAutoFollow = true; }}>stdout (JSON)</button>
+            <div class="flex items-center gap-1.5">
+              <button class="btn sm {drawerView === 'stderr' ? 'primary' : 'ghost'}" onclick={() => { drawerView = "stderr"; drawerAutoFollow = true; }}>stderr (průběh)</button>
+              <button class="btn sm {drawerView === 'stdout' ? 'primary' : 'ghost'}" onclick={() => { drawerView = "stdout"; drawerAutoFollow = true; }}>stdout (JSON)</button>
             </div>
             <div class="flex items-center gap-1.5">
               {#if !drawerAutoFollow}
                 <button
-                  class="btn ghost"
-                  style="padding: 3px 8px;"
+                  class="btn sm ghost"
                   onclick={() => { drawerAutoFollow = true; if (drawerLogEl) drawerLogEl.scrollTop = drawerLogEl.scrollHeight; }}
                 >↓ Konec logu</button>
               {/if}
-              <button class="btn" style="padding: 3px 9px;" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy as CLI</button>
+              <button class="btn sm" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy as CLI</button>
             </div>
           </div>
           {#if activeJob?.error}

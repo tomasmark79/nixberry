@@ -163,10 +163,10 @@
         </label>
       </div>
       <div class="flex items-center gap-1.5">
-        <button class="btn ghost" style="padding: 3px 8px;" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
+        <button class="btn sm ghost" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
         <span class="mono text-xs w-11 text-center" style="color: var(--text-muted);">{Math.round(zoom * 100)}%</span>
-        <button class="btn ghost" style="padding: 3px 8px;" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
-        <button class="btn" style="padding: 3px 8px;" onclick={() => (zoom = 1)}>Reset</button>
+        <button class="btn sm ghost" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
+        <button class="btn sm" onclick={() => (zoom = 1)}>Reset</button>
       </div>
     </div>
 

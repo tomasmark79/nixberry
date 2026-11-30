@@ -196,10 +196,10 @@
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <span class="text-[10.5px] hidden sm:inline" style="color: var(--text-dim);">127.0.0.1 PTY · vstupy se nelogují</span>
-          <button class="btn" style="padding: 3px 8px;" onclick={() => onCopyCli?.(activeSession.cmd)}>Copy as CLI</button>
+          <button class="btn sm" onclick={() => onCopyCli?.(activeSession.cmd)}>Copy as CLI</button>
           <button
-            class="btn"
-            style="padding: 3px 8px; border-color: rgba(248, 113, 113, 0.45); color: var(--red);"
+            class="btn sm"
+            style="border-color: rgba(248, 113, 113, 0.45); color: var(--red);"
             onclick={() => onCloseSession?.(activeSession.id)}
           >Zavřít relaci</button>
         </div>
