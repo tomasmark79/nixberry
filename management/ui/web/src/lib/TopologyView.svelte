@@ -47,7 +47,7 @@
         id: "__rpi__",
         kind: "virtual",
         label: "Raspberry Pi 5",
-        sub: "fyzický hardware · SSH",
+        sub: "physical hardware · SSH",
         transport: "ssh",
         info: { backend: "rpi", transport: "ssh", endpoint: "LAN / direct" },
         children: rpiChildren
@@ -60,7 +60,7 @@
         id: "__offline__",
         kind: "virtual",
         label: "Offline / Direct SSH",
-        sub: "nespravovaný hypervizor",
+        sub: "unmanaged hypervisor",
         transport: "ssh",
         info: { backend: "offline", transport: "ssh", endpoint: "direct SSH" },
         children: offlineChildren
@@ -162,16 +162,16 @@
   <div class="flex flex-col min-h-0 overflow-hidden" style="background: var(--bg);">
     <div class="px-4 py-2.5 border-b flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-elev); border-color: var(--border);">
       <div class="flex items-center gap-3 flex-wrap">
-        <span class="font-semibold text-xs">Topologie infrastruktury</span>
+        <span class="font-semibold text-xs">Infrastructure Topology</span>
         <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer" style="color: var(--text-muted);">
           <input type="checkbox" bind:checked={hideEmptyHosts} />
-          <span>Skrýt prázdné hosty</span>
+          <span>Hide empty hosts</span>
         </label>
       </div>
       <div class="flex items-center gap-1.5">
-        <button class="btn sm ghost" aria-label="Oddálit" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
+        <button class="btn sm ghost" aria-label="Zoom out" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
         <span class="mono text-xs w-11 text-center" style="color: var(--text-muted);">{Math.round(zoom * 100)}%</span>
-        <button class="btn sm ghost" aria-label="Přiblížit" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
+        <button class="btn sm ghost" aria-label="Zoom in" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
         <button class="btn sm" onclick={() => (zoom = 1)}>Reset</button>
       </div>
     </div>
@@ -217,7 +217,7 @@
           />
           <text x="14" y="24" fill="var(--text)" font-size="13" font-weight="650">NixBerry Controller</text>
           <text x="14" y="42" fill="var(--text-muted)" font-size="11" font-family="var(--mono)">
-            {Object.keys(hosts).length} hostů · {Object.keys(targets).length} cílů
+            {Object.keys(hosts).length} hosts · {Object.keys(targets).length} targets
           </text>
         </g>
 
@@ -246,7 +246,7 @@
               {h.sub.length > 26 ? h.sub.slice(0, 25) + "…" : h.sub}
             </text>
             <text x="12" y="57" fill="var(--text-dim)" font-size="10.5">
-              {h.transport} · {h.children.length} VM/uzlů
+              {h.transport} · {h.children.length} targets
             </text>
           </g>
         {/each}
@@ -295,7 +295,7 @@
       {@const name = activeInspect.id}
       {@const st = statusMap[name]}
       <div>
-        <div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color: var(--text-dim);">Inspektor cíle</div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color: var(--text-dim);">Target Inspector</div>
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="m-0 text-base font-semibold break-all">{name}</h2>
           <span class="pill {st?.state === 'running' ? 'green' : (st?.state === 'error' ? 'red' : '')}">{st?.state || "unknown"}</span>
@@ -312,7 +312,7 @@
       </div>
 
       <div class="card">
-        <div class="font-semibold text-xs mb-2">Síťová rozhraní</div>
+        <div class="font-semibold text-xs mb-2">Network Interfaces</div>
         {#each extractInterfaces(inspectedTarget) as nic}
           <div class="text-xs py-1 border-b last:border-b-0" style="border-color: var(--border);">
             <div class="flex justify-between">
@@ -325,9 +325,9 @@
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <button class="btn primary justify-center" onclick={() => onOpenDetail?.(name)}>Otevřít detail stroje</button>
+        <button class="btn primary justify-center" onclick={() => onOpenDetail?.(name)}>Open target details</button>
         <div class="grid grid-cols-2 gap-1.5">
-          <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "ssh")} onclick={() => onOpenTerminal?.(name, "ssh")}>SSH terminál</button>
+          <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "ssh")} onclick={() => onOpenTerminal?.(name, "ssh")}>SSH terminal</button>
           <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "status")} onclick={() => onRunAction?.(name, "status")}>Status</button>
           <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "doctor")} onclick={() => onRunAction?.(name, "doctor")}>Doctor</button>
           <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "verify")} onclick={() => onRunAction?.(name, "verify")}>Verify</button>
@@ -335,7 +335,7 @@
       </div>
     {:else if inspectedHost}
       <div>
-        <div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color: var(--text-dim);">Inspektor hostitele</div>
+        <div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color: var(--text-dim);">Host Inspector</div>
         <h2 class="m-0 text-base font-semibold break-all">{inspectedHost.label}</h2>
         <div class="mono text-xs mt-1 break-all" style="color: var(--text-muted);">{inspectedHost.sub}</div>
       </div>
@@ -344,12 +344,12 @@
         <div><span style="color: var(--text-dim);">Transport:</span> <span class="mono">{inspectedHost.transport}</span></div>
         <div><span style="color: var(--text-dim);">Endpoint:</span> <span class="mono break-all">{inspectedHost.info.endpoint}</span></div>
         {#if inspectedHost.info.network}
-          <div><span style="color: var(--text-dim);">Síť / Bridge:</span> <span class="mono break-all">{inspectedHost.info.network}</span></div>
+          <div><span style="color: var(--text-dim);">Network / Bridge:</span> <span class="mono break-all">{inspectedHost.info.network}</span></div>
         {/if}
       </div>
       {#if inspectedHost.children.length}
         <div class="card">
-          <div class="font-semibold text-xs mb-2">Navázané cíle ({inspectedHost.children.length})</div>
+          <div class="font-semibold text-xs mb-2">Attached targets ({inspectedHost.children.length})</div>
           {#each inspectedHost.children as child}
             <button
               class="w-full text-left px-2 py-1.5 rounded-md mb-1 border flex items-center justify-between cursor-pointer"
@@ -363,11 +363,11 @@
         </div>
       {/if}
       {#if inspectedHost.kind === "host"}
-        <button class="btn primary justify-center" onclick={() => onOpenWizard?.()}>+ Nový VM (Wizard)</button>
+        <button class="btn primary justify-center" onclick={() => onOpenWizard?.()}>+ New VM (Wizard)</button>
       {/if}
     {:else}
       <div class="text-xs" style="color: var(--text-muted);">
-        Klikni na libovolný hostitel nebo stroj v mapě topologie pro zobrazení detailů a rychlých akcí.
+        Click any host or target in the topology map to inspect details and quick actions.
       </div>
     {/if}
   </aside>

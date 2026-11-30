@@ -19,7 +19,7 @@ export function getToken() {
   return captureTokenFromUrl();
 }
 
-export async function apiJson(path, { method = "GET", lang = "cs", body } = {}) {
+export async function apiJson(path, { method = "GET", lang = "en", body } = {}) {
   const token = getToken();
   const sep = path.includes("?") ? "&" : "?";
   const headers = { "X-NixBerry-Lang": lang };

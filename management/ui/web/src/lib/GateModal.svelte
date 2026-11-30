@@ -9,7 +9,7 @@
     planError = "",
     destructive = false,
     checklist = [],
-    confirmLabel = "Spustit --apply",
+    confirmLabel = "Run --apply",
     onClose,
     onCopyCli,
     onConfirm
@@ -50,7 +50,7 @@
             <div class="mono text-xs mt-0.5 truncate" style="color: var(--text-muted);" title={cliCommand}>{cliCommand}</div>
           {/if}
         </div>
-        <button class="btn ghost" onclick={() => onClose?.()} aria-label="Zavřít">✕</button>
+        <button class="btn ghost" onclick={() => onClose?.()} aria-label="Close">✕</button>
       </div>
 
       <div class="p-4 overflow-y-auto flex-1">
@@ -59,15 +59,15 @@
             class="px-3.5 py-2.5 rounded-lg border text-xs mb-4"
             style="background: var(--amber-soft); border-color: var(--amber-border); color: var(--text);"
           >
-            <strong>Destruktivní operace:</strong> před smazáním VM a disku proběhne revalidace vlastníka, snapshotů a symlinků. Deklarace v <span class="mono">machines/vm/</span> zůstane zachována.
+            <strong>Destructive operation:</strong> before removing the VM and disk, owner, snapshots, and symlinks are revalidated. The declaration in <span class="mono">machines/vm/</span> is preserved.
           </div>
         {/if}
 
         <div class="grid grid-cols-1 md:grid-cols-[1.2fr_0.8fr] gap-4">
           <div class="min-w-0">
-            <div class="text-xs font-medium mb-1.5" style="color: var(--text-muted);">Ověřený plán (dry-run JSON)</div>
+            <div class="text-xs font-medium mb-1.5" style="color: var(--text-muted);">Verified plan (dry-run JSON)</div>
             {#if planLoading}
-              <div class="code-box text-xs" style="color: var(--text-muted);">Načítám živý plán z CLI…</div>
+              <div class="code-box text-xs" style="color: var(--text-muted);">Loading live plan from CLI…</div>
             {:else if planError}
               <div class="p-3 rounded-md text-xs border" style="background: var(--red-soft); color: var(--red); border-color: var(--red-border);">
                 {planError}
@@ -75,12 +75,12 @@
             {:else if planData}
               <pre class="code-box max-h-80">{JSON.stringify(planData, null, 2)}</pre>
             {:else}
-              <div class="code-box text-xs" style="color: var(--text-muted);">Plán není k dispozici.</div>
+              <div class="code-box text-xs" style="color: var(--text-muted);">Plan is not available.</div>
             {/if}
           </div>
 
           <div class="flex flex-col gap-2">
-            <div class="text-xs font-medium mb-0.5" style="color: var(--text-muted);">Bezpečnostní checklist</div>
+            <div class="text-xs font-medium mb-0.5" style="color: var(--text-muted);">Safety checklist</div>
             {#each checklist as item}
               <div
                 class="flex items-start gap-2 p-2.5 rounded-md border text-xs"
@@ -101,7 +101,7 @@
             {#if destructive}
               <div class="mt-2 flex flex-col gap-1.5">
                 <label class="text-xs font-medium" style="color: var(--text-muted);" for="gate-confirm-target">
-                  Pro odemknutí opiš přesný název cíle (<span class="mono">{targetName}</span>):
+                  Type the exact target name (<span class="mono">{targetName}</span>) to unlock:
                 </label>
                 <input
                   id="gate-confirm-target"
@@ -121,9 +121,9 @@
         class="px-4 py-3 border-t flex items-center justify-between gap-3"
         style="background: var(--bg-panel); border-color: var(--border);"
       >
-        <button class="btn" disabled={!cliCommand} onclick={() => onCopyCli?.(cliCommand)}>Kopírovat CLI</button>
+        <button class="btn" disabled={!cliCommand} onclick={() => onCopyCli?.(cliCommand)}>Copy CLI</button>
         <div class="flex items-center gap-2">
-          <button class="btn" onclick={() => onClose?.()}>Zrušit</button>
+          <button class="btn" onclick={() => onClose?.()}>Cancel</button>
           <button
             class="btn {destructive ? '' : 'primary'}"
             style={destructive ? "background: var(--red); border-color: var(--red); color: #ffffff;" : ""}

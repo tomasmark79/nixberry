@@ -148,7 +148,7 @@
   <div class="border-r overflow-y-auto p-1.5 flex flex-col gap-1" style="border-color: var(--border);">
     {#if sessions.length === 0}
       <div class="p-2.5 text-xs" style="color: var(--text-muted);">
-        Žádná aktivní terminálová relace. Použij tlačítko <strong>SSH</strong>, <strong>Unlock</strong> nebo <strong>Prepare-image</strong> u vybraného cíle.
+        No active terminal sessions. Use <strong>SSH</strong>, <strong>Unlock</strong>, or <strong>Prepare-image</strong> on a target.
       </div>
     {:else}
       {#each sessions as session (session.id)}
@@ -174,8 +174,8 @@
           <button
             class="btn sm ghost"
             style="width: 22px; padding: 0;"
-            title="Ukončit a zavřít relaci"
-            aria-label="Ukončit a zavřít relaci"
+            title="End and close session"
+            aria-label="End and close session"
             onclick={(e) => { e.stopPropagation(); onCloseSession?.(session.id); }}
           >×</button>
         </div>
@@ -196,13 +196,13 @@
           </span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <span class="text-[10.5px] hidden sm:inline" style="color: var(--text-dim);">127.0.0.1 PTY · vstupy se nelogují</span>
-          <button class="btn sm" onclick={() => onCopyCli?.(activeSession.cmd)}>Kopírovat CLI</button>
+          <span class="text-[10.5px] hidden sm:inline" style="color: var(--text-dim);">127.0.0.1 PTY · input not logged</span>
+          <button class="btn sm" onclick={() => onCopyCli?.(activeSession.cmd)}>Copy CLI</button>
           <button
             class="btn sm"
             style="border-color: var(--red-border); color: var(--red);"
             onclick={() => onCloseSession?.(activeSession.id)}
-          >Zavřít relaci</button>
+          >Close session</button>
         </div>
       </div>
     {/if}
@@ -210,7 +210,7 @@
     <div class="flex-1 relative min-h-0 overflow-hidden" style="background: {theme === 'light' ? '#ffffff' : '#0b0e14'};">
       {#if sessions.length === 0}
         <div class="h-full grid place-items-center text-xs p-4 text-center" style="color: var(--text-muted);">
-          Lokální webový terminál běží přes Python PTY přímo nad <code>nixberry</code> CLI na <code>127.0.0.1</code> (vhodné pro SSH, LUKS unlock i prepare-image).
+          Local web terminal runs via Python PTY directly over the <code>nixberry</code> CLI on <code>127.0.0.1</code> (safe for SSH, LUKS unlock, and prepare-image).
         </div>
       {:else}
         {#each sessions as session (session.id)}

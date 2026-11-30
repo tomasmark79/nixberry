@@ -24,7 +24,7 @@
   let searchQuery = $state("");
   let activeTab = $state("overview");
   const THEME_STORAGE_KEY = "nixberry_ui_theme_mode";
-  let lang = $state("cs");
+  let lang = $state("en");
   let themeMode = $state("system");
   let systemTheme = $state(
     typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark"
@@ -129,7 +129,7 @@
     planJobId: null,
     extraBody: {},
     destructive: false,
-    confirmLabel: "Spustit --apply",
+    confirmLabel: "Run --apply",
     checklist: [],
     planData: null,
     planLoading: false,
@@ -157,7 +157,7 @@
   function copyCli(cmd) {
     if (!cmd) return;
     navigator.clipboard?.writeText(cmd).catch(() => {});
-    showToast(`Zkopírováno: ${cmd}`);
+    showToast(`Copied: ${cmd}`);
   }
 
   let targetNames = $derived(Object.keys(targetsMap).sort());
@@ -308,7 +308,7 @@
       }
       drawerOpen = true;
     } catch (err) {
-      showToast(`Terminál (${mode}) selhal: ${err.message}`);
+      showToast(`Terminal (${mode}) failed: ${err.message}`);
     }
   }
 
@@ -333,7 +333,7 @@
         targetDetail = res.target;
       }
     } catch (err) {
-      showToast(`Chyba načtení ${name}: ${err.message}`);
+      showToast(`Failed to load ${name}: ${err.message}`);
     }
   }
 
@@ -358,7 +358,7 @@
         }
       });
     } catch (err) {
-      showToast(`Status selhal: ${err.message}`);
+      showToast(`Status failed: ${err.message}`);
     }
   }
 
@@ -400,7 +400,7 @@
   function runBackups() {
     if (!selectedName) return;
     if (needsBackupAccess && !trimmedBackupAccess) {
-      showToast("Zadej cestu k --backup-access souboru (Restic nekontaktuje zdroj).");
+      showToast("Enter the path to the --backup-access file (Restic does not contact the source).");
       return;
     }
     const body = trimmedBackupAccess ? { backupAccess: trimmedBackupAccess } : undefined;
@@ -412,7 +412,7 @@
     if (useIndependentBackupCheck) {
       const maxAge = Number.parseInt(String(backupMaxAgeSeconds).trim(), 10);
       if (!Number.isInteger(maxAge) || maxAge < 1 || maxAge > 31536000) {
-        showToast("Zadej platný limit stáří v sekundách (1–31536000).");
+        showToast("Enter a valid max age in seconds (1–31536000).");
         return;
       }
       runAction("backup-check", { body: { backupAccess: trimmedBackupAccess, maxAgeSeconds: maxAge } });
@@ -460,7 +460,7 @@
         }
       });
     } catch (err) {
-      showToast(`Akce ${action} selhala: ${err.message}`);
+      showToast(`Action ${action} failed: ${err.message}`);
     }
   }
 
@@ -490,8 +490,8 @@
     } catch {
       // Ignore storage errors
     }
-    const label = themeMode === "system" ? `systém (${systemTheme === "dark" ? "tmavý" : "světlý"})` : themeMode === "dark" ? "tmavý" : "světlý";
-    showToast(`Motiv: ${label}`);
+    const label = themeMode === "system" ? `system (${systemTheme})` : themeMode;
+    showToast(`Theme: ${label}`);
   }
 
   $effect(() => {
@@ -508,26 +508,26 @@
     const base = [];
     if (selectedName) {
       base.push(
-        { title: `Otevřít SSH terminál (${selectedName})`, cmd: `nixberry ssh ${selectedName}`, run: () => openTerminal(selectedName, "ssh") },
-        { title: `Doctor diagnostika (${selectedName})`, cmd: `nixberry doctor ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "diagnostics"; runAction("doctor"); } },
-        { title: `Verify proti receptu (${selectedName})`, cmd: `nixberry verify ${selectedName} --json`, run: () => runAction("verify") },
-        { title: `Diff proti receptu (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "recipe"; runAction("diff"); } },
-        { title: `Diff generací (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "generations"; runAction("diffg"); } },
-        { title: `Update plán (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; runAction("update-plan"); } },
+        { title: `Open SSH terminal (${selectedName})`, cmd: `nixberry ssh ${selectedName}`, run: () => openTerminal(selectedName, "ssh") },
+        { title: `Doctor diagnostics (${selectedName})`, cmd: `nixberry doctor ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "diagnostics"; runAction("doctor"); } },
+        { title: `Verify against recipe (${selectedName})`, cmd: `nixberry verify ${selectedName} --json`, run: () => runAction("verify") },
+        { title: `Diff against recipe (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "recipe"; runAction("diff"); } },
+        { title: `Diff generations (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "generations"; runAction("diffg"); } },
+        { title: `Update plan (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; runAction("update-plan"); } },
         { title: `Probe (${selectedName})`, cmd: `nixberry probe ${selectedName} --json`, run: () => runAction("probe") },
-        { title: `Cleanup náhled (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "diagnostics"; runAction("cleanup"); } },
+        { title: `Cleanup preview (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "diagnostics"; runAction("cleanup"); } },
         { title: `Backup freshness (${selectedName})`, cmd: backupCheckCliCmd(), run: () => { mainView = "fleet"; activeTab = "backups"; runBackupCheck(); } }
       );
     }
     base.push(
-      { title: "Přepnout na Topologii infrastruktury", cmd: "GET /api/topology", run: () => (mainView = "topology") },
-      { title: "Přepnout na přehled Flotily", cmd: "Flotila", run: () => (mainView = "fleet") },
-      { title: "Obnovit stav celé flotily", cmd: "nixberry status --json", run: () => refreshFleetStatus() }
+      { title: "Switch to Infrastructure Topology", cmd: "GET /api/topology", run: () => (mainView = "topology") },
+      { title: "Switch to Fleet overview", cmd: "Fleet", run: () => (mainView = "fleet") },
+      { title: "Refresh full fleet status", cmd: "nixberry status --json", run: () => refreshFleetStatus() }
     );
     for (const name of targetNames) {
       const t = targetsMap[name];
       base.push({
-        title: `Přepnout na cíl: ${name}`,
+        title: `Switch to target: ${name}`,
         cmd: `${platformLabel(t)} · ${t.configuration || "default"}`,
         run: () => selectTarget(name)
       });
@@ -630,7 +630,7 @@
     return ops.includes(op);
   }
 
-  async function openGate({ title, cliCommand, planAction, applyAction, extraBody = {}, destructive = false, confirmLabel = "Spustit --apply", checklist = [] }) {
+  async function openGate({ title, cliCommand, planAction, applyAction, extraBody = {}, destructive = false, confirmLabel = "Run --apply", checklist = [] }) {
     if (!selectedName) return;
     const target = selectedName;
     const seq = ++gateSeq;
@@ -681,7 +681,7 @@
               planError: ""
             };
           } else {
-            gate = { ...gate, planJobId: null, planLoading: false, planError: detail.error || detail.stderr || "Plán selhal." };
+            gate = { ...gate, planJobId: null, planLoading: false, planError: detail.error || detail.stderr || "Plan failed." };
           }
         },
         onError: (err) => {
@@ -710,15 +710,15 @@
   function openUpdateGate() {
     if (!selectedName) return;
     openGate({
-      title: `Aktualizace systému: ${selectedName}`,
+      title: `System update: ${selectedName}`,
       cliCommand: `nixberry update ${selectedName} --apply --json`,
       planAction: "update-plan",
       applyAction: "update-apply",
-      confirmLabel: "Spustit update --apply",
+      confirmLabel: "Run update --apply",
       checklist: [
-        { tone: "ok", title: "Dvoufázový přenos a ověření", detail: "CLI před aktivací ověří identitu, zámky a generaci na cíli." },
-        { tone: "info", title: "Bez automatického rebootu", detail: "Po aktivaci CLI oznámí, zda je potřeba ruční restart (rebootRequired)." },
-        { tone: "ok", title: "Živý průběh v Draweru", detail: "Celý stderr log poběží přes SSE v Command & Log Draweru." }
+        { tone: "ok", title: "Two-phase transfer and verification", detail: "The CLI verifies target identity, locks, and running generation before activation." },
+        { tone: "info", title: "No automatic reboot", detail: "After activation, the CLI reports whether a manual reboot is required (rebootRequired)." },
+        { tone: "ok", title: "Live progress in Drawer", detail: "Full stderr output streams over SSE in the Command & Log Drawer." }
       ]
     });
   }
@@ -726,14 +726,14 @@
   function openBackupGate() {
     if (!selectedName) return;
     openGate({
-      title: `Šifrovaná záloha: ${selectedName}`,
+      title: `Encrypted backup: ${selectedName}`,
       cliCommand: `nixberry backup ${selectedName} --apply --json`,
       planAction: "backup-plan",
       applyAction: "backup-apply",
-      confirmLabel: "Spustit backup --apply",
+      confirmLabel: "Run backup --apply",
       checklist: [
-        { tone: "ok", title: "Ověření zdrojové generace", detail: "Záloha vyžaduje shodu běžící generace a politiky s receptem." },
-        { tone: "info", title: "Žádná tajemství v prohlížeči", detail: "Přístupové klíče zůstávají na serveru nebo v privátním kontextu." }
+        { tone: "ok", title: "Source generation verification", detail: "Backup requires the running generation and policy to match the recipe." },
+        { tone: "info", title: "No secrets in browser", detail: "Access credentials stay on the server or in private local context." }
       ]
     });
   }
@@ -741,14 +741,14 @@
   function openSnapshotGate() {
     if (!selectedName) return;
     openGate({
-      title: `Lokální Btrfs snapshot: ${selectedName}`,
+      title: `Local Btrfs snapshot: ${selectedName}`,
       cliCommand: `nixberry snapshot ${selectedName} --apply --json`,
       planAction: "snapshot-plan",
       applyAction: "snapshot-apply",
-      confirmLabel: "Spustit snapshot --apply",
+      confirmLabel: "Run snapshot --apply",
       checklist: [
-        { tone: "warn", title: "Krátké pozastavení deklarovaných writerů", detail: "CLI dočasně pozastaví deklarované služby během zachycení Btrfs subvolumu." },
-        { tone: "ok", title: "Dočasný stav na zdrojovém disku", detail: "Lokální snapshot nenahrazuje vzdálenou šifrovanou zálohu." }
+        { tone: "warn", title: "Brief pause of declared writers", detail: "The CLI briefly pauses declared services while capturing the Btrfs subvolume." },
+        { tone: "ok", title: "Local state on source disk", detail: "A local snapshot does not replace a remote encrypted backup." }
       ]
     });
   }
@@ -758,15 +758,15 @@
     const outDir = exportOutputDir.trim() || `/tmp/${selectedName}-offline`;
     exportOutputDir = outDir;
     openGate({
-      title: `Offline export balíčku: ${selectedName}`,
+      title: `Offline bundle export: ${selectedName}`,
       cliCommand: `nixberry export ${selectedName} --output ${outDir} --json`,
       planAction: "export-plan",
       applyAction: "export-apply",
       extraBody: { output: outDir },
-      confirmLabel: "Spustit export",
+      confirmLabel: "Run export",
       checklist: [
-        { tone: "ok", title: "Nový adresář mimo recept", detail: `Výstup: ${outDir} (existující adresář CLI bezpečně odmítne).` },
-        { tone: "info", title: "Nevyžaduje připojení k hypervizoru", detail: "Sestaví médium, manifest, SHA256SUMS a zmrazený recept." }
+        { tone: "ok", title: "New directory outside recipe", detail: `Output: ${outDir} (the CLI safely refuses existing directories).` },
+        { tone: "info", title: "No hypervisor connection needed", detail: "Builds media, manifest, SHA256SUMS, and a frozen recipe." }
       ]
     });
   }
@@ -779,10 +779,10 @@
       planAction: "reset-plan",
       applyAction: "reset-apply",
       destructive: true,
-      confirmLabel: "Potvrdit reset --apply",
+      confirmLabel: "Confirm reset --apply",
       checklist: [
-        { tone: "warn", title: "Korektní vypnutí a odstranění disku", detail: "Nikdy neeskaluje na nucené vypnutí ani nemaže sdílené disky." },
-        { tone: "ok", title: "Deklarace zůstane zachována", detail: `Soubor machines/vm/${selectedName}.nix se nemaže.` }
+        { tone: "warn", title: "Graceful shutdown and disk removal", detail: "Never escalates to force power-off and never removes shared disks." },
+        { tone: "ok", title: "Declaration is preserved", detail: `File machines/vm/${selectedName}.nix is not deleted.` }
       ]
     });
   }
@@ -790,22 +790,22 @@
   function openReproduceGate() {
     if (!selectedName) return;
     openGate({
-      title: `První nasazení VM: ${selectedName}`,
+      title: `Initial VM deployment: ${selectedName}`,
       cliCommand: `nixberry reproduce ${selectedName} --apply`,
       planAction: "plan",
       applyAction: "reproduce-apply",
-      confirmLabel: "Spustit reproduce --apply",
+      confirmLabel: "Run reproduce --apply",
       checklist: [
-        { tone: "ok", title: "Pre-flight kontrola hypervizoru", detail: "Ověří úložiště, síť, MAC adresy a že VM ještě neexistuje." },
-        { tone: "info", title: "Vytvoření, import/instalace a ověření bootu", detail: "CLI vytvoří VM podle metody (image/iso), spustí ji a ověří boot z disku." },
-        { tone: "ok", title: "Živý log v Draweru", detail: "Operace běží neinteraktivně a celý průběh uvidíš v Command & Log Draweru." }
+        { tone: "ok", title: "Hypervisor pre-flight check", detail: "Verifies storage, network, MAC addresses, and that the VM does not already exist." },
+        { tone: "info", title: "Create, import/install, and verify boot", detail: "The CLI creates the VM using its declared method (image/iso), boots it, and verifies disk boot." },
+        { tone: "ok", title: "Live log in Drawer", detail: "Runs non-interactively with full progress in the Command & Log Drawer." }
       ]
     });
   }
 
   async function handleVmCreated(result, cliCommand, stderrText = "") {
     wizardOpen = false;
-    showToast(`Deklarace vytvořena: ${result?.target || ""}`);
+    showToast(`Declaration created: ${result?.target || ""}`);
     upsertJob({
       id: `job-scaffold-${Date.now()}`,
       action: "scaffold",
@@ -837,11 +837,11 @@
         <button
           class="btn {mainView === 'fleet' ? 'primary' : 'ghost'}"
           onclick={() => (mainView = "fleet")}
-        >Flotila</button>
+        >Fleet</button>
         <button
           class="btn {mainView === 'topology' ? 'primary' : 'ghost'}"
           onclick={() => (mainView = "topology")}
-        >Topologie</button>
+        >Topology</button>
       </div>
       {#if meta.recipe}
         <span class="pill mono truncate max-w-[300px] hidden xl:inline-flex" title={meta.recipe}>{meta.recipe}</span>
@@ -853,22 +853,22 @@
         style="background: var(--bg); border-color: var(--border); color: var(--text-muted);"
         onclick={() => { paletteOpen = true; paletteQuery = ""; paletteIndex = 0; }}
       >
-        <span>Rychlý příkaz nebo cíl…</span>
+        <span>Quick command or target…</span>
         <kbd class="mono px-1.5 py-0.5 rounded border text-[11px]" style="background: var(--bg-panel); border-color: var(--border-strong);">Ctrl+K</kbd>
       </button>
-      <button class="btn primary" onclick={() => (wizardOpen = true)}>+ Nový VM</button>
-      <button class="btn" onclick={refreshFleetStatus}>Obnovit stav</button>
+      <button class="btn primary" onclick={() => (wizardOpen = true)}>+ New VM</button>
+      <button class="btn" onclick={refreshFleetStatus}>Refresh status</button>
       <button
         class="btn ghost uppercase min-w-[30px]"
         onclick={toggleLang}
-        title="Přepnout jazyk CLI (NIXBERRY_LANG)"
-        aria-label="Přepnout jazyk CLI ({lang})"
+        title="Switch CLI language (NIXBERRY_LANG)"
+        aria-label="Switch CLI language ({lang})"
       >{lang}</button>
       <button
         class="btn ghost min-w-[30px]"
         onclick={toggleTheme}
-        title={themeMode === "system" ? `Motiv: systém (${systemTheme === "dark" ? "tmavý" : "světlý"})` : themeMode === "dark" ? "Motiv: tmavý" : "Motiv: světlý"}
-        aria-label={themeMode === "system" ? `Přepnout motiv (aktuálně systém: ${systemTheme === "dark" ? "tmavý" : "světlý"})` : themeMode === "dark" ? "Přepnout motiv (aktuálně tmavý)" : "Přepnout motiv (aktuálně světlý)"}
+        title={themeMode === "system" ? `Theme: system (${systemTheme})` : `Theme: ${themeMode}`}
+        aria-label={themeMode === "system" ? `Switch theme (currently system: ${systemTheme})` : `Switch theme (currently ${themeMode})`}
       >{themeMode === "system" ? "◐" : themeMode === "dark" ? "☾" : "☀"}</button>
     </div>
   </header>
@@ -893,23 +893,23 @@
       <div class="p-3 border-b flex flex-col gap-2" style="border-color: var(--border);">
         <input
           bind:value={searchQuery}
-          placeholder="Filtrovat cíle, platformy, konfigurace…"
-          aria-label="Filtrovat cíle"
+          placeholder="Filter targets, platforms, configurations…"
+          aria-label="Filter targets"
           class="field w-full"
         />
         <div class="flex gap-1.5 flex-wrap">
-          <span class="pill">{targetNames.length} cílů</span>
-          <span class="pill green">{runningCount} běží</span>
+          <span class="pill">{targetNames.length} targets</span>
+          <span class="pill green">{runningCount} running</span>
         </div>
       </div>
 
       <div class="flex-1 overflow-y-auto p-2">
         {#if loadingFleet}
-          <div class="p-4 text-xs" style="color: var(--text-muted);">Načítám deklarace (`nixberry list --json`)…</div>
+          <div class="p-4 text-xs" style="color: var(--text-muted);">Loading declarations (`nixberry list --json`)…</div>
         {:else if fleetError}
           <div class="p-3 rounded-md text-xs" style="background: var(--red-soft); color: var(--red);">{fleetError}</div>
         {:else if filteredGroups.length === 0}
-          <div class="p-4 text-xs text-center" style="color: var(--text-muted);">Žádné deklarované cíle.</div>
+          <div class="p-4 text-xs text-center" style="color: var(--text-muted);">No declared targets.</div>
         {:else}
           {#each filteredGroups as [group, items]}
             <div class="text-[10.5px] uppercase tracking-wider font-semibold px-2 pt-2.5 pb-1" style="color: var(--text-dim);">
@@ -946,7 +946,7 @@
     <main class="flex flex-col min-h-0 overflow-hidden">
       {#if !selectedTarget}
         <div class="flex-1 grid place-items-center text-sm" style="color: var(--text-muted);">
-          Vyber cíl v levém panelu.
+          Select a target from the left panel.
         </div>
       {:else}
         <div class="px-5 pt-3.5 border-b" style="background: var(--bg-elev); border-color: var(--border);">
@@ -959,7 +959,7 @@
                 {:else if selectedStatus?.state}
                   <span class="pill {selectedStatus.state === 'error' ? 'red' : ''}">○ {selectedStatus.state}</span>
                 {:else}
-                  <span class="pill">stav se načítá…</span>
+                  <span class="pill">loading status…</span>
                 {/if}
                 <span class="pill accent">{selectedTarget.configuration || "default"}</span>
                 {#if selectedTarget.rootFilesystem}
@@ -983,18 +983,18 @@
               <button class="btn" disabled={!opAvailable("doctor")} onclick={() => { activeTab = "diagnostics"; runAction("doctor"); }}>Doctor</button>
               <button class="btn" disabled={!opAvailable("ssh")} onclick={() => openTerminal(selectedName, "ssh")}>SSH</button>
               {#if isAbsent}
-                <button class="btn" onclick={() => (activeTab = "deployment")}>Postup nasazení</button>
+                <button class="btn" onclick={() => (activeTab = "deployment")}>Deployment guide</button>
               {/if}
             </div>
           </div>
 
           <nav class="flex gap-1 overflow-x-auto">
             {#each [
-              ["overview", "Přehled & Síť"],
-              ["updates", "Aktualizace & Diff"],
-              ["backups", "Zálohy & Snapshoty"],
-              ["diagnostics", "Diagnostika & Úklid"],
-              ["deployment", "Nasazení & Plán"]
+              ["overview", "Overview & Network"],
+              ["updates", "Updates & Diff"],
+              ["backups", "Backups & Snapshots"],
+              ["diagnostics", "Diagnostics & Cleanup"],
+              ["deployment", "Deployment & Plan"]
             ] as [id, label]}
               <button
                 class="px-3 py-2 text-[12.8px] font-medium border-b-2 cursor-pointer flex items-center gap-1.5 bg-transparent border-x-0 border-t-0"
@@ -1015,17 +1015,17 @@
           {#if activeTab === "overview"}
             <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
               <div class="card">
-                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Stav &amp; Adresa</div>
+                <div class="text-xs mb-1.5" style="color: var(--text-muted);">State &amp; Address</div>
                 <div class="text-base font-semibold">{selectedStatus?.state || "—"}</div>
                 <div class="mono text-xs mt-1" style="color: var(--text-dim);">{selectedStatus?.addresses?.join(", ") || selectedStatus?.error || "—"}</div>
               </div>
               <div class="card">
-                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Konfigurace &amp; Profil</div>
+                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Configuration &amp; Profile</div>
                 <div class="text-base font-semibold">{selectedTarget.configuration || "default"}</div>
                 <div class="mono text-xs mt-1" style="color: var(--text-dim);">{selectedTarget.profile || "—"}</div>
               </div>
               <div class="card">
-                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Hardware / Zdroje</div>
+                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Hardware / Resources</div>
                 {#if selectedTarget.backend === "rpi"}
                   <div class="text-base font-semibold mono">{selectedTarget.spec?.hardwareSerial || "RPi 5"}</div>
                   <div class="mono text-xs mt-1 truncate" style="color: var(--text-dim);" title={selectedTarget.spec?.diskDevice}>{selectedTarget.spec?.diskDevice || "—"}</div>
@@ -1035,7 +1035,7 @@
                 {/if}
               </div>
               <div class="card">
-                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Bezpečnost &amp; Reset</div>
+                <div class="text-xs mb-1.5" style="color: var(--text-muted);">Security &amp; Reset</div>
                 <div class="text-base font-semibold uppercase">{selectedTarget.security?.mode || "none"}</div>
                 <div class="mono text-xs mt-1" style="color: var(--text-dim);">allowReset: {String(Boolean(selectedTarget.allowReset))}</div>
               </div>
@@ -1044,12 +1044,12 @@
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5 mb-4">
               <div class="card min-w-0">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Síťová rozhraní (deklarace)</span>
+                  <span class="font-semibold text-xs">Network Interfaces (declared)</span>
                   <span class="mono text-xs" style="color: var(--text-dim);">nixberry show {selectedName} --json</span>
                 </div>
                 <div class="table-wrap">
                   <table>
-                    <thead><tr><th>Rozhraní</th><th>MAC</th><th>Režim</th><th>Adresa</th></tr></thead>
+                    <thead><tr><th>Interface</th><th>MAC</th><th>Mode</th><th>Address</th></tr></thead>
                     <tbody>
                       {#each extractInterfaces(selectedTarget) as nic}
                         <tr>
@@ -1067,7 +1067,7 @@
               <div class="card min-w-0">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <div class="flex items-center gap-2">
-                    <span class="font-semibold text-xs">Poslední výsledek</span>
+                    <span class="font-semibold text-xs">Latest Result</span>
                     {#if targetData.verify || targetData.probe}
                       <div class="segmented sm">
                         <button
@@ -1093,14 +1093,14 @@
                 {:else if targetData.verify}
                   <pre class="code-box max-h-56">{JSON.stringify(targetData.verify, null, 2)}</pre>
                 {:else}
-                  <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>Verify</strong> nebo <strong>Probe</strong> pro živé ověření cíle.</div>
+                  <div class="text-xs" style="color: var(--text-muted);">Click <strong>Verify</strong> or <strong>Probe</strong> to run a live check on this target.</div>
                 {/if}
               </div>
             </div>
 
             {#if selectedTarget.operations?.length}
               <div class="card">
-                <div class="font-semibold text-xs mb-2">Dostupné operace pro tento cíl</div>
+                <div class="font-semibold text-xs mb-2">Available operations for this target</div>
                 <div class="flex gap-1.5 flex-wrap">
                   {#each selectedTarget.operations as op}
                     <span class="pill mono">{op}</span>
@@ -1120,21 +1120,21 @@
                     <button
                       class="btn {diffMode === 'recipe' ? 'primary' : 'ghost'}"
                       onclick={() => (diffMode = "recipe")}
-                    >Recept vs. běžící (diff)</button>
+                    >Recipe vs. running (diff)</button>
                     <button
                       class="btn {diffMode === 'generations' ? 'primary' : 'ghost'}"
                       onclick={() => (diffMode = "generations")}
-                    >Generace (diffg)</button>
+                    >Generations (diffg)</button>
                   </div>
                   <button class="btn" disabled={!opAvailable(diffMode === "recipe" ? "diff" : "diffg")} onclick={() => runAction(diffMode === "recipe" ? "diff" : "diffg")}>
-                    Spustit {diffMode === "recipe" ? "diff" : "diffg"}
+                    Run {diffMode === "recipe" ? "diff" : "diffg"}
                   </button>
                 </div>
                 <div class="flex items-center gap-2">
                   {#if diffMode === "recipe" && activeDiff?.closureSize}
                     <span class="pill mono">Closure delta: {formatDelta(activeDiff.closureSize.delta)}</span>
                   {/if}
-                  <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Aktualizovat…</button>
+                  <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update…</button>
                 </div>
               </div>
 
@@ -1147,9 +1147,9 @@
                         <span class="mono text-[12px] whitespace-nowrap">{activeDiff.runningSystem || "—"}</span>
                       </div>
                       {#if activeDiff.changed === false}
-                        <span class="pill green shrink-0">Shodné</span>
+                        <span class="pill green shrink-0">In sync</span>
                       {:else if activeDiff.changed === true}
-                        <span class="pill accent shrink-0">Rozdíl</span>
+                        <span class="pill accent shrink-0">Differs</span>
                       {/if}
                     </div>
                     <div class="flex items-baseline gap-2 min-w-0">
@@ -1175,19 +1175,19 @@
 
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
                   <div class="flex items-center gap-1.5">
-                    {#each [["ALL", "Vše"], ["U", "Aktualizováno"], ["A", "Přidáno"], ["R", "Odebráno"], ["D", "Downgrade"]] as [code, label]}
+                    {#each [["ALL", "All"], ["U", "Upgraded"], ["A", "Added"], ["R", "Removed"], ["D", "Downgraded"]] as [code, label]}
                       <button class="btn sm {diffFilter === code ? 'primary' : 'ghost'}" onclick={() => (diffFilter = code)}>{label}</button>
                     {/each}
                   </div>
-                  <button class="btn sm ghost" onclick={() => (showRawDiff = !showRawDiff)}>{showRawDiff ? "Tabulka" : "Surový nvd výstup"}</button>
+                  <button class="btn sm ghost" onclick={() => (showRawDiff = !showRawDiff)}>{showRawDiff ? "Table" : "Raw nvd output"}</button>
                 </div>
 
                 {#if showRawDiff}
-                  <pre class="code-box max-h-96">{activeDiff.output || "(prázdný výstup)"}</pre>
+                  <pre class="code-box max-h-96">{activeDiff.output || "(empty output)"}</pre>
                 {:else if filteredChanges.length}
                   <div class="table-wrap">
                     <table>
-                      <thead><tr><th class="w-20">Typ</th><th>Balíček</th><th>Verze</th></tr></thead>
+                      <thead><tr><th class="w-20">Type</th><th>Package</th><th>Version</th></tr></thead>
                       <tbody>
                         {#each filteredChanges as row}
                           <tr>
@@ -1202,13 +1202,13 @@
                 {:else}
                   <div class="p-4 text-center text-xs" style="color: var(--text-muted);">
                     {activeDiff.changed === false
-                      ? (diffMode === "recipe" ? "Běžící systém přesně odpovídá receptu." : "Mezi porovnávanými generacemi nejsou žádné změny balíčků.")
-                      : "Žádné položky pro zvolený filtr."}
+                      ? (diffMode === "recipe" ? "The running system matches the recipe exactly." : "No package changes between the compared generations.")
+                      : "No items match the selected filter."}
                   </div>
                 {/if}
               {:else}
                 <div class="text-xs" style="color: var(--text-muted);">
-                  Spusť <strong>diff</strong> nebo <strong>diffg</strong> pro zobrazení změn balíčků.
+                  Run <strong>diff</strong> or <strong>diffg</strong> to inspect package changes.
                 </div>
               {/if}
             </div>
@@ -1217,8 +1217,8 @@
               {@const uplan = targetData["update-plan"]}
               <div class="card">
                 <div class="flex items-center justify-between mb-2.5">
-                  <span class="font-semibold text-xs">Update plán (read-only)</span>
-                  <button class="btn" onclick={() => copyCli(uplan.command)}>Kopírovat CLI</button>
+                  <span class="font-semibold text-xs">Update plan (read-only)</span>
+                  <button class="btn" onclick={() => copyCli(uplan.command)}>Copy CLI</button>
                 </div>
                 <pre class="code-box">{JSON.stringify(uplan, null, 2)}</pre>
               </div>
@@ -1228,32 +1228,32 @@
             <div class="flex flex-col gap-3.5">
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Restic zálohy &amp; čerstvost</span>
+                  <span class="font-semibold text-xs">Restic backups &amp; freshness</span>
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <button
                       class="btn"
                       disabled={!opAvailable("backup-check")}
                       title={backupCheckCliCmd()}
                       onclick={runBackupCheck}
-                    >Kontrola záloh</button>
+                    >Check freshness</button>
                     <button
                       class="btn"
                       disabled={!opAvailable("backups") || (needsBackupAccess && !trimmedBackupAccess)}
-                      title={needsBackupAccess && !trimmedBackupAccess ? "Restic backups vyžaduje --backup-access PRIVATE_CONTEXT_FILE" : backupsCliCmd()}
+                      title={needsBackupAccess && !trimmedBackupAccess ? "Restic backups requires --backup-access PRIVATE_CONTEXT_FILE" : backupsCliCmd()}
                       onclick={runBackups}
-                    >Seznam záloh</button>
+                    >List backups</button>
                     <button
                       class="btn primary"
                       disabled={!opAvailable("backup")}
                       onclick={openBackupGate}
-                    >Zálohovat…</button>
+                    >Back up…</button>
                   </div>
                 </div>
                 {#if needsBackupAccess}
                   <div class="mb-3 p-2.5 rounded-md border flex flex-col gap-2" style="background: var(--bg); border-color: var(--border);">
                     <div class="flex flex-col gap-1">
                       <label class="text-[11px] font-medium" style="color: var(--text-muted);" for="backup-access-input">
-                        Privátní kontext pro Restic (<code>--backup-access</code>)
+                        Private context for Restic (<code>--backup-access</code>)
                       </label>
                       <input
                         id="backup-access-input"
@@ -1268,7 +1268,7 @@
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                       <label class="inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer" style="color: var(--text-muted);">
                         <input type="checkbox" bind:checked={independentBackupCheck} />
-                        <span>Použít <code>--backup-access</code> i pro <code>backup-check</code> (bez SSH na zdroj)</span>
+                        <span>Use <code>--backup-access</code> for <code>backup-check</code> too (no SSH to source)</span>
                       </label>
                       {#if useIndependentBackupCheck}
                         <label class="inline-flex items-center gap-1.5 text-[11.5px]" style="color: var(--text-muted);">
@@ -1285,7 +1285,7 @@
                       {/if}
                     </div>
                     <div class="text-[11px]" style="color: var(--text-muted);">
-                      <code>backups</code> čte zálohy přímo z úložiště (vyžaduje cestu výše). <code>backup-check</code> bez zaškrtnutí kontroluje přes SSH na serveru.
+                      <code>backups</code> reads directly from storage (requires the path above). Unchecked <code>backup-check</code> checks over SSH on the server.
                     </div>
                   </div>
                 {/if}
@@ -1295,7 +1295,7 @@
                 {#if targetData.backups?.snapshots?.length}
                   <div class="overflow-x-auto">
                     <table>
-                      <thead><tr><th>Snapshot ID</th><th>Vytvořeno</th><th>Stav</th></tr></thead>
+                      <thead><tr><th>Snapshot ID</th><th>Created</th><th>State</th></tr></thead>
                       <tbody>
                         {#each targetData.backups.snapshots as snap}
                           <tr>
@@ -1312,9 +1312,9 @@
                 {:else}
                   <div class="text-xs" style="color: var(--text-muted);">
                     {#if needsBackupAccess && !trimmedBackupAccess}
-                      Pro <strong>backups</strong> zadej cestu k <code>--backup-access</code> souboru; <strong>backup-check</strong> můžeš spustit rovnou přes zdroj.
+                      Enter a <code>--backup-access</code> file path to list backups, or run <strong>Check freshness</strong> directly over SSH.
                     {:else}
-                      Klikni na <strong>backup-check</strong> nebo <strong>backups</strong>.
+                      Click <strong>Check freshness</strong> or <strong>List backups</strong>.
                     {/if}
                   </div>
                 {/if}
@@ -1322,16 +1322,16 @@
 
               <div class="card">
                 <div class="flex items-center justify-between mb-3">
-                  <span class="font-semibold text-xs">Lokální Btrfs snapshoty</span>
+                  <span class="font-semibold text-xs">Local Btrfs snapshots</span>
                   <div class="flex items-center gap-1.5">
-                    <button class="btn" disabled={!opAvailable("snapshots")} title={`nixberry snapshots ${selectedName} --json`} onclick={() => runAction("snapshots")}>Seznam snapshotů</button>
-                    <button class="btn primary" disabled={!opAvailable("snapshot")} onclick={openSnapshotGate}>Vytvořit snapshot…</button>
+                    <button class="btn" disabled={!opAvailable("snapshots")} title={`nixberry snapshots ${selectedName} --json`} onclick={() => runAction("snapshots")}>List snapshots</button>
+                    <button class="btn primary" disabled={!opAvailable("snapshot")} onclick={openSnapshotGate}>Create snapshot…</button>
                   </div>
                 </div>
                 {#if targetData.snapshots}
                   <pre class="code-box max-h-80">{JSON.stringify(targetData.snapshots, null, 2)}</pre>
                 {:else}
-                  <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>snapshots</strong> pro načtení lokálních capture záznamů.</div>
+                  <div class="text-xs" style="color: var(--text-muted);">Click <strong>List snapshots</strong> to inspect local capture records.</div>
                 {/if}
               </div>
             </div>
@@ -1339,13 +1339,13 @@
           {:else if activeTab === "diagnostics"}
             <div class="card mb-4">
               <div class="flex items-center justify-between mb-3">
-                <span class="font-semibold text-xs">Diagnostika (nixberry doctor {selectedName} --json)</span>
-                <button class="btn" disabled={!opAvailable("doctor")} onclick={() => runAction("doctor")}>Spustit doctor</button>
+                <span class="font-semibold text-xs">Diagnostics (nixberry doctor {selectedName} --json)</span>
+                <button class="btn" disabled={!opAvailable("doctor")} onclick={() => runAction("doctor")}>Run doctor</button>
               </div>
               {#if doctorChecks.length}
                 <div class="table-wrap">
                   <table>
-                    <thead><tr><th class="w-32">Kontrola</th><th class="w-24">Stav</th><th>Detail</th></tr></thead>
+                    <thead><tr><th class="w-32">Check</th><th class="w-24">Level</th><th>Detail</th></tr></thead>
                     <tbody>
                       {#each doctorChecks as check}
                         <tr>
@@ -1361,19 +1361,19 @@
                   </table>
                 </div>
               {:else}
-                <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>Spustit doctor</strong> pro živou kontrolu identity, sítě, služeb a disků.</div>
+                <div class="text-xs" style="color: var(--text-muted);">Click <strong>Run doctor</strong> for a live check of identity, networking, services, and disks.</div>
               {/if}
             </div>
 
             <div class="card">
               <div class="flex items-center justify-between mb-3">
-                <span class="font-semibold text-xs">Náhled úklidu (nixberry cleanup {selectedName} --json)</span>
-                <button class="btn" disabled={!opAvailable("cleanup")} onclick={() => runAction("cleanup")}>Načíst cleanup</button>
+                <span class="font-semibold text-xs">Cleanup preview (nixberry cleanup {selectedName} --json)</span>
+                <button class="btn" disabled={!opAvailable("cleanup")} onclick={() => runAction("cleanup")}>Load cleanup</button>
               </div>
               {#if cleanupReport?.targets?.[selectedName]?.generations?.length}
                 <div class="table-wrap">
                   <table>
-                    <thead><tr><th>Generace</th><th>Vytvořeno</th><th>Closure</th><th>Hodnocení</th><th>Ochrana</th></tr></thead>
+                    <thead><tr><th>Generation</th><th>Created</th><th>Closure</th><th>Status</th><th>Protection</th></tr></thead>
                     <tbody>
                       {#each cleanupReport.targets[selectedName].generations as g}
                         <tr>
@@ -1390,7 +1390,7 @@
               {:else if cleanupReport}
                 <pre class="code-box max-h-72">{JSON.stringify(cleanupReport, null, 2)}</pre>
               {:else}
-                <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>Načíst cleanup</strong> (čistě read-only, nic nemaže).</div>
+                <div class="text-xs" style="color: var(--text-muted);">Click <strong>Load cleanup</strong> (strictly read-only, deletes nothing).</div>
               {/if}
             </div>
 
@@ -1404,57 +1404,57 @@
                   <div class="flex items-start justify-between gap-3 flex-wrap mb-2.5">
                     <div>
                       <div class="font-semibold text-xs">
-                        Šifrovaný VM ({selectedTarget.security?.mode?.toUpperCase()}){selectedTarget.offline ? " · offline" : ""} — interaktivní příprava v terminálu
+                        Encrypted VM ({selectedTarget.security?.mode?.toUpperCase()}){selectedTarget.offline ? " · offline" : ""} — interactive terminal preparation
                       </div>
                       <div class="text-xs mt-1" style="color: var(--text-muted);">
-                        <code>prepare-image</code>{selectedTarget.offline ? " vyžaduje interaktivní LUKS heslo před exportem." : " i první odemčení při reproduce vyžadují interaktivní LUKS heslo v terminálu (hesla do prohlížeče nepřenášíme)."}
+                        <code>prepare-image</code>{selectedTarget.offline ? " requires an interactive LUKS passphrase before export." : " and the initial unlock during reproduce require an interactive LUKS passphrase in the terminal (passphrases are never logged)."}
                       </div>
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <button class="btn" onclick={() => runAction("prepare-image-plan")}>prepare-image --dry-run</button>
-                      <button class="btn primary" onclick={() => openTerminal(selectedName, "prepare-image")}>prepare-image (terminál)</button>
-                      <button class="btn" onclick={() => copyCli(luksDeployScript)}>Kopírovat příkazy</button>
+                      <button class="btn primary" onclick={() => openTerminal(selectedName, "prepare-image")}>prepare-image (terminal)</button>
+                      <button class="btn" onclick={() => copyCli(luksDeployScript)}>Copy commands</button>
                     </div>
                   </div>
                   <pre class="code-box">{luksDeployScript}</pre>
                   {#if !selectedTarget.offline}
                     <div class="flex items-center justify-between gap-2 flex-wrap mt-2.5 pt-2.5 border-t" style="border-color: var(--border);">
                       <div class="text-[11.5px]" style="color: var(--text-muted);">
-                        Odemknout běžící initrd (volitelně s ruční IP adresou):
+                        Unlock running initrd (optional manual IP address):
                       </div>
                       <div class="flex items-center gap-1.5 flex-wrap">
                         <input
                           bind:value={unlockAddressInput}
-                          placeholder="IP adresa (volitelné)"
-                          aria-label="IP adresa pro unlock"
+                          placeholder="IP address (optional)"
+                          aria-label="IP address for unlock"
                           class="field mono w-44"
                         />
                         <button
                           class="btn"
                           onclick={() => openTerminal(selectedName, "unlock", { address: unlockAddressInput })}
-                        >unlock (terminál)</button>
+                        >unlock (terminal)</button>
                       </div>
                     </div>
                   {/if}
                 {:else if selectedTarget.offline}
                   <div class="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                      <div class="font-semibold text-xs">Offline deklarace — bez správy hypervizoru</div>
+                      <div class="font-semibold text-xs">Offline declaration — unmanaged hypervisor</div>
                       <div class="text-xs mt-0.5" style="color: var(--text-muted);">
-                        Připrav offline balíček (disk/ISO + manifest + recept) přes <strong>Exportovat balíček…</strong> níže.
+                        Build an offline bundle (disk/ISO + manifest + recipe) via <strong>Export bundle…</strong> below.
                       </div>
                     </div>
-                    <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Exportovat balíček…</button>
+                    <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export bundle…</button>
                   </div>
                 {:else if canWebDeploy}
                   <div class="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                      <div class="font-semibold text-xs">VM zatím existuje jen jako deklarace (stav: absent)</div>
+                      <div class="font-semibold text-xs">VM exists only as a declaration (state: absent)</div>
                       <div class="text-xs mt-0.5" style="color: var(--text-muted);">
-                        <code>update</code> vyžaduje běžící SSH. Pro první vytvoření, import/instalaci a ověření bootu spusť <strong>Nasadit VM…</strong>.
+                        <code>update</code> requires running SSH. To create, import/install, and verify disk boot for the first time, run <strong>Deploy VM…</strong>.
                       </div>
                     </div>
-                    <button class="btn primary" onclick={openReproduceGate}>Nasadit VM…</button>
+                    <button class="btn primary" onclick={openReproduceGate}>Deploy VM…</button>
                   </div>
                 {/if}
               </div>
@@ -1463,18 +1463,18 @@
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Pre-flight plán &amp; nasazení</span>
+                  <span class="font-semibold text-xs">Pre-flight plan &amp; deployment</span>
                   <div class="flex items-center gap-1.5">
-                    <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Načíst plán</button>
+                    <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Load plan</button>
                     {#if canWebDeploy}
-                      <button class="btn primary" onclick={openReproduceGate}>Nasadit VM…</button>
+                      <button class="btn primary" onclick={openReproduceGate}>Deploy VM…</button>
                     {/if}
                   </div>
                 </div>
                 {#if targetData.plan}
                   <pre class="code-box max-h-96">{JSON.stringify(targetData.plan, null, 2)}</pre>
                 {:else}
-                  <div class="text-xs" style="color: var(--text-muted);">Spustí read-only ověření hypervizoru / RPi bez vytváření VM nebo zápisu na disk.</div>
+                  <div class="text-xs" style="color: var(--text-muted);">Runs a read-only hypervisor / RPi verification without creating a VM or writing to disk.</div>
                 {/if}
               </div>
 
@@ -1482,37 +1482,37 @@
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <span class="font-semibold text-xs">Reset VM</span>
                   <div class="flex items-center gap-1.5">
-                    <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Načíst reset plán</button>
+                    <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Load reset plan</button>
                     <button
                       class="btn"
                       style="border-color: var(--red-border); color: var(--red);"
                       disabled={!opAvailable("reset") || !selectedTarget.allowReset}
                       onclick={openResetGate}
-                    >Resetovat VM…</button>
+                    >Reset VM…</button>
                   </div>
                 </div>
                 {#if !selectedTarget.allowReset}
-                  <div class="text-xs" style="color: var(--text-muted);">Odstranění není povoleno (`allowReset = false`).</div>
+                  <div class="text-xs" style="color: var(--text-muted);">Removal is not allowed (<code>allowReset = false</code>).</div>
                 {:else if targetData["reset-plan"]}
                   <pre class="code-box max-h-96">{JSON.stringify(targetData["reset-plan"], null, 2)}</pre>
                 {:else}
-                  <div class="text-xs" style="color: var(--text-muted);">Ověří disky, snapshoty a symlinky bez vypnutí nebo mazání.</div>
+                  <div class="text-xs" style="color: var(--text-muted);">Verifies disks, snapshots, and symlinks without shutting down or deleting anything.</div>
                 {/if}
               </div>
 
               <div class="card xl:col-span-2">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Offline export balíčku</span>
-                  <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Exportovat balíček…</button>
+                  <span class="font-semibold text-xs">Offline bundle export</span>
+                  <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export bundle…</button>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                   <input
                     bind:value={exportOutputDir}
                     placeholder={`/tmp/${selectedName}-offline`}
-                    aria-label="Výstupní adresář pro offline export"
+                    aria-label="Output directory for offline export"
                     class="field flex-1 mono"
                   />
-                  <span class="text-xs" style="color: var(--text-dim);">Nový cílový adresář mimo recept (`--output`).</span>
+                  <span class="text-xs" style="color: var(--text-dim);">New output directory outside the recipe (<code>--output</code>).</span>
                 </div>
               </div>
             </div>
@@ -1532,7 +1532,7 @@
       class="absolute -top-1 left-0 right-0 h-2 cursor-ns-resize z-20 group"
       role="separator"
       aria-orientation="horizontal"
-      aria-label="Změnit výšku log draweru"
+      aria-label="Resize drawer height"
       onpointerdown={startDrawerResize}
     >
       <div
@@ -1557,24 +1557,24 @@
           <button
             class="btn {drawerMode === 'logs' ? 'primary' : 'ghost'}"
             onclick={() => { drawerMode = "logs"; drawerOpen = true; drawerAutoFollow = true; }}
-          >Logy</button>
+          >Logs</button>
           <button
             class="btn {drawerMode === 'terminal' ? 'primary' : 'ghost'}"
             onclick={() => { drawerMode = "terminal"; drawerOpen = true; if (drawerHeight < 320) drawerHeight = 320; }}
           >
-            Terminál{#if runningTerminalCount > 0} ({runningTerminalCount}){/if}
+            Terminal{#if runningTerminalCount > 0} ({runningTerminalCount}){/if}
           </button>
         </div>
         <span class="mono text-xs truncate" style="color: var(--text-muted);">
           {drawerMode === "terminal"
-            ? (terminalSessions.find((s) => s.id === activeTerminalId)?.cmd || "Lokální PTY terminál")
+            ? (terminalSessions.find((s) => s.id === activeTerminalId)?.cmd || "Local PTY terminal")
             : (activeJob?.cmd || "—")}
         </span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         {#if drawerMode === "terminal"}
           <span class="pill {runningTerminalCount > 0 ? 'green' : ''}">
-            {runningTerminalCount > 0 ? `${runningTerminalCount} aktivní` : "idle"}
+            {runningTerminalCount > 0 ? `${runningTerminalCount} active` : "idle"}
           </span>
         {:else}
           <span class="pill {activeJob?.status === 'running' ? 'accent' : (activeJob?.status === 'error' ? 'red' : 'green')}">
@@ -1608,7 +1608,7 @@
         <div class="flex flex-col min-h-0">
           <div class="flex items-center justify-between px-3 py-1.5 border-b gap-2" style="border-color: var(--border);">
             <div class="flex items-center gap-1.5">
-              <button class="btn sm {drawerView === 'stderr' ? 'primary' : 'ghost'}" onclick={() => { drawerView = "stderr"; drawerAutoFollow = true; }}>stderr (průběh)</button>
+              <button class="btn sm {drawerView === 'stderr' ? 'primary' : 'ghost'}" onclick={() => { drawerView = "stderr"; drawerAutoFollow = true; }}>stderr (progress)</button>
               <button class="btn sm {drawerView === 'stdout' ? 'primary' : 'ghost'}" onclick={() => { drawerView = "stdout"; drawerAutoFollow = true; }}>stdout (JSON)</button>
             </div>
             <div class="flex items-center gap-1.5">
@@ -1616,9 +1616,9 @@
                 <button
                   class="btn sm ghost"
                   onclick={() => { drawerAutoFollow = true; if (drawerLogEl) drawerLogEl.scrollTop = drawerLogEl.scrollHeight; }}
-                >↓ Konec logu</button>
+                >↓ Jump to end</button>
               {/if}
-              <button class="btn sm" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Kopírovat CLI</button>
+              <button class="btn sm" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy CLI</button>
             </div>
           </div>
           {#if activeJob?.error}
@@ -1658,7 +1658,7 @@
     style="background: rgba(5, 8, 14, 0.68); backdrop-filter: blur(3px);"
     role="dialog"
     aria-modal="true"
-    aria-label="Paleta příkazů"
+    aria-label="Command palette"
     tabindex="-1"
     onclick={(e) => { if (e.target === e.currentTarget) paletteOpen = false; }}
     onkeydown={(e) => { if (e.key === "Escape") paletteOpen = false; }}
@@ -1668,8 +1668,8 @@
         <input
           bind:this={paletteInput}
           bind:value={paletteQuery}
-          placeholder="Napiš akci nebo cíl (doctor, diff, verify, broucek…)"
-          aria-label="Hledat akci nebo cíl"
+          placeholder="Type an action or target (doctor, diff, verify, broucek…)"
+          aria-label="Search actions or targets"
           class="flex-1 bg-transparent border-none text-sm"
           style="color: var(--text);"
         />
@@ -1686,7 +1686,7 @@
             <span class="mono text-[11px] truncate" style="color: var(--text-dim);">{item.cmd}</span>
           </button>
         {:else}
-          <div class="p-3 text-xs" style="color: var(--text-muted);">Nic nenalezeno.</div>
+          <div class="p-3 text-xs" style="color: var(--text-muted);">Nothing found.</div>
         {/each}
       </div>
     </div>

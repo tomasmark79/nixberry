@@ -3,7 +3,7 @@
 
   let {
     open = false,
-    lang = "cs",
+    lang = "en",
     onClose,
     onCopyCli,
     onCreated
@@ -159,12 +159,12 @@
     >
       <div class="px-4 py-3.5 border-b flex items-center justify-between gap-3" style="border-color: var(--border);">
         <div>
-          <h2 id="wizard-modal-title" class="m-0 text-[15.5px] font-semibold">Nová deklarace VM (<span class="mono">new-*-vm</span>)</h2>
+          <h2 id="wizard-modal-title" class="m-0 text-[15.5px] font-semibold">New VM declaration (<span class="mono">new-*-vm</span>)</h2>
           <div class="text-xs mt-0.5" style="color: var(--text-muted);">
-            Živý náhled přímo z <span class="mono">nixberry new-*-vm --dry-run --json</span> (nevytváří VM, zapisuje jen <span class="mono">machines/vm/</span>)
+            Live preview from <span class="mono">nixberry new-*-vm --dry-run --json</span> (does not create a VM, only writes to <span class="mono">machines/vm/</span>)
           </div>
         </div>
-        <button class="btn ghost" onclick={() => onClose?.()} aria-label="Zavřít">✕</button>
+        <button class="btn ghost" onclick={() => onClose?.()} aria-label="Close">✕</button>
       </div>
 
       <div class="p-4 overflow-y-auto flex-1">
@@ -172,7 +172,7 @@
           <div class="flex flex-col gap-3">
             <div class="grid grid-cols-2 gap-2.5">
               <div class="col-span-2 flex flex-col gap-1">
-                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-name">Název cíle (1–40 znaků: a-z, 0-9, -)</label>
+                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-name">Target name (1–40 chars: a-z, 0-9, -)</label>
                 <input
                   id="wiz-name"
                   bind:value={name}
@@ -181,7 +181,7 @@
               </div>
 
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-backend">Platforma (backend)</label>
+                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-backend">Platform (backend)</label>
                 <select
                   id="wiz-backend"
                   bind:value={backend}
@@ -195,14 +195,14 @@
               </div>
 
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-mode">Režim hypervizoru</label>
+                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-mode">Hypervisor mode</label>
                 <select
                   id="wiz-mode"
                   value={offline ? "offline" : "online"}
                   onchange={(e) => { offline = e.currentTarget.value === "offline"; syncDefaultHost(); }}
                   class="field w-full"
                 >
-                  <option value="online">Spravovaný host</option>
+                  <option value="online">Managed host</option>
                   <option value="offline">Offline (--offline)</option>
                 </select>
               </div>
@@ -212,11 +212,11 @@
                   <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-host">Host (hosts.nix)</label>
                   {#if optionsError}
                     <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--red-soft); color: var(--red); border-color: var(--red-border);">
-                      Nepodařilo se načíst hosty ze serveru ({optionsError}) — zkontroluj, že běží <span class="mono">./nixberry ui</span> na stejném portu.
+                      Failed to load hosts from server ({optionsError}) — check that <span class="mono">./nixberry ui</span> is running on the same port.
                     </div>
                   {:else if !optionsLoaded}
                     <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--bg); border-color: var(--border); color: var(--text-muted);">
-                      Načítám deklarované hosty z <span class="mono">hosts.nix</span>…
+                      Loading declared hosts from <span class="mono">hosts.nix</span>…
                     </div>
                   {:else if backendHosts.length}
                     <select
@@ -230,14 +230,14 @@
                     </select>
                   {:else}
                     <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--amber-soft); border-color: var(--amber-border);">
-                      Pro backend <span class="mono">{backend}</span> není deklarován žádný host — přepni na <strong>Offline</strong>.
+                      No host declared for backend <span class="mono">{backend}</span> — switch to <strong>Offline</strong>.
                     </div>
                   {/if}
                 </div>
               {/if}
 
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-config">Konfigurace</label>
+                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-config">Configuration</label>
                 <select
                   id="wiz-config"
                   bind:value={configuration}
@@ -250,7 +250,7 @@
               </div>
 
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-method">Metoda nasazení</label>
+                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-method">Deployment method</label>
                 <select
                   id="wiz-method"
                   bind:value={method}
@@ -262,7 +262,7 @@
               </div>
 
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-fs">Souborový systém</label>
+                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-fs">Filesystem</label>
                 <select
                   id="wiz-fs"
                   bind:value={filesystem}
@@ -274,7 +274,7 @@
               </div>
 
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-sec">Šifrování</label>
+                <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-sec">Encryption</label>
                 <select
                   id="wiz-sec"
                   bind:value={security}
@@ -294,7 +294,7 @@
 
             {#if previewCli}
               <div>
-                <div class="text-xs font-medium mb-1" style="color: var(--text-muted);">Ekvivalentní CLI příkaz</div>
+                <div class="text-xs font-medium mb-1" style="color: var(--text-muted);">Equivalent CLI command</div>
                 <pre class="code-box">{previewCli}</pre>
               </div>
             {/if}
@@ -303,13 +303,13 @@
           <div class="min-w-0 flex flex-col">
             <div class="flex items-center justify-between mb-1">
               <span class="text-xs font-medium" style="color: var(--text-muted);">
-                Náhled <span class="mono">{previewData?.path || `machines/vm/${name.trim() || "..."}.nix`}</span>
+                Preview <span class="mono">{previewData?.path || `machines/vm/${name.trim() || "..."}.nix`}</span>
               </span>
               {#if previewLoading}
-                <span class="text-xs" style="color: var(--text-dim);">načítám…</span>
+                <span class="text-xs" style="color: var(--text-dim);">loading…</span>
               {/if}
             </div>
-            <pre class="code-box flex-1 max-h-[380px] overflow-auto">{previewData?.content || "# Náhled se zobrazí po validaci parametrů."}</pre>
+            <pre class="code-box flex-1 max-h-[380px] overflow-auto">{previewData?.content || "# Preview will appear after validating parameters."}</pre>
           </div>
         </div>
       </div>
@@ -318,15 +318,15 @@
         class="px-4 py-3 border-t flex items-center justify-between gap-3"
         style="background: var(--bg-panel); border-color: var(--border);"
       >
-        <button class="btn" disabled={!previewCli} onclick={() => onCopyCli?.(previewCli)}>Kopírovat CLI</button>
+        <button class="btn" disabled={!previewCli} onclick={() => onCopyCli?.(previewCli)}>Copy CLI</button>
         <div class="flex items-center gap-2">
-          <button class="btn" onclick={() => onClose?.()}>Zavřít</button>
+          <button class="btn" onclick={() => onClose?.()}>Close</button>
           <button
             class="btn primary"
             disabled={creating || previewLoading || !previewData || Boolean(previewError)}
             onclick={createDeclaration}
           >
-            {creating ? "Zapisuji…" : "Vytvořit deklaraci"}
+            {creating ? "Writing…" : "Create declaration"}
           </button>
         </div>
       </div>
