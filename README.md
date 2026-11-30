@@ -32,7 +32,11 @@ It binds only to `127.0.0.1` on a free TCP port (or `--port PORT`) with a
 per-session token in the URL, opens in the browser unless `--no-open` is passed
 and exits cleanly without running a background daemon.
 
-![NixBerry web UI showing infrastructure topology, target inspector and integrated SSH terminal](assets/nixberry-ui.png)
+<p>
+  <img src="assets/nixberry-ui.png" alt="NixBerry web UI fleet view, system update diff workflow and integrated SSH terminal" width="40%">
+  <img src="assets/nixberry-ui2.png" alt="NixBerry web UI infrastructure topology, Hyper-V LUKS target inspector and SSH terminal" width="40%">
+  <img src="assets/nixberry-ui3.png" alt="NixBerry web UI infrastructure topology, Raspberry Pi 5 target inspector and concurrent SSH sessions" width="40%">
+</p>
 
 - **Fleet and topology views**: browse declared hypervisors, Raspberry Pi 5
   boards and offline/direct-SSH targets, inspect live status and network
