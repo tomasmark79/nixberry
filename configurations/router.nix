@@ -8,7 +8,5 @@
 
   # Host tools; router services declare their own runtime dependencies.
   environment.systemPackages = with pkgs; [
-    htop
-    tmux
   ];
 }
