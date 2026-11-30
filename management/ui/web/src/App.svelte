@@ -1090,7 +1090,7 @@
                   {#if diffMode === "recipe" && activeDiff?.closureSize}
                     <span class="pill mono">Closure delta: {formatDelta(activeDiff.closureSize.delta)}</span>
                   {/if}
-                  <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update Plan → Apply</button>
+                  <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Aktualizovat…</button>
                 </div>
               </div>
 
@@ -1170,7 +1170,7 @@
                       class="btn primary"
                       disabled={!opAvailable("backup")}
                       onclick={openBackupGate}
-                    >Backup Plan → Apply</button>
+                    >Zálohovat…</button>
                   </div>
                 </div>
                 {#if needsBackupAccess}
@@ -1249,7 +1249,7 @@
                   <span class="font-semibold text-xs">Lokální Btrfs snapshoty</span>
                   <div class="flex gap-1.5">
                     <button class="btn" disabled={!opAvailable("snapshots")} onclick={() => runAction("snapshots")}>snapshots</button>
-                    <button class="btn primary" disabled={!opAvailable("snapshot")} onclick={openSnapshotGate}>Snapshot Plan → Apply</button>
+                    <button class="btn primary" disabled={!opAvailable("snapshot")} onclick={openSnapshotGate}>Vytvořit snapshot…</button>
                   </div>
                 </div>
                 {#if targetData.snapshots}
@@ -1361,20 +1361,20 @@
                     <div>
                       <div class="font-semibold text-xs">Offline deklarace — bez správy hypervizoru</div>
                       <div class="text-xs mt-0.5" style="color: var(--text-muted);">
-                        Připrav offline balíček (disk/ISO + manifest + recept) přes <strong>Export Plan → Apply</strong> níže.
+                        Připrav offline balíček (disk/ISO + manifest + recept) přes <strong>Exportovat balíček…</strong> níže.
                       </div>
                     </div>
-                    <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export Plan → Apply</button>
+                    <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Exportovat balíček…</button>
                   </div>
                 {:else if canWebDeploy}
                   <div class="flex items-center justify-between gap-3 flex-wrap">
                     <div>
                       <div class="font-semibold text-xs">VM zatím existuje jen jako deklarace (stav: absent)</div>
                       <div class="text-xs mt-0.5" style="color: var(--text-muted);">
-                        <code>update</code> vyžaduje běžící SSH. Pro první vytvoření, import/instalaci a ověření bootu spusť <strong>Nasadit VM (reproduce)</strong>.
+                        <code>update</code> vyžaduje běžící SSH. Pro první vytvoření, import/instalaci a ověření bootu spusť <strong>Nasadit VM…</strong>.
                       </div>
                     </div>
-                    <button class="btn primary" onclick={openReproduceGate}>Nasadit VM (Plan → Apply)</button>
+                    <button class="btn primary" onclick={openReproduceGate}>Nasadit VM…</button>
                   </div>
                 {/if}
               </div>
@@ -1387,7 +1387,7 @@
                   <div class="flex gap-1.5">
                     <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Načíst plan</button>
                     {#if canWebDeploy}
-                      <button class="btn primary" onclick={openReproduceGate}>Reproduce Plan → Apply</button>
+                      <button class="btn primary" onclick={openReproduceGate}>Nasadit VM…</button>
                     {/if}
                   </div>
                 </div>
@@ -1400,7 +1400,7 @@
 
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Reset VM (Plan → Apply)</span>
+                  <span class="font-semibold text-xs">Reset VM</span>
                   <div class="flex gap-1.5">
                     <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Načíst reset plán</button>
                     <button
@@ -1408,7 +1408,7 @@
                       style="border-color: rgba(248, 113, 113, 0.45); color: var(--red);"
                       disabled={!opAvailable("reset") || !selectedTarget.allowReset}
                       onclick={openResetGate}
-                    >Reset Plan → Apply</button>
+                    >Resetovat VM…</button>
                   </div>
                 </div>
                 {#if !selectedTarget.allowReset}
@@ -1422,8 +1422,8 @@
 
               <div class="card xl:col-span-2">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                  <span class="font-semibold text-xs">Offline export balíčku (Plan → Apply)</span>
-                  <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Export Plan → Apply</button>
+                  <span class="font-semibold text-xs">Offline export balíčku</span>
+                  <button class="btn primary" disabled={!opAvailable("export")} onclick={openExportGate}>Exportovat balíček…</button>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                   <input
