@@ -149,9 +149,15 @@
   let inspectedHost = $derived(
     activeInspect?.kind === "host" ? layout.hostNodes.find((h) => h.id === activeInspect.id) || null : null
   );
+
+  function targetOpAvailable(target, op) {
+    const ops = target?.operations;
+    if (!Array.isArray(ops)) return true;
+    return ops.includes(op);
+  }
 </script>
 
-<div class="flex-1 grid grid-cols-1 xl:grid-cols-[1fr_340px] min-h-0 overflow-hidden">
+<div class="flex-1 grid grid-cols-1 grid-rows-[minmax(0,58%)_minmax(0,42%)] xl:grid-rows-1 xl:grid-cols-[1fr_340px] min-h-0 overflow-hidden">
   <!-- Canvas -->
   <div class="flex flex-col min-h-0 overflow-hidden" style="background: var(--bg);">
     <div class="px-4 py-2.5 border-b flex items-center justify-between gap-3 flex-wrap" style="background: var(--bg-elev); border-color: var(--border);">
@@ -163,9 +169,9 @@
         </label>
       </div>
       <div class="flex items-center gap-1.5">
-        <button class="btn sm ghost" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
+        <button class="btn sm ghost" aria-label="Oddálit" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
         <span class="mono text-xs w-11 text-center" style="color: var(--text-muted);">{Math.round(zoom * 100)}%</span>
-        <button class="btn sm ghost" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
+        <button class="btn sm ghost" aria-label="Přiblížit" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
         <button class="btn sm" onclick={() => (zoom = 1)}>Reset</button>
       </div>
     </div>
@@ -226,6 +232,7 @@
             onclick={() => (inspected = { kind: "host", id: h.id })}
             onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") inspected = { kind: "host", id: h.id }; }}
           >
+            <title>{h.label} — {h.sub} ({h.transport})</title>
             <rect
               width={NODE_W}
               height={NODE_H}
@@ -257,6 +264,7 @@
             onclick={() => (inspected = { kind: "target", id: t.name })}
             onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") inspected = { kind: "target", id: t.name }; }}
           >
+            <title>{t.name} ({st?.addresses?.[0] || st?.state || "—"}) · {t.configuration || "default"}{encrypted ? " · LUKS" : ""}</title>
             <rect
               width={NODE_W}
               height={NODE_H}
@@ -282,14 +290,14 @@
   </div>
 
   <!-- Right Inspector -->
-  <aside class="border-l p-4 overflow-y-auto flex flex-col gap-3" style="background: var(--bg-elev); border-color: var(--border);">
+  <aside class="border-t xl:border-t-0 xl:border-l p-4 overflow-y-auto flex flex-col gap-3" style="background: var(--bg-elev); border-color: var(--border);">
     {#if inspectedTarget}
       {@const name = activeInspect.id}
       {@const st = statusMap[name]}
       <div>
         <div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color: var(--text-dim);">Inspektor cíle</div>
         <div class="flex items-center gap-2 flex-wrap">
-          <h2 class="m-0 text-base font-semibold">{name}</h2>
+          <h2 class="m-0 text-base font-semibold break-all">{name}</h2>
           <span class="pill {st?.state === 'running' ? 'green' : (st?.state === 'error' ? 'red' : '')}">{st?.state || "unknown"}</span>
           <span class="pill accent">{inspectedTarget.configuration || "default"}</span>
         </div>
@@ -297,8 +305,8 @@
       </div>
 
       <div class="card flex flex-col gap-1.5 text-xs">
-        <div><span style="color: var(--text-dim);">Host:</span> <span class="mono">{inspectedTarget.host || "unmanaged"}</span></div>
-        <div><span style="color: var(--text-dim);">IP:</span> <span class="mono">{st?.addresses?.join(", ") || "—"}</span></div>
+        <div><span style="color: var(--text-dim);">Host:</span> <span class="mono break-all">{inspectedTarget.host || "unmanaged"}</span></div>
+        <div><span style="color: var(--text-dim);">IP:</span> <span class="mono break-all">{st?.addresses?.join(", ") || "—"}</span></div>
         <div><span style="color: var(--text-dim);">Filesystem:</span> <span class="mono">{inspectedTarget.rootFilesystem || "ext4"}</span></div>
         <div><span style="color: var(--text-dim);">Security:</span> <span class="mono">{inspectedTarget.security?.mode || "none"}</span></div>
       </div>
@@ -311,7 +319,7 @@
               <strong>{nic.name}</strong>
               <span class="pill" style="padding: 0 6px; font-size: 10.5px;">{nic.mode}</span>
             </div>
-            <div class="mono text-[11px] mt-0.5" style="color: var(--text-muted);">{nic.address} · {nic.mac}</div>
+            <div class="mono text-[11px] mt-0.5 break-all" style="color: var(--text-muted);">{nic.address} · {nic.mac}</div>
           </div>
         {/each}
       </div>
@@ -319,24 +327,24 @@
       <div class="flex flex-col gap-1.5">
         <button class="btn primary justify-center" onclick={() => onOpenDetail?.(name)}>Otevřít detail stroje</button>
         <div class="grid grid-cols-2 gap-1.5">
-          <button class="btn justify-center" onclick={() => onOpenTerminal?.(name, "ssh")}>SSH terminál</button>
-          <button class="btn justify-center" onclick={() => onRunAction?.(name, "status")}>Status</button>
-          <button class="btn justify-center" onclick={() => onRunAction?.(name, "doctor")}>Doctor</button>
-          <button class="btn justify-center" onclick={() => onRunAction?.(name, "verify")}>Verify</button>
+          <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "ssh")} onclick={() => onOpenTerminal?.(name, "ssh")}>SSH terminál</button>
+          <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "status")} onclick={() => onRunAction?.(name, "status")}>Status</button>
+          <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "doctor")} onclick={() => onRunAction?.(name, "doctor")}>Doctor</button>
+          <button class="btn justify-center" disabled={!targetOpAvailable(inspectedTarget, "verify")} onclick={() => onRunAction?.(name, "verify")}>Verify</button>
         </div>
       </div>
     {:else if inspectedHost}
       <div>
         <div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color: var(--text-dim);">Inspektor hostitele</div>
-        <h2 class="m-0 text-base font-semibold">{inspectedHost.label}</h2>
-        <div class="mono text-xs mt-1" style="color: var(--text-muted);">{inspectedHost.sub}</div>
+        <h2 class="m-0 text-base font-semibold break-all">{inspectedHost.label}</h2>
+        <div class="mono text-xs mt-1 break-all" style="color: var(--text-muted);">{inspectedHost.sub}</div>
       </div>
       <div class="card flex flex-col gap-1.5 text-xs">
         <div><span style="color: var(--text-dim);">Backend:</span> <span class="mono">{inspectedHost.info.backend}</span></div>
         <div><span style="color: var(--text-dim);">Transport:</span> <span class="mono">{inspectedHost.transport}</span></div>
-        <div><span style="color: var(--text-dim);">Endpoint:</span> <span class="mono">{inspectedHost.info.endpoint}</span></div>
+        <div><span style="color: var(--text-dim);">Endpoint:</span> <span class="mono break-all">{inspectedHost.info.endpoint}</span></div>
         {#if inspectedHost.info.network}
-          <div><span style="color: var(--text-dim);">Síť / Bridge:</span> <span class="mono">{inspectedHost.info.network}</span></div>
+          <div><span style="color: var(--text-dim);">Síť / Bridge:</span> <span class="mono break-all">{inspectedHost.info.network}</span></div>
         {/if}
       </div>
       {#if inspectedHost.children.length}

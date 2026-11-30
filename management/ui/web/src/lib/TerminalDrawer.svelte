@@ -143,7 +143,7 @@
   }
 </script>
 
-<div class="flex-1 grid grid-cols-[240px_1fr] min-h-0 overflow-hidden">
+<div class="flex-1 grid grid-cols-[200px_1fr] lg:grid-cols-[240px_1fr] min-h-0 overflow-hidden">
   <!-- Session list -->
   <div class="border-r overflow-y-auto p-1.5 flex flex-col gap-1" style="border-color: var(--border);">
     {#if sessions.length === 0}
@@ -172,9 +172,10 @@
             </div>
           </div>
           <button
-            class="btn ghost"
-            style="padding: 1px 5px; font-size: 11px;"
+            class="btn sm ghost"
+            style="width: 22px; padding: 0;"
             title="Ukončit a zavřít relaci"
+            aria-label="Ukončit a zavřít relaci"
             onclick={(e) => { e.stopPropagation(); onCloseSession?.(session.id); }}
           >×</button>
         </div>
@@ -196,10 +197,10 @@
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <span class="text-[10.5px] hidden sm:inline" style="color: var(--text-dim);">127.0.0.1 PTY · vstupy se nelogují</span>
-          <button class="btn sm" onclick={() => onCopyCli?.(activeSession.cmd)}>Copy as CLI</button>
+          <button class="btn sm" onclick={() => onCopyCli?.(activeSession.cmd)}>Kopírovat CLI</button>
           <button
             class="btn sm"
-            style="border-color: rgba(248, 113, 113, 0.45); color: var(--red);"
+            style="border-color: var(--red-border); color: var(--red);"
             onclick={() => onCloseSession?.(activeSession.id)}
           >Zavřít relaci</button>
         </div>

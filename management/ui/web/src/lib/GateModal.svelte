@@ -34,6 +34,7 @@
     style="background: rgba(5, 8, 14, 0.68); backdrop-filter: blur(3px);"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="gate-modal-title"
     tabindex="-1"
     onclick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
     onkeydown={(e) => { if (e.key === "Escape") onClose?.(); }}
@@ -44,9 +45,9 @@
     >
       <div class="px-4 py-3.5 border-b flex items-center justify-between gap-3" style="border-color: var(--border);">
         <div class="min-w-0">
-          <h2 class="m-0 text-[15.5px] font-semibold">{title}</h2>
+          <h2 id="gate-modal-title" class="m-0 text-[15.5px] font-semibold">{title}</h2>
           {#if cliCommand}
-            <div class="mono text-xs mt-0.5 truncate" style="color: var(--text-muted);">{cliCommand}</div>
+            <div class="mono text-xs mt-0.5 truncate" style="color: var(--text-muted);" title={cliCommand}>{cliCommand}</div>
           {/if}
         </div>
         <button class="btn ghost" onclick={() => onClose?.()} aria-label="Zavřít">✕</button>
@@ -56,7 +57,7 @@
         {#if destructive}
           <div
             class="px-3.5 py-2.5 rounded-lg border text-xs mb-4"
-            style="background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.4); color: var(--text);"
+            style="background: var(--amber-soft); border-color: var(--amber-border); color: var(--text);"
           >
             <strong>Destruktivní operace:</strong> před smazáním VM a disku proběhne revalidace vlastníka, snapshotů a symlinků. Deklarace v <span class="mono">machines/vm/</span> zůstane zachována.
           </div>
@@ -68,7 +69,7 @@
             {#if planLoading}
               <div class="code-box text-xs" style="color: var(--text-muted);">Načítám živý plán z CLI…</div>
             {:else if planError}
-              <div class="p-3 rounded-md text-xs border" style="background: var(--red-soft); color: var(--red); border-color: rgba(248, 113, 113, 0.4);">
+              <div class="p-3 rounded-md text-xs border" style="background: var(--red-soft); color: var(--red); border-color: var(--red-border);">
                 {planError}
               </div>
             {:else if planData}
@@ -107,8 +108,8 @@
                   bind:value={typedTarget}
                   placeholder={targetName}
                   autocomplete="off"
-                  class="rounded-md px-2.5 py-1.5 text-xs border outline-none mono"
-                  style="background: var(--bg); border-color: var(--border-strong); color: var(--text);"
+                  class="field w-full mono"
+                  style="border-color: var(--border-strong);"
                 />
               </div>
             {/if}
@@ -120,7 +121,7 @@
         class="px-4 py-3 border-t flex items-center justify-between gap-3"
         style="background: var(--bg-panel); border-color: var(--border);"
       >
-        <button class="btn" disabled={!cliCommand} onclick={() => onCopyCli?.(cliCommand)}>Copy as CLI</button>
+        <button class="btn" disabled={!cliCommand} onclick={() => onCopyCli?.(cliCommand)}>Kopírovat CLI</button>
         <div class="flex items-center gap-2">
           <button class="btn" onclick={() => onClose?.()}>Zrušit</button>
           <button

@@ -148,6 +148,7 @@
     style="background: rgba(5, 8, 14, 0.68); backdrop-filter: blur(3px);"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="wizard-modal-title"
     tabindex="-1"
     onclick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
     onkeydown={(e) => { if (e.key === "Escape") onClose?.(); }}
@@ -158,7 +159,7 @@
     >
       <div class="px-4 py-3.5 border-b flex items-center justify-between gap-3" style="border-color: var(--border);">
         <div>
-          <h2 class="m-0 text-[15.5px] font-semibold">Nová deklarace VM (<span class="mono">new-*-vm</span>)</h2>
+          <h2 id="wizard-modal-title" class="m-0 text-[15.5px] font-semibold">Nová deklarace VM (<span class="mono">new-*-vm</span>)</h2>
           <div class="text-xs mt-0.5" style="color: var(--text-muted);">
             Živý náhled přímo z <span class="mono">nixberry new-*-vm --dry-run --json</span> (nevytváří VM, zapisuje jen <span class="mono">machines/vm/</span>)
           </div>
@@ -175,8 +176,7 @@
                 <input
                   id="wiz-name"
                   bind:value={name}
-                  class="rounded-md px-2.5 py-1.5 text-xs border outline-none mono"
-                  style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  class="field w-full mono"
                 />
               </div>
 
@@ -186,8 +186,7 @@
                   id="wiz-backend"
                   bind:value={backend}
                   onchange={syncDefaultHost}
-                  class="rounded-md px-2.5 py-1.5 text-xs border outline-none"
-                  style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  class="field w-full"
                 >
                   {#each options.backends as b}
                     <option value={b}>{b}</option>
@@ -201,8 +200,7 @@
                   id="wiz-mode"
                   value={offline ? "offline" : "online"}
                   onchange={(e) => { offline = e.currentTarget.value === "offline"; syncDefaultHost(); }}
-                  class="rounded-md px-2.5 py-1.5 text-xs border outline-none"
-                  style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  class="field w-full"
                 >
                   <option value="online">Spravovaný host</option>
                   <option value="offline">Offline (--offline)</option>
@@ -211,9 +209,9 @@
 
               {#if !offline}
                 <div class="col-span-2 flex flex-col gap-1">
-                  <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-host">Host (hosts.local.nix)</label>
+                  <label class="text-xs font-medium" style="color: var(--text-muted);" for="wiz-host">Host (hosts.nix)</label>
                   {#if optionsError}
-                    <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--red-soft); color: var(--red); border-color: rgba(248, 113, 113, 0.4);">
+                    <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--red-soft); color: var(--red); border-color: var(--red-border);">
                       Nepodařilo se načíst hosty ze serveru ({optionsError}) — zkontroluj, že běží <span class="mono">./nixberry ui</span> na stejném portu.
                     </div>
                   {:else if !optionsLoaded}
@@ -224,15 +222,14 @@
                     <select
                       id="wiz-host"
                       bind:value={host}
-                      class="rounded-md px-2.5 py-1.5 text-xs border outline-none mono"
-                      style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                      class="field w-full mono"
                     >
                       {#each backendHosts as h}
                         <option value={h}>{h}</option>
                       {/each}
                     </select>
                   {:else}
-                    <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.4);">
+                    <div class="text-xs px-2.5 py-1.5 rounded-md border" style="background: var(--amber-soft); border-color: var(--amber-border);">
                       Pro backend <span class="mono">{backend}</span> není deklarován žádný host — přepni na <strong>Offline</strong>.
                     </div>
                   {/if}
@@ -244,8 +241,7 @@
                 <select
                   id="wiz-config"
                   bind:value={configuration}
-                  class="rounded-md px-2.5 py-1.5 text-xs border outline-none mono"
-                  style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  class="field w-full mono"
                 >
                   {#each options.configurations as cfg}
                     <option value={cfg}>{cfg}</option>
@@ -258,8 +254,7 @@
                 <select
                   id="wiz-method"
                   bind:value={method}
-                  class="rounded-md px-2.5 py-1.5 text-xs border outline-none"
-                  style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  class="field w-full"
                 >
                   <option value="image">image</option>
                   <option value="iso">iso</option>
@@ -271,8 +266,7 @@
                 <select
                   id="wiz-fs"
                   bind:value={filesystem}
-                  class="rounded-md px-2.5 py-1.5 text-xs border outline-none"
-                  style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  class="field w-full"
                 >
                   <option value="ext4">ext4</option>
                   <option value="btrfs">btrfs</option>
@@ -284,8 +278,7 @@
                 <select
                   id="wiz-sec"
                   bind:value={security}
-                  class="rounded-md px-2.5 py-1.5 text-xs border outline-none"
-                  style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  class="field w-full"
                 >
                   <option value="none">none</option>
                   <option value="luks">luks</option>
@@ -294,7 +287,7 @@
             </div>
 
             {#if previewError}
-              <div class="p-2.5 rounded-md text-xs border" style="background: var(--red-soft); color: var(--red); border-color: rgba(248, 113, 113, 0.4);">
+              <div class="p-2.5 rounded-md text-xs border" style="background: var(--red-soft); color: var(--red); border-color: var(--red-border);">
                 {previewError}
               </div>
             {/if}
@@ -325,7 +318,7 @@
         class="px-4 py-3 border-t flex items-center justify-between gap-3"
         style="background: var(--bg-panel); border-color: var(--border);"
       >
-        <button class="btn" disabled={!previewCli} onclick={() => onCopyCli?.(previewCli)}>Copy as CLI</button>
+        <button class="btn" disabled={!previewCli} onclick={() => onCopyCli?.(previewCli)}>Kopírovat CLI</button>
         <div class="flex items-center gap-2">
           <button class="btn" onclick={() => onClose?.()}>Zavřít</button>
           <button

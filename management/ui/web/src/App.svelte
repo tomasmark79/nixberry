@@ -36,7 +36,8 @@
   // Per-target cached results from read-only CLI jobs
   let results = $state({});
 
-  // Diff tab controls
+  // Diff & Overview controls
+  let overviewCheckTab = $state("verify"); // "verify" | "probe"
   let diffMode = $state("recipe");
   let diffFilter = $state("ALL");
   let showRawDiff = $state(false);
@@ -200,6 +201,11 @@
     Boolean(selectedTarget && isEncrypted && (isAbsent || (selectedTarget.offline && selectedStatus?.state === "unconfigured")))
   );
   let targetData = $derived(selectedName ? (results[selectedName] || {}) : {});
+  let effectiveOverviewCheck = $derived(
+    overviewCheckTab === "probe"
+      ? (targetData.probe ? "probe" : (targetData.verify ? "verify" : "probe"))
+      : (targetData.verify ? "verify" : (targetData.probe ? "probe" : "verify"))
+  );
   let activeJob = $derived(jobs.find((j) => j.id === selectedJobId) || jobs[0] || null);
   let providerBackupEnabled = $derived(Boolean(selectedTarget?.backup?.enable));
   let needsBackupAccess = $derived(!providerBackupEnabled);
@@ -418,6 +424,9 @@
   async function runAction(action, { openDrawer = true, body, targetOverride = null } = {}) {
     const target = targetOverride || selectedName;
     if (!target) return;
+    if (action === "verify" || action === "probe") {
+      overviewCheckTab = action;
+    }
     try {
       const summary = await apiJson(`/api/targets/${encodeURIComponent(target)}/run/${encodeURIComponent(action)}`, {
         method: "POST",
@@ -534,9 +543,24 @@
       paletteQuery = "";
       paletteIndex = 0;
     } else if (e.key === "Escape") {
-      paletteOpen = false;
+      if (paletteOpen) {
+        paletteOpen = false;
+      } else if (gate.open) {
+        gateSeq++;
+        gate = { ...gate, open: false, planJobId: null };
+      } else if (wizardOpen) {
+        wizardOpen = false;
+      }
     } else if (paletteOpen) {
-      if (e.key === "ArrowDown") {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        if (paletteItems.length) {
+          paletteIndex = e.shiftKey
+            ? (paletteIndex - 1 + paletteItems.length) % paletteItems.length
+            : (paletteIndex + 1) % paletteItems.length;
+        }
+        paletteInput?.focus();
+      } else if (e.key === "ArrowDown") {
         e.preventDefault();
         paletteIndex = Math.min(paletteItems.length - 1, paletteIndex + 1);
       } else if (e.key === "ArrowUp") {
@@ -806,10 +830,10 @@
   <!-- Topbar -->
   <header class="flex items-center justify-between px-4 gap-3 border-b" style="background: var(--bg-elev); border-color: var(--border);">
     <div class="flex items-center gap-2.5 font-semibold min-w-0">
-      <div class="w-6 h-6 rounded-md grid place-items-center text-white mono font-bold" style="background: linear-gradient(135deg, #5b8cff, #a78bfa);">NB</div>
+      <div class="w-6 h-6 rounded-md grid place-items-center text-white mono font-bold shrink-0" style="background: linear-gradient(135deg, #5b8cff, #a78bfa);">NB</div>
       <span>NixBerry</span>
-      <span class="pill accent mono">Phase 3 · Mission Control</span>
-      <div class="segmented">
+      <span class="pill accent mono hidden lg:inline-flex">Phase 3 · Mission Control</span>
+      <div class="segmented shrink-0">
         <button
           class="btn {mainView === 'fleet' ? 'primary' : 'ghost'}"
           onclick={() => (mainView = "fleet")}
@@ -823,7 +847,7 @@
         <span class="pill mono truncate max-w-[300px] hidden xl:inline-flex" title={meta.recipe}>{meta.recipe}</span>
       {/if}
     </div>
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 shrink-0">
       <button
         class="hidden md:inline-flex items-center justify-between gap-3 h-[30px] px-2.5 rounded-md border text-xs cursor-pointer min-w-[210px]"
         style="background: var(--bg); border-color: var(--border); color: var(--text-muted);"
@@ -834,11 +858,17 @@
       </button>
       <button class="btn primary" onclick={() => (wizardOpen = true)}>+ Nový VM</button>
       <button class="btn" onclick={refreshFleetStatus}>Obnovit stav</button>
-      <button class="btn ghost uppercase" onclick={toggleLang} title="NIXBERRY_LANG">{lang}</button>
       <button
-        class="btn ghost"
+        class="btn ghost uppercase min-w-[30px]"
+        onclick={toggleLang}
+        title="Přepnout jazyk CLI (NIXBERRY_LANG)"
+        aria-label="Přepnout jazyk CLI ({lang})"
+      >{lang}</button>
+      <button
+        class="btn ghost min-w-[30px]"
         onclick={toggleTheme}
         title={themeMode === "system" ? `Motiv: systém (${systemTheme === "dark" ? "tmavý" : "světlý"})` : themeMode === "dark" ? "Motiv: tmavý" : "Motiv: světlý"}
+        aria-label={themeMode === "system" ? `Přepnout motiv (aktuálně systém: ${systemTheme === "dark" ? "tmavý" : "světlý"})` : themeMode === "dark" ? "Přepnout motiv (aktuálně tmavý)" : "Přepnout motiv (aktuálně světlý)"}
       >{themeMode === "system" ? "◐" : themeMode === "dark" ? "☾" : "☀"}</button>
     </div>
   </header>
@@ -857,15 +887,15 @@
       onOpenWizard={() => (wizardOpen = true)}
     />
   {:else}
-  <div class="grid grid-cols-[280px_1fr] min-h-0 overflow-hidden">
+  <div class="grid grid-cols-[240px_1fr] lg:grid-cols-[280px_1fr] min-h-0 overflow-hidden">
     <!-- Fleet Sidebar -->
     <aside class="flex flex-col min-h-0 border-r" style="background: var(--bg-elev); border-color: var(--border);">
       <div class="p-3 border-b flex flex-col gap-2" style="border-color: var(--border);">
         <input
           bind:value={searchQuery}
           placeholder="Filtrovat cíle, platformy, konfigurace…"
-          class="w-full rounded-md px-2.5 py-1.5 text-xs outline-none border"
-          style="background: var(--bg); border-color: var(--border); color: var(--text);"
+          aria-label="Filtrovat cíle"
+          class="field w-full"
         />
         <div class="flex gap-1.5 flex-wrap">
           <span class="pill">{targetNames.length} cílů</span>
@@ -960,11 +990,11 @@
 
           <nav class="flex gap-1 overflow-x-auto">
             {#each [
-              ["overview", "Overview & Network"],
-              ["updates", "Updates & Diff"],
-              ["backups", "Backups & Snapshots"],
-              ["diagnostics", "Diagnostics & Cleanup"],
-              ["deployment", "Deployment & Plan"]
+              ["overview", "Přehled & Síť"],
+              ["updates", "Aktualizace & Diff"],
+              ["backups", "Zálohy & Snapshoty"],
+              ["diagnostics", "Diagnostika & Úklid"],
+              ["deployment", "Nasazení & Plán"]
             ] as [id, label]}
               <button
                 class="px-3 py-2 text-[12.8px] font-medium border-b-2 cursor-pointer flex items-center gap-1.5 bg-transparent border-x-0 border-t-0"
@@ -1012,38 +1042,56 @@
             </div>
 
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5 mb-4">
-              <div class="card">
-                <div class="flex items-center justify-between mb-3">
+              <div class="card min-w-0">
+                <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <span class="font-semibold text-xs">Síťová rozhraní (deklarace)</span>
                   <span class="mono text-xs" style="color: var(--text-dim);">nixberry show {selectedName} --json</span>
                 </div>
-                <table>
-                  <thead><tr><th>Rozhraní</th><th>MAC</th><th>Režim</th><th>Adresa</th></tr></thead>
-                  <tbody>
-                    {#each extractInterfaces(selectedTarget) as nic}
-                      <tr>
-                        <td><strong>{nic.name}</strong> {#if nic.role}<span class="text-[11px]" style="color: var(--text-dim);">{nic.role}</span>{/if}</td>
-                        <td class="mono">{nic.mac}</td>
-                        <td><span class="pill">{nic.mode}</span></td>
-                        <td class="mono">{nic.address}</td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Rozhraní</th><th>MAC</th><th>Režim</th><th>Adresa</th></tr></thead>
+                    <tbody>
+                      {#each extractInterfaces(selectedTarget) as nic}
+                        <tr>
+                          <td class="whitespace-nowrap"><strong>{nic.name}</strong> {#if nic.role}<span class="text-[11px]" style="color: var(--text-dim);">{nic.role}</span>{/if}</td>
+                          <td class="mono whitespace-nowrap">{nic.mac}</td>
+                          <td><span class="pill">{nic.mode}</span></td>
+                          <td class="mono whitespace-nowrap">{nic.address}</td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              <div class="card">
-                <div class="flex items-center justify-between mb-3">
-                  <span class="font-semibold text-xs">Poslední výsledek Verify / Probe</span>
+              <div class="card min-w-0">
+                <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
+                  <div class="flex items-center gap-2">
+                    <span class="font-semibold text-xs">Poslední výsledek</span>
+                    {#if targetData.verify || targetData.probe}
+                      <div class="segmented sm">
+                        <button
+                          class="btn {effectiveOverviewCheck === 'verify' ? 'primary' : 'ghost'}"
+                          disabled={!targetData.verify}
+                          onclick={() => (overviewCheckTab = "verify")}
+                        >Verify</button>
+                        <button
+                          class="btn {effectiveOverviewCheck === 'probe' ? 'primary' : 'ghost'}"
+                          disabled={!targetData.probe}
+                          onclick={() => (overviewCheckTab = "probe")}
+                        >Probe</button>
+                      </div>
+                    {/if}
+                  </div>
                   <div class="flex items-center gap-1.5">
                     <button class="btn sm" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
                     <button class="btn sm" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
                   </div>
                 </div>
-                {#if targetData.verify}
-                  <pre class="code-box max-h-56">{JSON.stringify(targetData.verify, null, 2)}</pre>
-                {:else if targetData.probe}
+                {#if effectiveOverviewCheck === "probe" && targetData.probe}
                   <pre class="code-box max-h-56">{JSON.stringify(targetData.probe, null, 2)}</pre>
+                {:else if targetData.verify}
+                  <pre class="code-box max-h-56">{JSON.stringify(targetData.verify, null, 2)}</pre>
                 {:else}
                   <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>Verify</strong> nebo <strong>Probe</strong> pro živé ověření cíle.</div>
                 {/if}
@@ -1137,18 +1185,20 @@
                 {#if showRawDiff}
                   <pre class="code-box max-h-96">{activeDiff.output || "(prázdný výstup)"}</pre>
                 {:else if filteredChanges.length}
-                  <table>
-                    <thead><tr><th class="w-20">Typ</th><th>Balíček</th><th>Verze</th></tr></thead>
-                    <tbody>
-                      {#each filteredChanges as row}
-                        <tr>
-                          <td><span class="diff-badge {row.status[0]}">[{row.status}]</span></td>
-                          <td class="mono font-semibold">{row.name}</td>
-                          <td class="mono" style="color: var(--text-muted);">{row.versions}</td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th class="w-20">Typ</th><th>Balíček</th><th>Verze</th></tr></thead>
+                      <tbody>
+                        {#each filteredChanges as row}
+                          <tr>
+                            <td><span class="diff-badge {row.status[0]}">[{row.status}]</span></td>
+                            <td class="mono font-semibold whitespace-nowrap">{row.name}</td>
+                            <td class="mono break-words" style="color: var(--text-muted);">{row.versions}</td>
+                          </tr>
+                        {/each}
+                      </tbody>
+                    </table>
+                  </div>
                 {:else}
                   <div class="p-4 text-center text-xs" style="color: var(--text-muted);">
                     {activeDiff.changed === false
@@ -1168,7 +1218,7 @@
               <div class="card">
                 <div class="flex items-center justify-between mb-2.5">
                   <span class="font-semibold text-xs">Update plán (read-only)</span>
-                  <button class="btn" onclick={() => copyCli(uplan.command)}>Copy as CLI</button>
+                  <button class="btn" onclick={() => copyCli(uplan.command)}>Kopírovat CLI</button>
                 </div>
                 <pre class="code-box">{JSON.stringify(uplan, null, 2)}</pre>
               </div>
@@ -1183,14 +1233,15 @@
                     <button
                       class="btn"
                       disabled={!opAvailable("backup-check")}
+                      title={backupCheckCliCmd()}
                       onclick={runBackupCheck}
-                    >backup-check</button>
+                    >Kontrola záloh</button>
                     <button
                       class="btn"
                       disabled={!opAvailable("backups") || (needsBackupAccess && !trimmedBackupAccess)}
                       title={needsBackupAccess && !trimmedBackupAccess ? "Restic backups vyžaduje --backup-access PRIVATE_CONTEXT_FILE" : backupsCliCmd()}
                       onclick={runBackups}
-                    >backups</button>
+                    >Seznam záloh</button>
                     <button
                       class="btn primary"
                       disabled={!opAvailable("backup")}
@@ -1207,8 +1258,8 @@
                       <input
                         id="backup-access-input"
                         type="text"
-                        class="w-full px-2.5 py-1.5 rounded-md border text-xs mono"
-                        style="background: var(--bg-panel); border-color: var(--border-strong); color: var(--text);"
+                        class="field w-full mono"
+                        style="background: var(--bg-panel); border-color: var(--border-strong);"
                         placeholder={`/home/user/.local/share/${selectedName || "target"}/access.json`}
                         value={currentBackupAccess}
                         oninput={(e) => setBackupAccess(e.currentTarget.value)}
@@ -1226,8 +1277,8 @@
                             type="number"
                             min="1"
                             max="31536000"
-                            class="w-24 px-2 py-0.5 rounded border text-xs mono"
-                            style="background: var(--bg-panel); border-color: var(--border-strong); color: var(--text);"
+                            class="field w-28 mono"
+                            style="background: var(--bg-panel); border-color: var(--border-strong);"
                             bind:value={backupMaxAgeSeconds}
                           />
                         </label>
@@ -1273,7 +1324,7 @@
                 <div class="flex items-center justify-between mb-3">
                   <span class="font-semibold text-xs">Lokální Btrfs snapshoty</span>
                   <div class="flex items-center gap-1.5">
-                    <button class="btn" disabled={!opAvailable("snapshots")} onclick={() => runAction("snapshots")}>snapshots</button>
+                    <button class="btn" disabled={!opAvailable("snapshots")} title={`nixberry snapshots ${selectedName} --json`} onclick={() => runAction("snapshots")}>Seznam snapshotů</button>
                     <button class="btn primary" disabled={!opAvailable("snapshot")} onclick={openSnapshotGate}>Vytvořit snapshot…</button>
                   </div>
                 </div>
@@ -1292,21 +1343,23 @@
                 <button class="btn" disabled={!opAvailable("doctor")} onclick={() => runAction("doctor")}>Spustit doctor</button>
               </div>
               {#if doctorChecks.length}
-                <table>
-                  <thead><tr><th class="w-32">Kontrola</th><th class="w-24">Stav</th><th>Detail</th></tr></thead>
-                  <tbody>
-                    {#each doctorChecks as check}
-                      <tr>
-                        <td class="mono font-semibold">{check.name}</td>
-                        <td><span class="pill {check.level === 'ok' ? 'green' : (check.level === 'warning' ? 'amber' : 'red')}">{check.level}</span></td>
-                        <td>
-                          {check.message}
-                          {#if check.hint}<div class="text-xs mt-0.5" style="color: var(--text-dim);">{check.hint}</div>{/if}
-                        </td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th class="w-32">Kontrola</th><th class="w-24">Stav</th><th>Detail</th></tr></thead>
+                    <tbody>
+                      {#each doctorChecks as check}
+                        <tr>
+                          <td class="mono font-semibold whitespace-nowrap">{check.name}</td>
+                          <td><span class="pill {check.level === 'ok' ? 'green' : (check.level === 'warning' ? 'amber' : 'red')}">{check.level}</span></td>
+                          <td class="break-words">
+                            {check.message}
+                            {#if check.hint}<div class="text-xs mt-0.5" style="color: var(--text-dim);">{check.hint}</div>{/if}
+                          </td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
               {:else}
                 <div class="text-xs" style="color: var(--text-muted);">Klikni na <strong>Spustit doctor</strong> pro živou kontrolu identity, sítě, služeb a disků.</div>
               {/if}
@@ -1318,20 +1371,22 @@
                 <button class="btn" disabled={!opAvailable("cleanup")} onclick={() => runAction("cleanup")}>Načíst cleanup</button>
               </div>
               {#if cleanupReport?.targets?.[selectedName]?.generations?.length}
-                <table>
-                  <thead><tr><th>Generace</th><th>Vytvořeno</th><th>Closure</th><th>Hodnocení</th><th>Ochrana</th></tr></thead>
-                  <tbody>
-                    {#each cleanupReport.targets[selectedName].generations as g}
-                      <tr>
-                        <td class="mono">#{g.generation}</td>
-                        <td class="mono" style="color: var(--text-muted);">{formatUtc(g.timestamp)}</td>
-                        <td class="mono">{formatBytes(g.closureBytes)}</td>
-                        <td><span class="pill {g.classification === 'protected' ? 'green' : 'amber'}">{g.classification}</span></td>
-                        <td class="mono" style="color: var(--text-muted);">{(g.protectedBy || []).join(", ") || "—"}</td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Generace</th><th>Vytvořeno</th><th>Closure</th><th>Hodnocení</th><th>Ochrana</th></tr></thead>
+                    <tbody>
+                      {#each cleanupReport.targets[selectedName].generations as g}
+                        <tr>
+                          <td class="mono whitespace-nowrap">#{g.generation}</td>
+                          <td class="mono whitespace-nowrap" style="color: var(--text-muted);">{formatUtc(g.timestamp)}</td>
+                          <td class="mono whitespace-nowrap">{formatBytes(g.closureBytes)}</td>
+                          <td><span class="pill {g.classification === 'protected' ? 'green' : 'amber'}">{g.classification}</span></td>
+                          <td class="mono break-words" style="color: var(--text-muted);">{(g.protectedBy || []).join(", ") || "—"}</td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  </table>
+                </div>
               {:else if cleanupReport}
                 <pre class="code-box max-h-72">{JSON.stringify(cleanupReport, null, 2)}</pre>
               {:else}
@@ -1343,7 +1398,7 @@
             {#if isAbsent || luksNeedsGuide}
               <div
                 class="card mb-4"
-                style="border-color: {isEncrypted ? 'rgba(245, 158, 11, 0.45)' : 'rgba(91, 140, 255, 0.45)'}; background: {isEncrypted ? 'var(--amber-soft)' : 'var(--accent-soft)'};"
+                style="border-color: {isEncrypted ? 'var(--amber-border)' : 'var(--accent-border)'}; background: {isEncrypted ? 'var(--amber-soft)' : 'var(--accent-soft)'};"
               >
                 {#if isEncrypted}
                   <div class="flex items-start justify-between gap-3 flex-wrap mb-2.5">
@@ -1358,7 +1413,7 @@
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <button class="btn" onclick={() => runAction("prepare-image-plan")}>prepare-image --dry-run</button>
                       <button class="btn primary" onclick={() => openTerminal(selectedName, "prepare-image")}>prepare-image (terminál)</button>
-                      <button class="btn" onclick={() => copyCli(luksDeployScript)}>Copy příkazy</button>
+                      <button class="btn" onclick={() => copyCli(luksDeployScript)}>Kopírovat příkazy</button>
                     </div>
                   </div>
                   <pre class="code-box">{luksDeployScript}</pre>
@@ -1371,8 +1426,8 @@
                         <input
                           bind:value={unlockAddressInput}
                           placeholder="IP adresa (volitelné)"
-                          class="rounded-md px-2 py-1 text-xs border outline-none mono w-40"
-                          style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                          aria-label="IP adresa pro unlock"
+                          class="field mono w-44"
                         />
                         <button
                           class="btn"
@@ -1409,8 +1464,8 @@
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <span class="font-semibold text-xs">Pre-flight plán &amp; nasazení</span>
-                  <div class="flex gap-1.5">
-                    <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Načíst plan</button>
+                  <div class="flex items-center gap-1.5">
+                    <button class="btn" disabled={!opAvailable("plan")} onclick={() => runAction("plan")}>Načíst plán</button>
                     {#if canWebDeploy}
                       <button class="btn primary" onclick={openReproduceGate}>Nasadit VM…</button>
                     {/if}
@@ -1426,11 +1481,11 @@
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <span class="font-semibold text-xs">Reset VM</span>
-                  <div class="flex gap-1.5">
+                  <div class="flex items-center gap-1.5">
                     <button class="btn" disabled={!opAvailable("reset") || !selectedTarget.allowReset} onclick={() => runAction("reset-plan")}>Načíst reset plán</button>
                     <button
                       class="btn"
-                      style="border-color: rgba(248, 113, 113, 0.45); color: var(--red);"
+                      style="border-color: var(--red-border); color: var(--red);"
                       disabled={!opAvailable("reset") || !selectedTarget.allowReset}
                       onclick={openResetGate}
                     >Resetovat VM…</button>
@@ -1454,8 +1509,8 @@
                   <input
                     bind:value={exportOutputDir}
                     placeholder={`/tmp/${selectedName}-offline`}
-                    class="flex-1 rounded-md px-2.5 py-1.5 text-xs border outline-none mono"
-                    style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                    aria-label="Výstupní adresář pro offline export"
+                    class="field flex-1 mono"
                   />
                   <span class="text-xs" style="color: var(--text-dim);">Nový cílový adresář mimo recept (`--output`).</span>
                 </div>
@@ -1531,7 +1586,7 @@
     </div>
 
     <div class="flex-1 min-h-0 overflow-hidden" style="display: {drawerOpen ? 'flex' : 'none'};">
-      <div class="flex-1 grid grid-cols-[280px_1fr] min-h-0 overflow-hidden" style="display: {drawerMode === 'logs' ? 'grid' : 'none'};">
+      <div class="flex-1 grid grid-cols-[220px_1fr] lg:grid-cols-[260px_1fr] min-h-0 overflow-hidden" style="display: {drawerMode === 'logs' ? 'grid' : 'none'};">
         <div class="border-r overflow-y-auto p-1.5" style="border-color: var(--border);">
           {#each jobs as job}
             <button
@@ -1563,7 +1618,7 @@
                   onclick={() => { drawerAutoFollow = true; if (drawerLogEl) drawerLogEl.scrollTop = drawerLogEl.scrollHeight; }}
                 >↓ Konec logu</button>
               {/if}
-              <button class="btn sm" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Copy as CLI</button>
+              <button class="btn sm" disabled={!activeJob} onclick={() => copyCli(activeJob?.cmd)}>Kopírovat CLI</button>
             </div>
           </div>
           {#if activeJob?.error}
@@ -1602,6 +1657,8 @@
     class="fixed inset-0 z-50 flex items-center justify-center p-5"
     style="background: rgba(5, 8, 14, 0.68); backdrop-filter: blur(3px);"
     role="dialog"
+    aria-modal="true"
+    aria-label="Paleta příkazů"
     tabindex="-1"
     onclick={(e) => { if (e.target === e.currentTarget) paletteOpen = false; }}
     onkeydown={(e) => { if (e.key === "Escape") paletteOpen = false; }}
@@ -1612,7 +1669,8 @@
           bind:this={paletteInput}
           bind:value={paletteQuery}
           placeholder="Napiš akci nebo cíl (doctor, diff, verify, broucek…)"
-          class="flex-1 bg-transparent border-none outline-none text-sm"
+          aria-label="Hledat akci nebo cíl"
+          class="flex-1 bg-transparent border-none text-sm"
           style="color: var(--text);"
         />
         <kbd class="mono px-1.5 py-0.5 rounded border text-[11px]" style="background: var(--bg-panel); border-color: var(--border-strong); color: var(--text-muted);">Esc</kbd>

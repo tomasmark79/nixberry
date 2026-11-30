@@ -10,18 +10,21 @@
   --border: #232b3b;
   --border-strong: #323e54;
   --text: #e6ebf5;
-  --text-muted: #8f9bb3;
-  --text-dim: #637089;
+  --text-muted: #98a4bc;
+  --text-dim: #8492ad;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-text: #7aa7ff;
   --accent-soft: rgba(91, 140, 255, 0.16);
+  --accent-border: rgba(91, 140, 255, 0.45);
   --green: #34d399;
   --green-soft: rgba(52, 211, 153, 0.14);
   --amber: #f59e0b;
   --amber-soft: rgba(245, 158, 11, 0.14);
+  --amber-border: rgba(245, 158, 11, 0.45);
   --red: #f87171;
   --red-soft: rgba(248, 113, 113, 0.14);
+  --red-border: rgba(248, 113, 113, 0.45);
   --purple: #a78bfa;
   --purple-soft: rgba(167, 139, 250, 0.14);
   --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -39,17 +42,20 @@
   --border-strong: #c2cde0;
   --text: #111827;
   --text-muted: #4b5563;
-  --text-dim: #6b7280;
+  --text-dim: #5b6472;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-text: #1d4ed8;
   --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-border: rgba(37, 99, 235, 0.35);
   --green: #059669;
   --green-soft: rgba(5, 150, 105, 0.11);
   --amber: #d97706;
   --amber-soft: rgba(217, 119, 6, 0.11);
+  --amber-border: rgba(217, 119, 6, 0.38);
   --red: #dc2626;
   --red-soft: rgba(220, 38, 38, 0.11);
+  --red-border: rgba(220, 38, 38, 0.38);
   --purple: #7c3aed;
   --purple-soft: rgba(124, 58, 237, 0.11);
 }
@@ -66,17 +72,20 @@
     --border-strong: #c2cde0;
     --text: #111827;
     --text-muted: #4b5563;
-    --text-dim: #6b7280;
+    --text-dim: #5b6472;
     --accent: #2563eb;
     --accent-hover: #1d4ed8;
     --accent-text: #1d4ed8;
     --accent-soft: rgba(37, 99, 235, 0.1);
+    --accent-border: rgba(37, 99, 235, 0.35);
     --green: #059669;
     --green-soft: rgba(5, 150, 105, 0.11);
     --amber: #d97706;
     --amber-soft: rgba(217, 119, 6, 0.11);
+    --amber-border: rgba(217, 119, 6, 0.38);
     --red: #dc2626;
     --red-soft: rgba(220, 38, 38, 0.11);
+    --red-border: rgba(220, 38, 38, 0.38);
     --purple: #7c3aed;
     --purple-soft: rgba(124, 58, 237, 0.11);
   }
@@ -95,6 +104,7 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
+@layer components {
 .mono {
   font-family: var(--mono);
   font-size: 12.2px;
@@ -175,6 +185,40 @@ body,
   height: 18px;
   padding: 0 7px;
   font-size: 11px;
+}
+
+.field {
+  height: 30px;
+  padding: 0 9px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.field:focus-visible,
+.btn:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 .card {
