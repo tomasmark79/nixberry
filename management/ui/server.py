@@ -793,6 +793,12 @@ def make_handler(runner: NixBerryRunner):
             provided = self._extract_token()
             return bool(provided and secrets.compare_digest(provided, runner.token))
 
+        def _safe_write(self, body: bytes) -> None:
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                self.close_connection = True
+
         def _send_json(self, status: int, payload: object) -> None:
             body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
             self.send_response(status)
@@ -800,7 +806,7 @@ def make_handler(runner: NixBerryRunner):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(body)
+            self._safe_write(body)
 
         def _send_text(self, status: int, text: str) -> None:
             body = text.encode("utf-8")
@@ -808,7 +814,7 @@ def make_handler(runner: NixBerryRunner):
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            self._safe_write(body)
 
         def _serve_static(self, rel_path: str) -> None:
             clean = rel_path.lstrip("/") or "index.html"
@@ -829,7 +835,7 @@ def make_handler(runner: NixBerryRunner):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-cache" if candidate.name == "index.html" else "public, max-age=3600")
             self.end_headers()
-            self.wfile.write(body)
+            self._safe_write(body)
 
         def _lang(self, parsed_url) -> str:
             qs = parse_qs(parsed_url.query)
@@ -1234,6 +1240,14 @@ def resolve_cli(recipe: Path, explicit: str | None) -> list[str]:
     return ["nixberry"]
 
 
+class QuietThreadingHTTPServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address) -> None:
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def create_server(
     recipe: Path,
     *,
@@ -1243,7 +1257,7 @@ def create_server(
     token: str | None = None,
 ) -> tuple[ThreadingHTTPServer, NixBerryRunner]:
     runner = NixBerryRunner(recipe, cli_bin, dist_dir=dist_dir, token=token or secrets.token_urlsafe(24))
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(runner))
+    server = QuietThreadingHTTPServer(("127.0.0.1", port), make_handler(runner))
     return server, runner
 
 

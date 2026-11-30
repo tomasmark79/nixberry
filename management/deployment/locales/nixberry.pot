@@ -901,7 +901,7 @@ msgstr ""
 msgid "Could not request VM shutdown."
 msgstr ""
 
-#: ui/server.py:1031
+#: ui/server.py:1037
 msgid "Could not verify target before deployment."
 msgstr ""
 
@@ -1053,7 +1053,7 @@ msgstr ""
 msgid "Direct SSH to VM: {endpoint}; verifying the SSH key and declared hostname."
 msgstr ""
 
-#: ui/server.py:1271
+#: ui/server.py:1285
 msgid "Directory containing the built static SPA bundle"
 msgstr ""
 
@@ -1153,7 +1153,7 @@ msgstr ""
 msgid "Disko does not match."
 msgstr ""
 
-#: ui/server.py:1281
+#: ui/server.py:1295
 msgid "Do not open the browser automatically"
 msgstr ""
 
@@ -1247,7 +1247,7 @@ msgstr ""
 msgid "Encrypted image prepared. Keep the passphrase separately; verify a complete locked boot and remote unlock before relying on it."
 msgstr ""
 
-#: ui/server.py:1035
+#: ui/server.py:1041
 msgid "Encrypted targets require interactive terminal deployment."
 msgstr ""
 
@@ -1897,7 +1897,7 @@ msgstr ""
 msgid "Linked configuration is not a directory with a regular default.nix: {path}."
 msgstr ""
 
-#: ui/server.py:1299
+#: ui/server.py:1313
 #, python-brace-format
 msgid "Listening on 127.0.0.1:{port}"
 msgstr ""
@@ -1944,7 +1944,7 @@ msgstr ""
 msgid "Loopback TCP port for ui on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
-#: ui/server.py:1266
+#: ui/server.py:1280
 msgid "Loopback TCP port on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
@@ -2083,7 +2083,7 @@ msgstr ""
 msgid "No unpublished restore transaction exists to abort."
 msgstr ""
 
-#: ui/server.py:1287
+#: ui/server.py:1301
 #, python-brace-format
 msgid "Not a NixBerry recipe directory (missing flake.nix): {recipe}"
 msgstr ""
@@ -2150,7 +2150,7 @@ msgstr ""
 msgid "Only verify the plan without writing"
 msgstr ""
 
-#: ui/server.py:1300
+#: ui/server.py:1314
 #, python-brace-format
 msgid "Open: {url}"
 msgstr ""
@@ -2192,7 +2192,7 @@ msgstr ""
 msgid "Outputs transferred and verified. Partitions, the active system and RPi boot state were not changed."
 msgstr ""
 
-#: ui/server.py:1276
+#: ui/server.py:1290
 msgid "Override nixberry CLI command"
 msgstr ""
 
@@ -2204,7 +2204,7 @@ msgstr ""
 msgid "Part of the diagnostic response is missing."
 msgstr ""
 
-#: ui/server.py:1260
+#: ui/server.py:1274
 msgid "Path to the NixBerry recipe directory (defaults to NIXBERRY_RECIPE or cwd)"
 msgstr ""
 
@@ -2484,7 +2484,7 @@ msgstr ""
 msgid "Receive bounded restore credentials through SSH standard input"
 msgstr ""
 
-#: ui/server.py:1298
+#: ui/server.py:1312
 #, python-brace-format
 msgid "Recipe: {recipe}"
 msgstr ""
@@ -3057,7 +3057,7 @@ msgstr ""
 msgid "Show help and exit"
 msgstr ""
 
-#: ui/server.py:1306
+#: ui/server.py:1320
 msgid "Shutting down."
 msgstr ""
 
@@ -3163,7 +3163,7 @@ msgstr ""
 msgid "Staging, recovery or interrupted creation; review is required."
 msgstr ""
 
-#: ui/server.py:1251
+#: ui/server.py:1265
 msgid "Start the local NixBerry Mission Control web UI."
 msgstr ""
 
@@ -5212,7 +5212,7 @@ msgstr ""
 msgid "Waiting for the installation VM to shut down gracefully; the ISO remains attached."
 msgstr ""
 
-#: ui/server.py:1033
+#: ui/server.py:1039
 msgid "Web deployment only supports managed VM targets."
 msgstr ""
 
