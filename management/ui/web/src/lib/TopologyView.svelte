@@ -14,7 +14,7 @@
   } = $props();
 
   let zoom = $state(1);
-  let hideEmptyHosts = $state(false);
+  let hideEmptyHosts = $state(true);
   let inspected = $state(null); // { kind: "host" | "target", id: string }
 
   const NODE_W = 196;
