@@ -513,6 +513,7 @@ class TerminalSession:
         self.finished_at: str | None = None
         self._lock = threading.RLock()
         self._buffer: list[str] = []
+        self._chunk_count = 0
         self._buffer_bytes = 0
         self._subscribers: list[queue.Queue[tuple[str, dict] | None]] = []
 
@@ -546,6 +547,7 @@ class TerminalSession:
     def push_chunk(self, raw: bytes) -> None:
         encoded = base64.b64encode(raw).decode("ascii")
         with self._lock:
+            self._chunk_count += 1
             self._buffer.append(encoded)
             self._buffer_bytes += len(raw)
             while self._buffer_bytes > 131072 and len(self._buffer) > 1:
@@ -554,6 +556,17 @@ class TerminalSession:
             subs = list(self._subscribers)
         for q in subs:
             q.put(("data", {"b64": encoded}))
+
+    def output_since(self, cursor: int) -> dict | None:
+        with self._lock:
+            if cursor == self._chunk_count and self.status == "running":
+                return None
+            first = self._chunk_count - len(self._buffer)
+            return {
+                "cursor": self._chunk_count,
+                "chunks": self._buffer[max(0, cursor - first):],
+                "exit": self.summary() if self.status != "running" else None,
+            }
 
     def write_input(self, text: str) -> None:
         data = text.encode("utf-8")
@@ -629,6 +642,7 @@ class NixBerryRunner:
         self._counter = 0
         self._terminals: dict[str, TerminalSession] = {}
         self._terminal_order: list[str] = []
+        self._terminal_output = threading.Condition()
         self._terminal_counter = 0
         self._lock = threading.RLock()
 
@@ -810,9 +824,13 @@ class NixBerryRunner:
                     if not chunk:
                         break
                     session.push_chunk(chunk)
+                    with self._terminal_output:
+                        self._terminal_output.notify_all()
             finally:
                 exit_code = proc.wait()
                 session.finish(exit_code)
+                with self._terminal_output:
+                    self._terminal_output.notify_all()
 
         threading.Thread(target=reader, daemon=True).start()
         return session
@@ -820,6 +838,28 @@ class NixBerryRunner:
     def get_terminal(self, session_id: str) -> TerminalSession | None:
         with self._lock:
             return self._terminals.get(session_id)
+
+    def terminal_output(self, cursors: dict) -> dict:
+        if len(cursors) > 20 or any(
+            not re.fullmatch(r"term-\d+", key) or type(value) is not int or value < 0
+            for key, value in cursors.items()
+        ):
+            raise ValueError("Invalid terminal cursors.")
+
+        def ready():
+            updates = {}
+            for key, cursor in cursors.items():
+                session = self.get_terminal(key)
+                if session is None:
+                    updates[key] = {"missing": True}
+                elif (update := session.output_since(cursor)) is not None:
+                    updates[key] = update
+            return updates
+
+        if not cursors:
+            return {}
+        with self._terminal_output:
+            return self._terminal_output.wait_for(ready, timeout=10) or {}
 
     def list_terminals(self) -> list[dict]:
         with self._lock:
@@ -1051,6 +1091,15 @@ def make_handler(runner: NixBerryRunner):
                 self._send_text(401, "Unauthorized.")
                 return
             lang = self._lang(parsed)
+
+            if parsed.path == "/api/terminals/output":
+                try:
+                    updates = runner.terminal_output(self._read_json_body())
+                except ValueError as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                self._send_json(200, updates)
+                return
 
             if parsed.path == "/api/fleet/status":
                 job = runner.start_job("status", None, ["status", "--json"], lang=lang)

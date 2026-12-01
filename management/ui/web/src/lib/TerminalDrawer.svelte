@@ -1,8 +1,9 @@
 <script>
+  import { SvelteMap } from "svelte/reactivity";
   import { Terminal } from "@xterm/xterm";
   import { FitAddon } from "@xterm/addon-fit";
   import "@xterm/xterm/css/xterm.css";
-  import { resizeTerminal, sendTerminalInput, streamTerminal } from "./api.js";
+  import { decodeBase64ToBytes, resizeTerminal, sendTerminalInput, terminalOutput } from "./api.js";
 
   let {
     sessions = [],
@@ -15,7 +16,33 @@
     onCopyCli
   } = $props();
 
-  const instances = new Map();
+  const instances = new SvelteMap();
+
+  $effect(() => {
+    const controller = new AbortController();
+    async function readOutput() {
+      while (!controller.signal.aborted) {
+        const cursors = {};
+        for (const [id, inst] of instances) {
+          if (!inst.done) cursors[id] = inst.cursor;
+        }
+        if (!Object.keys(cursors).length) return;
+        try {
+          const updates = await terminalOutput(cursors, controller.signal);
+          if (controller.signal.aborted) return;
+          for (const [id, update] of Object.entries(updates)) {
+            instances.get(id)?.receive(update);
+          }
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          onSessionUpdate?.({ id: Object.keys(cursors)[0], error: error.message });
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+      }
+    }
+    readOutput();
+    return () => controller.abort();
+  });
 
   function getXtermTheme(mode) {
     if (mode === "light") {
@@ -100,32 +127,44 @@
       }
     };
 
+    let inputQueue = Promise.resolve();
+    let mounted = true;
     const dataDisposable = term.onData((data) => {
-      if (exited) return;
-      sendTerminalInput(sessionId, data).catch(() => {});
+      inputQueue = inputQueue.then(async () => {
+        if (exited || !mounted) return;
+        try {
+          await sendTerminalInput(sessionId, data);
+        } catch (error) {
+          if (mounted) term.writeln(`\r\n[nixberry] Input failed: ${error.message}`);
+        }
+      });
     });
 
-    const stopStream = streamTerminal(sessionId, {
-      onData: (bytes) => {
-        term.write(bytes);
-      },
-      onExit: (summary) => {
-        exited = true;
-        onSessionUpdate?.(summary);
-        const code = summary?.exitCode ?? "?";
-        term.write(`\r\n\x1b[2m[nixberry] Session ended (exit ${code}).\x1b[0m\r\n`);
-      },
-      onError: (err) => {
-        onSessionUpdate?.({ id: sessionId, error: err?.message || String(err) });
+    const instance = {
+      term, fitAndSync, cursor: 0, done: false,
+      receive(update) {
+        if (update.missing) {
+          exited = this.done = true;
+          term.writeln("\r\n[nixberry] Terminal session is no longer available.");
+          onSessionUpdate?.({ id: sessionId, status: "exited" });
+          return;
+        }
+        for (const chunk of update.chunks) term.write(decodeBase64ToBytes(chunk));
+        this.cursor = update.cursor;
+        if (update.exit) {
+          exited = this.done = true;
+          onSessionUpdate?.(update.exit);
+          term.write(`\r\n\x1b[2m[nixberry] Session ended (exit ${update.exit.exitCode ?? "?"}).\x1b[0m\r\n`);
+        }
       }
-    });
+    };
 
     const resizeObserver = new ResizeObserver(() => {
       fitAndSync();
     });
     resizeObserver.observe(node);
 
-    instances.set(sessionId, { term, fitAddon, fitAndSync });
+    instances.set(sessionId, instance);
     queueMicrotask(() => {
       fitAndSync();
       term.focus();
@@ -135,7 +174,7 @@
       destroy() {
         instances.delete(sessionId);
         resizeObserver.disconnect();
-        stopStream();
+        mounted = false;
         dataDisposable.dispose();
         term.dispose();
       }

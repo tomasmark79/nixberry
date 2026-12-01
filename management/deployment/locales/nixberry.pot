@@ -905,7 +905,7 @@ msgstr ""
 msgid "Could not request VM shutdown."
 msgstr ""
 
-#: ui/server.py:1098
+#: ui/server.py:1147
 msgid "Could not verify target before deployment."
 msgstr ""
 
@@ -1057,7 +1057,7 @@ msgstr ""
 msgid "Direct SSH to VM: {endpoint}; verifying the SSH key and declared hostname."
 msgstr ""
 
-#: ui/server.py:1346
+#: ui/server.py:1395
 msgid "Directory containing the built static SPA bundle"
 msgstr ""
 
@@ -1157,7 +1157,7 @@ msgstr ""
 msgid "Disko does not match."
 msgstr ""
 
-#: ui/server.py:1356
+#: ui/server.py:1405
 msgid "Do not open the browser automatically"
 msgstr ""
 
@@ -1251,7 +1251,7 @@ msgstr ""
 msgid "Encrypted image prepared. Keep the passphrase separately; verify a complete locked boot and remote unlock before relying on it."
 msgstr ""
 
-#: ui/server.py:1102
+#: ui/server.py:1151
 msgid "Encrypted targets require interactive terminal deployment."
 msgstr ""
 
@@ -1284,7 +1284,7 @@ msgstr ""
 msgid "Explicit verified destination machine ID"
 msgstr ""
 
-#: ui/server.py:740
+#: ui/server.py:754
 msgid "Export output path differs from the verified plan."
 msgstr ""
 
@@ -1905,7 +1905,7 @@ msgstr ""
 msgid "Linked configuration is not a directory with a regular default.nix: {path}."
 msgstr ""
 
-#: ui/server.py:1374
+#: ui/server.py:1423
 #, python-brace-format
 msgid "Listening on 127.0.0.1:{port}"
 msgstr ""
@@ -1960,7 +1960,7 @@ msgstr ""
 msgid "Loopback TCP port for ui on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
-#: ui/server.py:1341
+#: ui/server.py:1390
 msgid "Loopback TCP port on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
@@ -2099,7 +2099,7 @@ msgstr ""
 msgid "No unpublished restore transaction exists to abort."
 msgstr ""
 
-#: ui/server.py:1362
+#: ui/server.py:1411
 #, python-brace-format
 msgid "Not a NixBerry recipe directory (missing flake.nix): {recipe}"
 msgstr ""
@@ -2166,7 +2166,7 @@ msgstr ""
 msgid "Only verify the plan without writing"
 msgstr ""
 
-#: ui/server.py:1375
+#: ui/server.py:1424
 #, python-brace-format
 msgid "Open: {url}"
 msgstr ""
@@ -2208,7 +2208,7 @@ msgstr ""
 msgid "Outputs transferred and verified. Partitions, the active system and RPi boot state were not changed."
 msgstr ""
 
-#: ui/server.py:1351
+#: ui/server.py:1400
 msgid "Override nixberry CLI command"
 msgstr ""
 
@@ -2220,7 +2220,7 @@ msgstr ""
 msgid "Part of the diagnostic response is missing."
 msgstr ""
 
-#: ui/server.py:1335
+#: ui/server.py:1384
 msgid "Path to the NixBerry recipe directory (defaults to NIXBERRY_RECIPE or cwd)"
 msgstr ""
 
@@ -2244,15 +2244,15 @@ msgstr ""
 msgid "Pinned installation manifest does not match."
 msgstr ""
 
-#: ui/server.py:736
+#: ui/server.py:750
 msgid "Plan job did not complete successfully."
 msgstr ""
 
-#: ui/server.py:734
+#: ui/server.py:748
 msgid "Plan job does not match the requested target or operation."
 msgstr ""
 
-#: ui/server.py:738
+#: ui/server.py:752
 msgid "Plan job has already been consumed; run a fresh plan."
 msgstr ""
 
@@ -2500,7 +2500,7 @@ msgstr ""
 msgid "Receive bounded restore credentials through SSH standard input"
 msgstr ""
 
-#: ui/server.py:1373
+#: ui/server.py:1422
 #, python-brace-format
 msgid "Recipe: {recipe}"
 msgstr ""
@@ -2570,7 +2570,7 @@ msgstr ""
 msgid "Recovery transfer requires a full SHA256 archive identity."
 msgstr ""
 
-#: ui/server.py:731
+#: ui/server.py:745
 msgid "Referenced plan job was not found."
 msgstr ""
 
@@ -3073,7 +3073,7 @@ msgstr ""
 msgid "Show help and exit"
 msgstr ""
 
-#: ui/server.py:1381
+#: ui/server.py:1430
 msgid "Shutting down."
 msgstr ""
 
@@ -3179,7 +3179,7 @@ msgstr ""
 msgid "Staging, recovery or interrupted creation; review is required."
 msgstr ""
 
-#: ui/server.py:1326
+#: ui/server.py:1375
 msgid "Start the local NixBerry Mission Control web UI."
 msgstr ""
 
@@ -3337,7 +3337,7 @@ msgstr ""
 msgid "Target: {value1}\nPlatform: {value2}"
 msgstr ""
 
-#: ui/server.py:563
+#: ui/server.py:576
 msgid "Terminal session is not running."
 msgstr ""
 
@@ -5228,7 +5228,7 @@ msgstr ""
 msgid "Waiting for the installation VM to shut down gracefully; the ISO remains attached."
 msgstr ""
 
-#: ui/server.py:1100
+#: ui/server.py:1149
 msgid "Web deployment only supports managed VM targets."
 msgstr ""
 

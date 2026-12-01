@@ -86,6 +86,32 @@ class ServerChecks(unittest.TestCase):
         req = Request(f"http://127.0.0.1:{self.port}{path}", data=data, method=method, headers=headers)
         return urlopen(req, timeout=5)
 
+    def test_shared_terminal_output_with_eight_open_sessions(self):
+        import base64
+
+        self.addCleanup(self.runner.close_all_terminals)
+        sessions = [self.runner.start_terminal("ssh", "demo", ["ssh", "demo"]) for _ in range(8)]
+        cursors = {session.id: 0 for session in sessions}
+        active = sessions[-1].id
+        with self._req(f"/api/terminals/{active}/input", method="POST",
+                       token=self.token, body={"data": "still-responsive\n"}) as response:
+            self.assertEqual(response.status, 204)
+        received = bytearray()
+        while True:
+            with self._req("/api/terminals/output", method="POST", token=self.token, body=cursors) as response:
+                updates = json.load(response)
+            self.assertTrue(updates)
+            for key, update in updates.items():
+                self.assertEqual(update["cursor"] - cursors[key], len(update["chunks"]))
+                cursors[key] = update["cursor"]
+                if key == active:
+                    for chunk in update["chunks"]:
+                        received.extend(base64.b64decode(chunk))
+            if updates.get(active, {}).get("exit"):
+                break
+        self.assertIn(b"ECHO:still-responsive", received)
+        self.assertTrue(all(session.status == "running" for session in sessions[:-1]))
+
     def test_requires_valid_token_and_loopback_host(self):
         with self.assertRaises(HTTPError) as ctx:
             self._req("/api/targets")
