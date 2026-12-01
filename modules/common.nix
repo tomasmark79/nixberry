@@ -1,5 +1,10 @@
 # Shared policy for installed systems.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   imports = [
     ./system/swap.nix
@@ -32,5 +37,6 @@
   environment.systemPackages = with pkgs; [
     git
     nvd
+    tmux
   ];
 }
