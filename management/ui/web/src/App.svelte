@@ -1468,7 +1468,7 @@
           {#each filteredGroups as [group, items]}
             <div class="flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider font-semibold px-2 pt-2.5 pb-1" style="color: var(--text-dim);">
               <PlatformIcon platform={items[0].offline ? "offline" : items[0].backend} />
-              {group}
+              <span style="text-box: trim-both cap alphabetic;">{group}</span>
             </div>
             {#each items as item}
               {@const st = statusMap[item.name]}
