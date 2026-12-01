@@ -161,17 +161,17 @@
       },
       "locked": {
         "dir": "nix",
-        "lastModified": 1791879732,
-        "narHash": "sha256-WyM878rDvAOnMWhlRyqWxE01snsM14qa+BBnVh1T2pU=",
+        "lastModified": 1796109848,
+        "narHash": "sha256-DHX70z/vQp/TR1nuwOX6h0mKT3dl2htkQYbzcC9ye/Y=",
         "owner": "tomasmark79",
-        "repo": "NixonCpp",
-        "rev": "8feefd36844009afbc691f562616cf64ce2c7f4f",
+        "repo": "nixoncpp",
+        "rev": "254d5fee0d8f5c9400d797f099d5ad47e9fc4713",
         "type": "github"
       },
       "original": {
         "dir": "nix",
         "owner": "tomasmark79",
-        "repo": "NixonCpp",
+        "repo": "nixoncpp",
         "type": "github"
       }
     },

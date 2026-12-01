@@ -8,7 +8,7 @@
     unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Upstream package; dependencies share the pinned NixBerry base.
     nixoncpp = {
-      url = "github:tomasmark79/NixonCpp?dir=nix";
+      url = "github:tomasmark79/nixoncpp?dir=nix";
       inputs.nixpkgs.follows = "nixos-raspberrypi/nixpkgs";
       inputs.nixpkgs-wasm.follows = "nixos-raspberrypi/nixpkgs";
     };
