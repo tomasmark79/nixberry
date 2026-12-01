@@ -5,6 +5,7 @@
   import NewVmWizard from "./lib/NewVmWizard.svelte";
   import TerminalDrawer from "./lib/TerminalDrawer.svelte";
   import TopologyView from "./lib/TopologyView.svelte";
+  import PlatformIcon from "./lib/PlatformIcon.svelte";
   import WorkflowChecklist from "./lib/WorkflowChecklist.svelte";
   import {
     extractInterfaces,
@@ -1465,7 +1466,8 @@
           <div class="p-4 text-xs text-center" style="color: var(--text-muted);">No declared targets.</div>
         {:else}
           {#each filteredGroups as [group, items]}
-            <div class="text-[10.5px] uppercase tracking-wider font-semibold px-2 pt-2.5 pb-1" style="color: var(--text-dim);">
+            <div class="flex items-center gap-1.5 text-[10.5px] uppercase tracking-wider font-semibold px-2 pt-2.5 pb-1" style="color: var(--text-dim);">
+              <PlatformIcon platform={items[0].offline ? "offline" : items[0].backend} />
               {group}
             </div>
             {#each items as item}
