@@ -144,9 +144,12 @@ The common base adds only Git and `nvd` to the standard NixOS tools. Each config
 owns its additional host packages through `environment.systemPackages`.
 For a larger configuration, put this list in its own `packages.nix` and import
 it from `default.nix`. Container packages remain in the container's setup.
-The `default` and `router` configurations explicitly select EMCX and HSTR;
-`rpilab` and `retrogaming` omit them. Their modules and pinned packages remain
-reusable without making them mandatory for every server.
+The `default`, `router`, `retrogaming`, `lab-network`, `lab-reverse` and
+`lab-security` recipes also import [server-tools.nix](../modules/server-tools.nix)
+for EMCX, HSTR, NixonCpp, tmux, htop, btop and fastfetch. The
+[`rpilab` recipe](../configurations/rpilab.nix) imports only the shared base.
+To add a tool to one recipe, edit its configuration. To add it to all recipes
+that select the console tools, edit `server-tools.nix`.
 
 Use the project launcher for linked configurations. It captures the linked
 directory into a temporary recipe before evaluating the CLI. Updates, direct
@@ -176,12 +179,11 @@ the selected system. Shared-base changes affect all configurations; a configurat
 module affects only its users. Activation can restart services and change firewalls.
 System rollback does not undo database migrations or application data changes.
 
-### nixoncpp configuration
+### NixonCpp console tool
 
-`configuration = "nixoncpp";` adds the console application
-[NixonCpp](https://github.com/tomasmark79/NixonCpp) and its library.
-The [module](../configurations/nixoncpp.nix) uses the upstream flake package
-from its `nix` directory, pinned by the common lock.
+The [console tools module](../modules/server-tools.nix) includes
+[NixonCpp](https://github.com/tomasmark79/NixonCpp) and its library from
+the upstream flake, pinned by the recipe lock.
 
 ```sh
 NixonCpp --help

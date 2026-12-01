@@ -143,9 +143,12 @@
       nixberrySystems = rpiSystems // vmSystems;
       checks.x86_64-linux.router = import ./tests/router.nix {
         pkgs = vmPkgs;
-        inherit emcx;
+        inherit emcx hstrSource nixoncpp;
       };
-      checks.x86_64-linux.retrogaming = import ./tests/retrogaming.nix { pkgs = vmPkgs; };
+      checks.x86_64-linux.retrogaming = import ./tests/retrogaming.nix {
+        pkgs = vmPkgs;
+        inherit emcx hstrSource nixoncpp;
+      };
       checks.x86_64-linux.snapshots = import ./tests/snapshots.nix { pkgs = vmPkgs; };
       checks.x86_64-linux.restic-restore = import ./tests/restic-restore.nix { pkgs = vmPkgs; };
       checks.x86_64-linux.restic-backup = import ./tests/restic-backup.nix { pkgs = vmPkgs; };

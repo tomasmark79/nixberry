@@ -1,9 +1,10 @@
 # Evaluate the desktop policy and check every generated emulator launch target.
-{ pkgs }:
+{ pkgs, emcx, hstrSource, nixoncpp }:
 let
   inherit (pkgs) lib;
   evaluated = import (pkgs.path + "/nixos/lib/eval-config.nix") {
     system = pkgs.stdenv.hostPlatform.system;
+    specialArgs = { inherit emcx hstrSource nixoncpp; };
     modules = [
       ../configurations/retrogaming.nix
       {

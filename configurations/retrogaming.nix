@@ -2,8 +2,8 @@
 { ... }:
 {
   imports = [
-    ./default.nix
     ../modules/common.nix
+    ../modules/server-tools.nix
     ../modules/applications/retrogaming
   ];
 }

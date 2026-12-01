@@ -1,9 +1,9 @@
 # Isolated clients prove DHCP, DNS filtering, NAT and WAN/LAN separation.
-{ pkgs, emcx }:
+{ pkgs, emcx, hstrSource, nixoncpp }:
 pkgs.testers.runNixOSTest {
   name = "router-test";
   node.pkgsReadOnly = false;
-  node.specialArgs = { inherit emcx; };
+  node.specialArgs = { inherit emcx hstrSource nixoncpp; };
   nodes = {
     router = { lib, ... }: {
       imports = [ ../configurations/router.nix ];

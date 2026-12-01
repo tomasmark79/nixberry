@@ -1,8 +1,8 @@
-# Default NixBerry server assembled from shared modules.
 { pkgs, ... }:
 {
   imports = [
-    ./default.nix
+    ../modules/common.nix
+    ../modules/server-tools.nix
   ];
 
   # Additional host tools belong to this configuration.

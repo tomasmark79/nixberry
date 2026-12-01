@@ -185,6 +185,8 @@ configuration's own guide supplies its service-specific recovery procedure.
 | --------------------------------------------- | -------------------------------------------------------------- |
 | Which RPi/SSD or VM, its identity and network | `machines/rpi/NAME.nix` or `machines/vm/NAME.nix`              |
 | Packages and services                         | The module selected by `configuration` under `configurations/` |
+| Console tools shared by server and lab recipes | [modules/server-tools.nix](modules/server-tools.nix) |
+| Shared system settings and base packages | [modules/common.nix](modules/common.nix) |
 | Hypervisor connections                        | Local `hosts.local.nix`, loaded by [hosts.nix](hosts.nix)      |
 | Administrator public key                      | Local `admin.pub`                                              |
 
