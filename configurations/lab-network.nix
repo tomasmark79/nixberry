@@ -15,5 +15,6 @@
     ethtool
     termshark
     netcat
+    iptraf-ng
   ];
 }
