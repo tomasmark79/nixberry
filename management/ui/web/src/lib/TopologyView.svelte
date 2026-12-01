@@ -14,6 +14,39 @@
   } = $props();
 
   let zoom = $state(1);
+  let viewport;
+  let panX = $state(0);
+  let panY = $state(0);
+  let drag = $state(null);
+
+  function startPan(event) {
+    if (event.button !== 2) return;
+    event.preventDefault();
+    viewport.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX - panX, y: event.clientY - panY };
+  }
+
+  function movePan(event) {
+    if (drag?.id !== event.pointerId) return;
+    if (!(event.buttons & 2)) {
+      endPan(event);
+      return;
+    }
+    panX = event.clientX - drag.x;
+    panY = event.clientY - drag.y;
+  }
+
+  function endPan(event) {
+    if (drag?.id !== event.pointerId) return;
+    drag = null;
+    if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId);
+  }
+
+  function resetView() {
+    zoom = 1;
+    panX = panY = 0;
+    viewport.scrollTo(0, 0);
+  }
   let hideEmptyHosts = $state(true);
   let inspected = $state(null); // { kind: "host" | "target", id: string }
 
@@ -172,16 +205,27 @@
         <button class="btn sm ghost" aria-label="Zoom out" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
         <span class="mono text-xs w-11 text-center" style="color: var(--text-muted);">{Math.round(zoom * 100)}%</span>
         <button class="btn sm ghost" aria-label="Zoom in" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
-        <button class="btn sm" onclick={() => (zoom = 1)}>Reset</button>
+        <button class="btn sm" onclick={resetView}>Reset</button>
       </div>
     </div>
 
-    <div class="flex-1 overflow-auto p-4">
+    <div
+      class="flex-1 overflow-auto p-4"
+      bind:this={viewport}
+      style:cursor={drag ? "grabbing" : undefined}
+      onpointerdown={startPan}
+      onpointermove={movePan}
+      onpointerup={endPan}
+      onpointercancel={endPan}
+      onlostpointercapture={endPan}
+      oncontextmenu={(event) => event.preventDefault()}
+    >
       <svg
         width={layout.width * zoom}
         height={layout.height * zoom}
         viewBox="0 0 {layout.width} {layout.height}"
         class="block mx-auto select-none"
+        style:transform={`translate(${panX}px, ${panY}px)`}
       >
         <!-- Edges: Controller -> Hosts -->
         {#each layout.topEdges as e}
