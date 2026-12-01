@@ -35,8 +35,6 @@ and exits cleanly without running a background daemon.
 <p align="center">
   <img src="assets/nixberry-ui.png" alt="NixBerry web UI fleet view, system update diff workflow and integrated SSH terminal" width="40%">
   <img src="assets/nixberry-ui2.png" alt="NixBerry web UI infrastructure topology, Hyper-V LUKS target inspector and SSH terminal" width="40%">
-  <img src="assets/nixberry-ui3.png" alt="NixBerry web UI infrastructure topology, Raspberry Pi 5 target inspector and concurrent SSH sessions" width="40%">
-  <img src="assets/nixberry-ui4.png" alt="NixBerry web UI fleet view, Raspberry Pi 5 Deployment and Recovery inspector" width="40%">
 </p>
 
 - **Fleet and topology views**: browse declared hypervisors, Raspberry Pi 5
