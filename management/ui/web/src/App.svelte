@@ -41,7 +41,7 @@
   // Diff & Overview controls
   let overviewCheckTab = $state("verify"); // "verify" | "probe"
   const panelOptions = {
-    updates: [["recipe", "Recipe vs. running"], ["generations", "Generations"], ["plan", "Update plan"]],
+    updates: [["recipe", "Upcoming changes"], ["generations", "Last two generations"]],
     backups: [["restic", "Restic backups"], ["snapshots", "Local snapshots"]],
     diagnostics: [["doctor", "Doctor"], ["cleanup", "Cleanup preview"]]
   };
@@ -512,7 +512,7 @@
           }
           if (detail.status === "ok") {
             if (action === "update-apply") {
-              clearTargetResults(target, ["diff", "update-plan"]);
+              clearTargetResults(target, ["diff", "diffg", "update-plan"]);
               runAction("status", { openDrawer: false, targetOverride: target });
             } else if (action === "reset-apply") {
               clearTargetResults(target, ["verify", "probe", "doctor", "diff", "diffg", "plan", "reset-plan"]);
@@ -585,7 +585,7 @@
         { title: `Verify against recipe (${selectedName})`, cmd: `nixberry verify ${selectedName} --json`, run: () => runAction("verify") },
         { title: `Diff against recipe (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; panelMode.updates = "recipe"; runAction("diff"); } },
         { title: `Diff generations (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; panelMode.updates = "generations"; runAction("diffg"); } },
-        { title: `Update plan (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; panelMode.updates = "plan"; runAction("update-plan"); } },
+        { title: `Update plan (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; panelMode.updates = "recipe"; openUpdateGate(); } },
         { title: `Probe (${selectedName})`, cmd: `nixberry probe ${selectedName} --json`, run: () => runAction("probe") },
         { title: `Cleanup preview (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { mainView = "fleet"; openDiagnostics("cleanup"); } },
         { title: `Backup freshness (${selectedName})`, cmd: backupCheckCliCmd(), run: () => { mainView = "fleet"; activeTab = "backups"; panelMode.backups = "restic"; runBackupCheck(); } }
@@ -1386,10 +1386,10 @@
   });
 </script>
 
-<div class="h-screen grid grid-rows-[48px_1fr_auto] overflow-hidden" style="background: var(--bg); color: var(--text);">
+<div class="h-dvh grid grid-cols-[minmax(0,1fr)] grid-rows-[48px_1fr_auto] overflow-hidden" style="background: var(--bg); color: var(--text);">
   <!-- Topbar -->
-  <header class="flex items-center justify-between px-4 gap-3 border-b" style="background: var(--bg-elev); border-color: var(--border);">
-    <div class="flex items-center gap-2.5 font-semibold min-w-0">
+  <header class="flex items-center justify-between max-sm:overflow-x-auto px-4 gap-3 border-b" style="background: var(--bg-elev); border-color: var(--border);">
+    <div class="flex items-center gap-2.5 font-semibold min-w-0 max-sm:shrink-0 max-sm:min-w-max">
       <div class="w-6 h-6 rounded-md grid place-items-center text-white mono font-bold shrink-0" style="background: linear-gradient(135deg, #5b8cff, #a78bfa);">NB</div>
       <span>NixBerry</span>
       <span class="pill accent mono hidden lg:inline-flex">Phase 3 · Mission Control</span>
@@ -1447,9 +1447,17 @@
       onOpenWizard={() => (wizardOpen = true)}
     />
   {:else}
-  <div class="grid grid-cols-[240px_1fr] lg:grid-cols-[280px_1fr] min-h-0 overflow-hidden">
+  <div class="grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] sm:grid-rows-1 sm:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] min-h-0 overflow-hidden">
+    <label class="flex sm:hidden items-center gap-2 px-4 py-2 text-xs">
+      Target
+      <select class="field min-w-0 flex-1" value={selectedName || ""} onchange={(e) => selectTarget(e.currentTarget.value)}>
+        {#each targetNames as name}
+          <option value={name}>{name}</option>
+        {/each}
+      </select>
+    </label>
     <!-- Fleet Sidebar -->
-    <aside class="flex flex-col min-h-0 border-r" style="background: var(--bg-elev); border-color: var(--border);">
+    <aside class="hidden sm:flex flex-col min-h-0 border-r" style="background: var(--bg-elev); border-color: var(--border);">
       <div class="p-3 border-b flex flex-col gap-2" style="border-color: var(--border);">
         <input
           bind:value={searchQuery}
@@ -1572,7 +1580,7 @@
         </div>
 
         {#if panelOptions[activeTab]}
-          <div class="px-5 pt-4">
+          <div class="px-5 pt-4 flex items-center justify-between flex-wrap gap-2">
             <div class="segmented" role="group" aria-label={`${activeTab} views`}>
               {#each panelOptions[activeTab] as [mode, label]}
                 <button
@@ -1582,6 +1590,9 @@
                 >{label}</button>
               {/each}
             </div>
+            {#if activeTab === "updates"}
+              <button class="btn" disabled={!opAvailable("update")} onclick={openUpdateGate}>Review update plan…</button>
+            {/if}
           </div>
         {/if}
 
@@ -1685,76 +1696,50 @@
               </div>
             {/if}
 
-          {:else if activeTab === "updates" && panelMode.updates === "plan"}
-            {@const plan = targetData["update-plan"]}
-            {#if updateWorkflow}
-              <WorkflowChecklist {...updateWorkflow} onCopyCli={copyCli} />
-            {/if}
-            <div class="card">
-              <div class="flex items-center gap-2 flex-wrap">
-                <button class="btn" disabled={!opAvailable("update")} onclick={() => runAction("update-plan")}>Load update plan</button>
-                {#if plan}
-                  <button class="btn" onclick={() => copyCli(plan.command)}>Copy CLI</button>
-                {/if}
-              </div>
-              {#if plan}
-                <pre class="code-box mt-3">{JSON.stringify(plan, null, 2)}</pre>
-              {/if}
-            </div>
-
           {:else if activeTab === "updates"}
             {@const action = panelMode.updates === "recipe" ? "diff" : "diffg"}
             {@const activeDiff = targetData[action]}
             {@const changes = activeDiff?.changes || []}
             {@const filteredChanges = diffFilter === "ALL" ? changes : changes.filter((c) => c.status.startsWith(diffFilter))}
+            {@const pending = jobs.some((job) => job.target === selectedName && job.action === action && job.status === "running")}
             <div class="card">
-              <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
-                <button class="btn" disabled={!opAvailable(action)} onclick={() => runAction(action)}>Run {action}</button>
-                <div class="flex items-center gap-2">
-                  {#if action === "diff" && activeDiff?.closureSize}
-                    <span class="pill mono">Closure delta: {formatDelta(activeDiff.closureSize.delta)}</span>
-                  {/if}
-                  <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update…</button>
+              <div class="flex items-start justify-between flex-wrap gap-3">
+                <div>
+                  <h2 class="m-0 text-sm font-semibold">{action === "diff" ? "Changes before updating" : "Changes between installed generations"}</h2>
+                  <p class="mt-1 mb-0 text-xs" style="color: var(--text-muted);">
+                    {action === "diff"
+                      ? "Compare the running system with the selected recipe."
+                      : "Compare the two newest generations retained on this target."}
+                  </p>
                 </div>
+                <button class="btn primary" disabled={!opAvailable(action) || pending} onclick={() => runAction(action)}>
+                  {pending ? "Comparing…" : activeDiff ? "Refresh comparison" : action === "diff" ? "Check for changes" : "Compare generations"}
+                </button>
               </div>
 
               {#if activeDiff}
-                <div class="rounded-md border px-3 py-2 mb-3 flex flex-col gap-1.5 overflow-x-auto" style="background: var(--bg); border-color: var(--border);">
-                  {#if action === "diff"}
-                    <div class="flex items-center justify-between gap-3">
-                      <div class="flex items-baseline gap-2 min-w-0">
-                        <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Running</span>
-                        <span class="mono text-[12px] whitespace-nowrap">{activeDiff.runningSystem || "—"}</span>
-                      </div>
-                      {#if activeDiff.changed === false}
-                        <span class="pill green shrink-0">In sync</span>
-                      {:else if activeDiff.changed === true}
-                        <span class="pill accent shrink-0">Differs</span>
-                      {/if}
-                    </div>
-                    <div class="flex items-baseline gap-2 min-w-0">
-                      <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Recipe</span>
-                      <span class="mono text-[12px] whitespace-nowrap">{activeDiff.recipeSystem || "—"}</span>
-                    </div>
-                  {:else}
-                    <div class="flex items-baseline gap-2 min-w-0">
-                      <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Previous</span>
-                      <span class="mono text-[12px] whitespace-nowrap">{activeDiff.previousGeneration || "—"}</span>
-                    </div>
-                    <div class="flex items-center justify-between gap-3">
-                      <div class="flex items-baseline gap-2 min-w-0">
-                        <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Newer</span>
-                        <span class="mono text-[12px] whitespace-nowrap">{activeDiff.newerGeneration || "—"}</span>
-                      </div>
-                      <span class="pill {activeDiff.activeIsNewer ? 'green' : 'amber'} shrink-0">
-                        {activeDiff.activeIsNewer ? "active" : "not active"}
-                      </span>
-                    </div>
+                <div class="flex items-center gap-2 flex-wrap mt-4 mb-2">
+                  <strong class="text-xs">{changes.length} package {changes.length === 1 ? "change" : "changes"}</strong>
+                  {#if action === "diff" && typeof activeDiff.changed === "boolean"}
+                    <span class="pill {activeDiff.changed ? 'accent' : 'green'}">{activeDiff.changed ? "Recipe differs" : "In sync"}</span>
+                  {:else if action === "diffg"}
+                    <span class="pill {activeDiff.activeIsNewer ? 'green' : 'amber'}">{activeDiff.activeIsNewer ? "Newer generation active" : "Newer generation inactive"}</span>
+                  {/if}
+                  {#if action === "diff" && activeDiff.closureSize}
+                    <span class="pill mono">Closure delta: {formatDelta(activeDiff.closureSize.delta)}</span>
                   {/if}
                 </div>
+                <details class="text-xs mb-3">
+                  <summary class="cursor-pointer" style="color: var(--text-muted);">Compared systems</summary>
+                  <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 mt-2 mono">
+                    {#each (action === "diff" ? [["Running", activeDiff.runningSystem], ["Recipe", activeDiff.recipeSystem]] : [["Previous", activeDiff.previousGeneration], ["Newer", activeDiff.newerGeneration]]) as [label, value]}
+                      <dt>{label}</dt><dd class="m-0 break-all">{value || "—"}</dd>
+                    {/each}
+                  </dl>
+                </details>
 
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex items-center flex-wrap gap-1.5">
                     {#each [["ALL", "All"], ["U", "Upgraded"], ["A", "Added"], ["R", "Removed"], ["D", "Downgraded"]] as [code, label]}
                       <button class="btn sm {diffFilter === code ? 'primary' : 'ghost'}" onclick={() => (diffFilter = code)}>{label}</button>
                     {/each}
@@ -1786,12 +1771,14 @@
                       : "No items match the selected filter."}
                   </div>
                 {/if}
-              {:else}
-                <div class="text-xs" style="color: var(--text-muted);">
-                  Run <strong>{action}</strong> to inspect package changes.
-                </div>
               {/if}
             </div>
+            {#if action === "diff" && updateWorkflow}
+              <details class="mt-3">
+                <summary class="cursor-pointer text-xs mb-2" style="color: var(--text-muted);">Update checklist and CLI commands</summary>
+                <WorkflowChecklist {...updateWorkflow} onCopyCli={copyCli} />
+              </details>
+            {/if}
 
           {:else if activeTab === "backups"}
             {#if panelMode.backups === "restic"}
