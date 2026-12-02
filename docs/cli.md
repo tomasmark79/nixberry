@@ -43,7 +43,7 @@ Preparation accepts `--json`; unlocking is interactive. Neither command accepts
 | `doctor [TARGET]` | Operational diagnostics without building the target system. |
 | `verify TARGET` | Identity, installation, services and recipe consistency checks. |
 | `cleanup [TARGET]` | Preview generations, VMs and images; deletes nothing. |
-| `ui [--port PORT] [--no-open]` | Start the local web UI on `127.0.0.1` with a per-session token (Plan → Apply gates and VM declaration wizard). |
+| `ui [--port PORT] [--no-open] [--token-file PATH]` | Start the local web UI on `127.0.0.1` with a per-session or persistent token file (Plan → Apply gates and VM declaration wizard). |
 
 Without a target, `status`, `doctor` and `cleanup` cover the whole inventory.
 `list`, `show` and read-only probes do not need system or media builds.

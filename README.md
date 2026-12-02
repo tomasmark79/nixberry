@@ -69,8 +69,10 @@ nixberry ui
 ```
 
 It binds only to `127.0.0.1` on a free TCP port (or `--port PORT`) with a
-per-session token in the URL, opens in the browser unless `--no-open` is passed
-and exits cleanly without running a background daemon.
+per-session token in the URL (or a persistent `0600` token file via
+`--token-file PATH` / `NIXBERRY_UI_TOKEN_FILE` for a fixed service URL), opens
+in the browser unless `--no-open` is passed and exits cleanly without running a
+background daemon.
 
 <p align="center">
   <img src="assets/ScreenShot Tool -20261202083241.png" alt="" width="40%">

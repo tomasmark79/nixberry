@@ -356,4 +356,8 @@ def create_parser():
         "--recipe",
         help=_("Path to the NixBerry recipe directory for ui"),
     )
+    parser.add_argument(
+        "--token-file",
+        help=_("Read or create a persistent bearer token file (0600) for ui"),
+    )
     return parser

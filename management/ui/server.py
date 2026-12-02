@@ -1358,6 +1358,25 @@ class QuietThreadingHTTPServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+def load_or_create_token_file(path: Path) -> str:
+    if path.is_symlink():
+        raise ValueError("Token file must not be a symlink.")
+    if path.exists():
+        if not path.is_file():
+            raise ValueError("Token path must be a regular file.")
+        token = path.read_text(encoding="utf-8").strip()
+        if len(token) < 16 or any(ch.isspace() for ch in token):
+            raise ValueError("Token file must contain a single token of at least 16 non-whitespace characters.")
+        return token
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    token = secrets.token_urlsafe(24)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write((token + "\n").encode("utf-8"))
+    return token
+
+
 def create_server(
     recipe: Path,
     *,
@@ -1404,6 +1423,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=_("Do not open the browser automatically"),
     )
+    parser.add_argument(
+        "--token-file",
+        default=os.environ.get("NIXBERRY_UI_TOKEN_FILE"),
+        help=_("Read or create a persistent bearer token file (0600) instead of a per-session token"),
+    )
     args = parser.parse_args(argv)
 
     recipe = Path(args.recipe).resolve()
@@ -1411,11 +1435,21 @@ def main(argv: list[str] | None = None) -> int:
         report_error(_("Not a NixBerry recipe directory (missing flake.nix): {recipe}"), recipe=recipe)
         return 1
 
+    token: str | None = None
+    if args.token_file:
+        token_path = Path(args.token_file)
+        try:
+            token = load_or_create_token_file(token_path)
+        except (OSError, ValueError) as exc:
+            report_error(_("Failed to load token file {path}: {error}"), path=token_path, error=exc)
+            return 1
+
     server, runner = create_server(
         recipe,
         cli_bin=resolve_cli(recipe, args.cli),
         dist_dir=Path(args.dist),
         port=args.port,
+        token=token,
     )
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}/?token={runner.token}"

@@ -4124,8 +4124,18 @@ msgstr "Neotevírat prohlížeč automaticky pro ui"
 msgid "Path to the NixBerry recipe directory for ui"
 msgstr "Cesta k adresáři receptu NixBerry pro ui"
 
-msgid "--port, --no-open and --recipe only apply to ui."
-msgstr "Volby --port, --no-open a --recipe platí jen pro ui."
+msgid "Read or create a persistent bearer token file (0600) for ui"
+msgstr "Načíst nebo vytvořit trvalý soubor s přístupovým tokenem (0600) pro ui"
+
+msgid "Read or create a persistent bearer token file (0600) instead of a per-session token"
+msgstr "Načíst nebo vytvořit trvalý soubor s přístupovým tokenem (0600) místo jednorázového tokenu pro relaci"
+
+#, python-brace-format
+msgid "Failed to load token file {path}: {error}"
+msgstr "Nepodařilo se načíst soubor s tokenem {path}: {error}"
+
+msgid "--port, --no-open, --recipe and --token-file only apply to ui."
+msgstr "Volby --port, --no-open, --recipe a --token-file platí jen pro ui."
 
 msgid "Could not verify target before deployment."
 msgstr "Před nasazením se nepodařilo ověřit cíl."

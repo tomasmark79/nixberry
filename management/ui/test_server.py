@@ -460,6 +460,24 @@ class ServerChecks(unittest.TestCase):
             ["unlock", "vm-demo-new", "--address", "192.168.1.50"],
         )
 
+    def test_persistent_token_file(self):
+        token_path = Path(self.temp.name) / "state" / "token"
+        first = ui_server.load_or_create_token_file(token_path)
+        self.assertGreaterEqual(len(first), 16)
+        self.assertEqual(token_path.stat().st_mode & 0o777, 0o600)
+        second = ui_server.load_or_create_token_file(token_path)
+        self.assertEqual(first, second)
+
+        bad_path = Path(self.temp.name) / "state" / "empty"
+        bad_path.write_text("\n", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            ui_server.load_or_create_token_file(bad_path)
+
+        link_path = Path(self.temp.name) / "state" / "link"
+        link_path.symlink_to(token_path)
+        with self.assertRaises(ValueError):
+            ui_server.load_or_create_token_file(link_path)
+
 
 if __name__ == "__main__":
     unittest.main()

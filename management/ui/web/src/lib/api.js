@@ -1,18 +1,43 @@
 const TOKEN_KEY = "nixberry_ui_token";
 
+function readStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    try {
+      return sessionStorage.getItem(TOKEN_KEY) || "";
+    } catch {
+      return "";
+    }
+  }
+}
+
+function storeToken(token) {
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Fall back to sessionStorage when localStorage is unavailable.
+  }
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Ignore storage quota or privacy-mode failures.
+  }
+}
+
 function captureTokenFromUrl() {
   if (typeof window === "undefined") return "";
   const params = new URLSearchParams(window.location.search);
   const fromUrl = params.get("token");
   if (fromUrl) {
-    sessionStorage.setItem(TOKEN_KEY, fromUrl);
+    storeToken(fromUrl);
     params.delete("token");
     const qs = params.toString();
     const clean = window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
     window.history.replaceState(null, "", clean);
     return fromUrl;
   }
-  return sessionStorage.getItem(TOKEN_KEY) || "";
+  return readStoredToken();
 }
 
 export function getToken() {

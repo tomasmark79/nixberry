@@ -38,7 +38,7 @@ _nixberry_complete() {
             --from) backup_source=${COMP_WORDS[i+1]-}; used[$word]=1; skip_value=1; continue ;;
             --backup-access) backup_access=${COMP_WORDS[i+1]-}; used[$word]=1; skip_value=1; continue ;;
             --backup-access=*) backup_access=${word#*=}; used[--backup-access]=1; continue ;;
-            --host|--ssh|--output|--address|--local-disk|--artifact-root|--method|--configuration|--security|--filesystem|--key-file|--initrd-key-file|--snapshot|--max-age-seconds|--port|--recipe)
+            --host|--ssh|--output|--address|--local-disk|--artifact-root|--method|--configuration|--security|--filesystem|--key-file|--initrd-key-file|--snapshot|--max-age-seconds|--port|--recipe|--token-file)
                 used[$word]=1; skip_value=1; continue ;;
             -*) used[${word%%=*}]=1; continue ;;
         esac
@@ -145,7 +145,7 @@ _nixberry_complete() {
             prepare-image) options+=(--output --key-file) ;;
             unlock) options+=(--address) ;;
             cleanup) options+=(--artifact-root) ;;
-            ui) options+=(--port --no-open --recipe) ;;
+            ui) options+=(--port --no-open --recipe --token-file) ;;
         esac
         if [[ $action == plan || $action == reproduce ]] && [[ -n $target ]] &&
             [[ -f $recipe/machines/rpi/$target.nix ]]; then

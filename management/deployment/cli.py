@@ -353,8 +353,8 @@ def main(argv=None):
         else:
             cleanup_table(report)
         return int(failed(report))
-    if (args.port is not None or args.no_open or args.recipe is not None) and args.action != "ui":
-        parser.error(_("--port, --no-open and --recipe only apply to ui."))
+    if (args.port is not None or args.no_open or args.recipe is not None or args.token_file is not None) and args.action != "ui":
+        parser.error(_("--port, --no-open, --recipe and --token-file only apply to ui."))
     if args.action == "ui":
         recipe = args.recipe or os.environ.get("NIXBERRY_RECIPE")
         if not recipe or not (Path(recipe) / "flake.nix").is_file():
@@ -364,6 +364,8 @@ def main(argv=None):
             command += ["--port", str(args.port)]
         if args.no_open:
             command.append("--no-open")
+        if args.token_file is not None:
+            command += ["--token-file", args.token_file]
         return subprocess.run(command, check=False).returncode
     if args.action == "list":
         if args.target or args.apply or args.dry_run:
