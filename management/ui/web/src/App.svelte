@@ -7,6 +7,7 @@
   import TopologyView from "./lib/TopologyView.svelte";
   import PlatformIcon from "./lib/PlatformIcon.svelte";
   import WorkflowChecklist from "./lib/WorkflowChecklist.svelte";
+  import nixberryLogo from "./assets/NixBerryLogo.svg";
   import {
     extractInterfaces,
     formatBytes,
@@ -1389,7 +1390,7 @@
   <!-- Topbar -->
   <header class="flex items-center justify-between max-sm:overflow-x-auto px-4 gap-3 border-b" style="background: var(--bg-elev); border-color: var(--border);">
     <div class="flex items-center gap-2.5 font-semibold min-w-0 max-sm:shrink-0 max-sm:min-w-max">
-      <div class="w-6 h-6 rounded-md grid place-items-center text-white mono font-bold shrink-0" style="background: linear-gradient(135deg, #5b8cff, #a78bfa);">NB</div>
+      <img src={nixberryLogo} alt="" class="w-7 h-7 shrink-0 object-contain" />
       <span>NixBerry</span>
       <span class="pill accent mono hidden lg:inline-flex">Phase 3 · Mission Control</span>
       <div class="segmented shrink-0">
