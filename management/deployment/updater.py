@@ -7,6 +7,7 @@ import re
 import shlex
 import subprocess
 import tempfile
+import uuid
 
 from runtime import installation_checks, read, ssh_command, status, verify, guest_host_option, direct_connection
 from messages import _, info, success, warning
@@ -110,6 +111,48 @@ def reboot_required(command):
     return value == "yes"
 
 
+def diagnose_activation(target, name, system, recovery, attempt):
+    host_option = guest_host_option(target)
+    logs = f"nixberry ssh {name}{host_option} -- journalctl -u nixberry-update"
+    check = f"nixberry verify {name}{host_option}"
+    failures = (OSError, RuntimeError, ValueError, subprocess.SubprocessError)
+    if recovery is not None:
+        warning(_("This update stopped before staging its Restic recovery recipe."))
+    try:
+        snapshot = status(target)
+        current = preflight(target, snapshot)
+        command = connection(target, snapshot)
+    except failures as error:
+        warning(_("Could not read the running generation: {error}"), error=error)
+    else:
+        if current == system:
+            warning(_("The requested generation is active: {system}"), system=current)
+        else:
+            warning(_("Running generation: {current}. Requested generation: {requested}."), current=current, requested=system)
+        if recovery is not None:
+            binding = recovery["settings"]["restic"]["recoveryFile"] + ".json"
+            try:
+                metadata = json.loads(read(command + ["head -c 4097 -- " + shlex.quote(binding)]))
+                bound = metadata.get("systemPath") if isinstance(metadata, dict) else None
+                if not isinstance(bound, str):
+                    raise ValueError(_("Missing generation in recovery recipe binding."))
+                warning(_("Generation recorded for Restic recovery: {system}"), system=system_path(bound))
+            except failures as error:
+                warning(_("Could not read the Restic recovery binding: {error}"), error=error)
+        if recovery is not None and current == system and not target.get("backup", {}).get("enable"):
+            warning(_("After {verify} succeeds, stage the recovery recipe with {stage}."),
+                    verify=check, stage=f"nixberry backup-stage {name}{host_option} --apply")
+        try:
+            journal = read(command + [f"journalctl -b _SYSTEMD_UNIT=nixberry-update.service SYSLOG_IDENTIFIER=nixberry-update-{attempt} -n 80 -o cat --no-pager"])
+            for unit in dict.fromkeys(re.findall(
+                    r"^Failed to (?:start|restart|reload|stop) ([A-Za-z0-9@_.:\\-]+)$", journal, re.MULTILINE)):
+                state = read(command + ["systemctl show --property=ActiveState --value -- " + shlex.quote(unit)])
+                warning(_("Activation reported a failure for {unit}. Current state: {state}."), unit=unit, state=state)
+        except failures as error:
+            warning(_("Could not read activation diagnostics: {error}"), error=error)
+    return _("Activation did not report success. Check {logs} and {verify}.").format(logs=logs, verify=check)
+
+
 def update(recipe, name, target, *, apply=False, json_output=False):
     if target["backend"] not in ("rpi", "libvirt", "hyperv", "proxmox", "virtualbox", "vmware"):
         raise RuntimeError(_("Updates are not implemented for this platform."))
@@ -176,20 +219,18 @@ def update(recipe, name, target, *, apply=False, json_output=False):
         # It does not inherit SSH's PATH; nix-env requires an explicit environment.
         language = os.environ.get('NIXBERRY_LANG', 'en')
         language = language if language in ('en', 'cs') else 'en'
+        attempt = uuid.uuid4().hex
         remote = (
             "systemd-run --unit=nixberry-update --collect --wait "
             "--setenv=PATH=/run/current-system/sw/bin:/run/wrappers/bin "
             f"--setenv=NIXBERRY_LANG={language} "
-            "--property=Type=oneshot -- " + shlex.join([
+            f"--property=SyslogIdentifier=nixberry-update-{attempt} --property=Type=oneshot -- " + shlex.join([
                 tool + '/bin/nixberry-update-guard', '--previous-system', previous, '--system', system, '--apply'])
         )
         info(_("Activating the new generation without rebooting…"))
         activated = subprocess.run(command + [remote], check=False)
         if activated.returncode:
-            raise RuntimeError(
-                _("Could not confirm activation (SSH or systemd-run). Check {logs} and {verify}. The generation may already have been set; no reboot was performed.").format(
-                      logs=f"nixberry ssh {name}{host_option} -- journalctl -u nixberry-update",
-                      verify=f"nixberry verify {name}{host_option}"))
+            raise RuntimeError(diagnose_activation(target, name, system, recovery, attempt))
         try:
             result = verify(target, system)
             needs_reboot = reboot_required(connection(target, {

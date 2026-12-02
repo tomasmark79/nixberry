@@ -211,9 +211,42 @@ class UpdateChecks(unittest.TestCase):
     def test_activation_failure_reports_partial_state(self):
         fixtures, runner = self.dependencies()
         runner.side_effect = [Mock(returncode=0), Mock(returncode=1)]
-        with self.assertRaisesRegex(RuntimeError, "generation may already have been set"):
-            updater.update(self.recipe, "test", HYPERV, apply=True)
+        fixtures["preflight"].side_effect = [OLD, OLD, OLD, NEW]
+        fixtures["prepare_recovery"].return_value = {"settings": {"restic": {"recoveryFile": "/var/lib/recovery.tar"}}}
+        with patch.object(updater, "read", side_effect=[
+                json.dumps({"systemPath": OLD}), "Failed to restart nginx.service", "active"]) as diagnostic:
+            with self.assertRaisesRegex(RuntimeError, "Activation did not report success"):
+                updater.update(self.recipe, "test", HYPERV, apply=True, json_output=True)
+        activation = shlex.split(runner.call_args_list[1].args[0][-1])
+        identifier = next(arg.split("SyslogIdentifier=")[1] for arg in activation if "SyslogIdentifier=" in arg)
+        self.assertIn("SYSLOG_IDENTIFIER=" + identifier, diagnostic.call_args_list[1].args[0][-1])
+        self.assertIn("requested generation is active: " + NEW, self.messages.getvalue())
+        self.assertIn("Restic recovery: " + OLD, self.messages.getvalue())
+        self.assertIn("nginx.service. Current state: active", self.messages.getvalue())
+        self.assertIn("nixberry backup-stage test --apply", self.messages.getvalue())
         fixtures["verify"].assert_not_called()
+        fixtures["refresh_recovery"].assert_not_called()
+        self.assertEqual(self.output.getvalue(), "")
+
+    def test_old_generation_still_reported_when_journal_unavailable(self):
+        fixtures, runner = self.dependencies()
+        runner.side_effect = [Mock(returncode=0), Mock(returncode=1)]
+        with patch.object(updater, "read", side_effect=RuntimeError("journal unavailable")):
+            with self.assertRaisesRegex(RuntimeError, "Activation did not report success"):
+                updater.update(self.recipe, "test", LIBVIRT, apply=True)
+        self.assertIn(f"Running generation: {OLD}. Requested generation: {NEW}", self.messages.getvalue())
+        self.assertIn("journal unavailable", self.messages.getvalue())
+        self.assertNotIn("backup-stage", self.messages.getvalue())
+        fixtures["verify"].assert_not_called()
+
+    def test_activation_disconnect_reports_unknown_generation_without_more_probes(self):
+        fixtures, runner = self.dependencies()
+        runner.side_effect = [Mock(returncode=0), Mock(returncode=255)]
+        fixtures["status"].side_effect = [SNAPSHOT, SNAPSHOT, SNAPSHOT, RuntimeError("offline")]
+        with patch.object(updater, "read") as diagnostic, self.assertRaisesRegex(RuntimeError, "nixberry verify test"):
+            updater.update(self.recipe, "test", RPI, apply=True)
+        diagnostic.assert_not_called()
+        self.assertIn("Could not read the running generation: offline", self.messages.getvalue())
 
     def test_failed_verification_does_not_claim_success(self):
         fixtures, runner = self.dependencies()
@@ -293,6 +326,7 @@ class UpdateChecks(unittest.TestCase):
                 fixtures, runner = self.dependencies()
                 fixtures['prepare_recovery'].return_value = {'archive': b'sealed'}
                 if failed == 'activation':
+                    fixtures['status'].side_effect = [SNAPSHOT, SNAPSHOT, SNAPSHOT, RuntimeError('offline')]
                     runner.side_effect = [Mock(returncode=0), Mock(returncode=1)]
                 else:
                     fixtures['verify'].side_effect = RuntimeError('not verified')

@@ -249,7 +249,7 @@ VM method selection or reset operation.
 | Situation                         | Next step                                                                     |
 | --------------------------------- | ----------------------------------------------------------------------------- |
 | Server does not respond           | `doctor TARGET`; inspect the physical or hypervisor console.                  |
-| SSH was interrupted during update | Inspect `journalctl -u nixberry-update` on the server, then run `verify`.     |
+| Activation reported an error | Check the reported generation and service states. Run the suggested journal and verification commands. If the new generation is active, verify it before staging its Restic recovery recipe. |
 | SSH host key changed              | Independently verify the fingerprint; old keys are not removed automatically. |
 | Need to inspect disk use          | `cleanup TARGET` previews findings without deleting.                          |
 | Need to remove a managed VM       | Follow [protected reset](docs/vm.md#reset).                                   |

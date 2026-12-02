@@ -377,9 +377,47 @@ msgstr "Kontrola obsahu není důkaz startu na hypervizoru."
 msgid "Copies and results: {value1}"
 msgstr "Kopie a výsledky: {value1}"
 
+msgid "This update stopped before staging its Restic recovery recipe."
+msgstr "Aktualizace skončila před uložením receptu pro obnovu ze zálohy Restic."
+
 #, python-brace-format
-msgid "Could not confirm activation (SSH or systemd-run). Check {logs} and {verify}. The generation may already have been set; no reboot was performed."
-msgstr "Aktivaci se nepodařilo potvrdit (SSH nebo systemd-run). Zkontroluj {logs} a {verify}. Generace již mohla být nastavena; restart jsem neprovedl."
+msgid "Could not read the running generation: {error}"
+msgstr "Běžící generaci se nepodařilo zjistit: {error}"
+
+#, python-brace-format
+msgid "The requested generation is active: {system}"
+msgstr "Požadovaná generace je aktivní: {system}"
+
+#, python-brace-format
+msgid "Running generation: {current}. Requested generation: {requested}."
+msgstr "Běžící generace: {current}. Požadovaná generace: {requested}."
+
+msgid "Missing generation in recovery recipe binding."
+msgstr "V záznamu o přiřazení receptu pro obnovu chybí generace."
+
+#, python-brace-format
+msgid "Generation recorded for Restic recovery: {system}"
+msgstr "Generace uvedená v záznamu pro obnovu ze zálohy Restic: {system}"
+
+#, python-brace-format
+msgid "Could not read the Restic recovery binding: {error}"
+msgstr "Záznam o přiřazení receptu pro obnovu ze zálohy Restic se nepodařilo přečíst: {error}"
+
+#, python-brace-format
+msgid "After {verify} succeeds, stage the recovery recipe with {stage}."
+msgstr "Po úspěšném ověření příkazem {verify} ulož recept pro obnovu příkazem {stage}."
+
+#, python-brace-format
+msgid "Activation reported a failure for {unit}. Current state: {state}."
+msgstr "Aktivace ohlásila chybu jednotky {unit}. Aktuální stav: {state}."
+
+#, python-brace-format
+msgid "Could not read activation diagnostics: {error}"
+msgstr "Diagnostiku aktivace se nepodařilo přečíst: {error}"
+
+#, python-brace-format
+msgid "Activation did not report success. Check {logs} and {verify}."
+msgstr "Úspěch aktivace nebyl potvrzen. Zkontroluj výsledek příkazy {logs} a {verify}."
 
 msgid "Could not confirm Hyper-V VM removal; check status and storage state."
 msgstr "Odstranění Hyper-V VM se nepodařilo potvrdit; zkontroluj status a stav úložiště."
