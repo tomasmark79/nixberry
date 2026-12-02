@@ -41,10 +41,11 @@
   // Diff & Overview controls
   let overviewCheckTab = $state("verify"); // "verify" | "probe"
   const panelOptions = {
+    updates: [["recipe", "Recipe vs. running"], ["generations", "Generations"], ["plan", "Update plan"]],
     backups: [["restic", "Restic backups"], ["snapshots", "Local snapshots"]],
     diagnostics: [["doctor", "Doctor"], ["cleanup", "Cleanup preview"]]
   };
-  let panelMode = $state({ backups: "restic", diagnostics: "doctor" });
+  let panelMode = $state({ updates: "recipe", backups: "restic", diagnostics: "doctor" });
 
   function openDiagnostics(action) {
     activeTab = "diagnostics";
@@ -52,7 +53,6 @@
     runAction(action);
   }
 
-  let diffMode = $state("recipe");
   let diffFilter = $state("ALL");
   let showRawDiff = $state(false);
 
@@ -583,9 +583,9 @@
         { title: `Open SSH terminal (${selectedName})`, cmd: `nixberry ssh ${selectedName}`, run: () => openTerminal(selectedName, "ssh") },
         { title: `Doctor diagnostics (${selectedName})`, cmd: `nixberry doctor ${selectedName} --json`, run: () => { mainView = "fleet"; openDiagnostics("doctor"); } },
         { title: `Verify against recipe (${selectedName})`, cmd: `nixberry verify ${selectedName} --json`, run: () => runAction("verify") },
-        { title: `Diff against recipe (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "recipe"; runAction("diff"); } },
-        { title: `Diff generations (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "generations"; runAction("diffg"); } },
-        { title: `Update plan (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; runAction("update-plan"); } },
+        { title: `Diff against recipe (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; panelMode.updates = "recipe"; runAction("diff"); } },
+        { title: `Diff generations (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; panelMode.updates = "generations"; runAction("diffg"); } },
+        { title: `Update plan (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; panelMode.updates = "plan"; runAction("update-plan"); } },
         { title: `Probe (${selectedName})`, cmd: `nixberry probe ${selectedName} --json`, run: () => runAction("probe") },
         { title: `Cleanup preview (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { mainView = "fleet"; openDiagnostics("cleanup"); } },
         { title: `Backup freshness (${selectedName})`, cmd: backupCheckCliCmd(), run: () => { mainView = "fleet"; activeTab = "backups"; panelMode.backups = "restic"; runBackupCheck(); } }
@@ -965,7 +965,7 @@
             {
               label: "Run diff",
               disabled: !opAvailable("diff"),
-              onClick: () => { diffMode = "recipe"; runAction("diff"); }
+              onClick: () => { panelMode.updates = "recipe"; runAction("diff"); }
             }
           ]
         },
@@ -1010,7 +1010,7 @@
             {
               label: "Run diffg",
               disabled: !opAvailable("diffg"),
-              onClick: () => { diffMode = "generations"; runAction("diffg"); }
+              onClick: () => { panelMode.updates = "generations"; runAction("diffg"); }
             }
           ]
         }
@@ -1573,7 +1573,7 @@
 
         {#if panelOptions[activeTab]}
           <div class="px-5 pt-4">
-            <div class="segmented" role="group" aria-label={activeTab === "backups" ? "Backup views" : "Diagnostic views"}>
+            <div class="segmented" role="group" aria-label={`${activeTab} views`}>
               {#each panelOptions[activeTab] as [mode, label]}
                 <button
                   class="btn {panelMode[activeTab] === mode ? 'primary' : 'ghost'}"
@@ -1685,32 +1685,33 @@
               </div>
             {/if}
 
-          {:else if activeTab === "updates"}
-            {@const activeDiff = diffMode === "recipe" ? targetData.diff : targetData.diffg}
-            {@const changes = activeDiff?.changes || []}
-            {@const filteredChanges = diffFilter === "ALL" ? changes : changes.filter((c) => c.status.startsWith(diffFilter))}
+          {:else if activeTab === "updates" && panelMode.updates === "plan"}
+            {@const plan = targetData["update-plan"]}
             {#if updateWorkflow}
               <WorkflowChecklist {...updateWorkflow} onCopyCli={copyCli} />
             {/if}
-            <div class="card mb-4">
+            <div class="card">
+              <div class="flex items-center gap-2 flex-wrap">
+                <button class="btn" disabled={!opAvailable("update")} onclick={() => runAction("update-plan")}>Load update plan</button>
+                {#if plan}
+                  <button class="btn" onclick={() => copyCli(plan.command)}>Copy CLI</button>
+                {/if}
+              </div>
+              {#if plan}
+                <pre class="code-box mt-3">{JSON.stringify(plan, null, 2)}</pre>
+              {/if}
+            </div>
+
+          {:else if activeTab === "updates"}
+            {@const action = panelMode.updates === "recipe" ? "diff" : "diffg"}
+            {@const activeDiff = targetData[action]}
+            {@const changes = activeDiff?.changes || []}
+            {@const filteredChanges = diffFilter === "ALL" ? changes : changes.filter((c) => c.status.startsWith(diffFilter))}
+            <div class="card">
               <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <div class="segmented">
-                    <button
-                      class="btn {diffMode === 'recipe' ? 'primary' : 'ghost'}"
-                      onclick={() => (diffMode = "recipe")}
-                    >Recipe vs. running (diff)</button>
-                    <button
-                      class="btn {diffMode === 'generations' ? 'primary' : 'ghost'}"
-                      onclick={() => (diffMode = "generations")}
-                    >Generations (diffg)</button>
-                  </div>
-                  <button class="btn" disabled={!opAvailable(diffMode === "recipe" ? "diff" : "diffg")} onclick={() => runAction(diffMode === "recipe" ? "diff" : "diffg")}>
-                    Run {diffMode === "recipe" ? "diff" : "diffg"}
-                  </button>
-                </div>
+                <button class="btn" disabled={!opAvailable(action)} onclick={() => runAction(action)}>Run {action}</button>
                 <div class="flex items-center gap-2">
-                  {#if diffMode === "recipe" && activeDiff?.closureSize}
+                  {#if action === "diff" && activeDiff?.closureSize}
                     <span class="pill mono">Closure delta: {formatDelta(activeDiff.closureSize.delta)}</span>
                   {/if}
                   <button class="btn primary" disabled={!opAvailable("update")} onclick={openUpdateGate}>Update…</button>
@@ -1719,7 +1720,7 @@
 
               {#if activeDiff}
                 <div class="rounded-md border px-3 py-2 mb-3 flex flex-col gap-1.5 overflow-x-auto" style="background: var(--bg); border-color: var(--border);">
-                  {#if diffMode === "recipe"}
+                  {#if action === "diff"}
                     <div class="flex items-center justify-between gap-3">
                       <div class="flex items-baseline gap-2 min-w-0">
                         <span class="mono text-[11.5px] w-20 shrink-0 select-none" style="color: var(--text-dim);">Running</span>
@@ -1781,27 +1782,16 @@
                 {:else}
                   <div class="p-4 text-center text-xs" style="color: var(--text-muted);">
                     {activeDiff.changed === false
-                      ? (diffMode === "recipe" ? "The running system matches the recipe exactly." : "No package changes between the compared generations.")
+                      ? (action === "diff" ? "The running system matches the recipe exactly." : "No package changes between the compared generations.")
                       : "No items match the selected filter."}
                   </div>
                 {/if}
               {:else}
                 <div class="text-xs" style="color: var(--text-muted);">
-                  Run <strong>diff</strong> or <strong>diffg</strong> to inspect package changes.
+                  Run <strong>{action}</strong> to inspect package changes.
                 </div>
               {/if}
             </div>
-
-            {#if targetData["update-plan"]}
-              {@const uplan = targetData["update-plan"]}
-              <div class="card">
-                <div class="flex items-center justify-between mb-2.5">
-                  <span class="font-semibold text-xs">Update plan (read-only)</span>
-                  <button class="btn" onclick={() => copyCli(uplan.command)}>Copy CLI</button>
-                </div>
-                <pre class="code-box">{JSON.stringify(uplan, null, 2)}</pre>
-              </div>
-            {/if}
 
           {:else if activeTab === "backups"}
             {#if panelMode.backups === "restic"}
