@@ -40,6 +40,18 @@
 
   // Diff & Overview controls
   let overviewCheckTab = $state("verify"); // "verify" | "probe"
+  const panelOptions = {
+    backups: [["restic", "Restic backups"], ["snapshots", "Local snapshots"]],
+    diagnostics: [["doctor", "Doctor"], ["cleanup", "Cleanup preview"]]
+  };
+  let panelMode = $state({ backups: "restic", diagnostics: "doctor" });
+
+  function openDiagnostics(action) {
+    activeTab = "diagnostics";
+    panelMode.diagnostics = action;
+    runAction(action);
+  }
+
   let diffMode = $state("recipe");
   let diffFilter = $state("ALL");
   let showRawDiff = $state(false);
@@ -569,14 +581,14 @@
     if (selectedName) {
       base.push(
         { title: `Open SSH terminal (${selectedName})`, cmd: `nixberry ssh ${selectedName}`, run: () => openTerminal(selectedName, "ssh") },
-        { title: `Doctor diagnostics (${selectedName})`, cmd: `nixberry doctor ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "diagnostics"; runAction("doctor"); } },
+        { title: `Doctor diagnostics (${selectedName})`, cmd: `nixberry doctor ${selectedName} --json`, run: () => { mainView = "fleet"; openDiagnostics("doctor"); } },
         { title: `Verify against recipe (${selectedName})`, cmd: `nixberry verify ${selectedName} --json`, run: () => runAction("verify") },
         { title: `Diff against recipe (${selectedName})`, cmd: `nixberry diff ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "recipe"; runAction("diff"); } },
         { title: `Diff generations (${selectedName})`, cmd: `nixberry diffg ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; diffMode = "generations"; runAction("diffg"); } },
         { title: `Update plan (${selectedName})`, cmd: `nixberry update ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "updates"; runAction("update-plan"); } },
         { title: `Probe (${selectedName})`, cmd: `nixberry probe ${selectedName} --json`, run: () => runAction("probe") },
-        { title: `Cleanup preview (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { mainView = "fleet"; activeTab = "diagnostics"; runAction("cleanup"); } },
-        { title: `Backup freshness (${selectedName})`, cmd: backupCheckCliCmd(), run: () => { mainView = "fleet"; activeTab = "backups"; runBackupCheck(); } }
+        { title: `Cleanup preview (${selectedName})`, cmd: `nixberry cleanup ${selectedName} --json`, run: () => { mainView = "fleet"; openDiagnostics("cleanup"); } },
+        { title: `Backup freshness (${selectedName})`, cmd: backupCheckCliCmd(), run: () => { mainView = "fleet"; activeTab = "backups"; panelMode.backups = "restic"; runBackupCheck(); } }
       );
     }
     base.push(
@@ -966,7 +978,7 @@
             {
               label: "Run doctor",
               disabled: !opAvailable("doctor"),
-              onClick: () => { activeTab = "diagnostics"; runAction("doctor"); }
+              onClick: () => { openDiagnostics("doctor"); }
             }
           ]
         },
@@ -1315,7 +1327,7 @@
             {
               label: "Run doctor",
               disabled: !opAvailable("doctor"),
-              onClick: () => { activeTab = "diagnostics"; runAction("doctor"); }
+              onClick: () => { openDiagnostics("doctor"); }
             }
           ]
         }
@@ -1529,7 +1541,7 @@
               <button class="btn" disabled={!opAvailable("status")} onclick={() => runAction("status")}>Status</button>
               <button class="btn" disabled={!opAvailable("verify")} onclick={() => runAction("verify")}>Verify</button>
               <button class="btn" disabled={!opAvailable("probe")} onclick={() => runAction("probe")}>Probe</button>
-              <button class="btn" disabled={!opAvailable("doctor")} onclick={() => { activeTab = "diagnostics"; runAction("doctor"); }}>Doctor</button>
+              <button class="btn" disabled={!opAvailable("doctor")} onclick={() => { openDiagnostics("doctor"); }}>Doctor</button>
               <button class="btn" disabled={!opAvailable("ssh")} onclick={() => openTerminal(selectedName, "ssh")}>SSH</button>
               {#if isAbsent}
                 <button class="btn" onclick={() => (activeTab = "deployment")}>Deployment guide</button>
@@ -1559,7 +1571,22 @@
           </nav>
         </div>
 
+        {#if panelOptions[activeTab]}
+          <div class="px-5 pt-4">
+            <div class="segmented" role="group" aria-label={activeTab === "backups" ? "Backup views" : "Diagnostic views"}>
+              {#each panelOptions[activeTab] as [mode, label]}
+                <button
+                  class="btn {panelMode[activeTab] === mode ? 'primary' : 'ghost'}"
+                  aria-pressed={panelMode[activeTab] === mode}
+                  onclick={() => (panelMode[activeTab] = mode)}
+                >{label}</button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
         <!-- Tab Content -->
+        {#key panelMode[activeTab]}
         <div class="flex-1 overflow-y-auto p-5">
           {#if activeTab === "overview"}
             <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
@@ -1777,7 +1804,7 @@
             {/if}
 
           {:else if activeTab === "backups"}
-            <div class="flex flex-col gap-3.5">
+            {#if panelMode.backups === "restic"}
               <div class="card">
                 <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
                   <span class="font-semibold text-xs">Restic backups &amp; freshness</span>
@@ -1872,8 +1899,9 @@
                 {/if}
               </div>
 
+            {:else}
               <div class="card">
-                <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
                   <span class="font-semibold text-xs">Local Btrfs snapshots</span>
                   <div class="flex items-center gap-1.5">
                     <button class="btn" disabled={!opAvailable("snapshots")} title={`nixberry snapshots ${selectedName} --json`} onclick={() => runAction("snapshots")}>List snapshots</button>
@@ -1886,10 +1914,10 @@
                   <div class="text-xs" style="color: var(--text-muted);">Click <strong>List snapshots</strong> to inspect local capture records.</div>
                 {/if}
               </div>
-            </div>
+            {/if}
 
-          {:else if activeTab === "diagnostics"}
-            <div class="card mb-4">
+          {:else if activeTab === "diagnostics" && panelMode.diagnostics === "doctor"}
+            <div class="card">
               <div class="flex items-center justify-between mb-3">
                 <span class="font-semibold text-xs">Diagnostics (nixberry doctor {selectedName} --json)</span>
                 <button class="btn" disabled={!opAvailable("doctor")} onclick={() => runAction("doctor")}>Run doctor</button>
@@ -1917,6 +1945,7 @@
               {/if}
             </div>
 
+          {:else if activeTab === "diagnostics"}
             <div class="card">
               <div class="flex items-center justify-between mb-3">
                 <span class="font-semibold text-xs">Cleanup preview (nixberry cleanup {selectedName} --json)</span>
@@ -2002,6 +2031,7 @@
             </div>
           {/if}
         </div>
+        {/key}
       {/if}
     </main>
   </div>
