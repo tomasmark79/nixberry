@@ -18,6 +18,46 @@ machine declaration selects its configuration, hardware, network and resources.
 The same locked recipe supplies updates, installation media and an on-demand
 local [web UI](#web-ui).
 
+## First run
+
+Use an **x86_64 Linux** management computer with Bash, Git and an SSH client.
+Debian with Nix works independently of NixOS and Nixon. If you need Nix,
+follow the [Linux installation instructions](https://nixos.org/download/),
+open a new terminal and run `nix --version`.
+
+Enable `nix-command` and `flakes` if your installation has not enabled them
+already. Add this line to your user [Nix configuration](https://nix.dev/manual/nix/stable/command-ref/conf-file.html)
+(usually `~/.config/nix/nix.conf`; create the directory and file if needed):
+
+```ini
+extra-experimental-features = nix-command flakes
+```
+
+Clone the recipe and list its targets. Nix may download dependencies on the first run.
+
+```sh
+git clone https://github.com/tomasmark79/nixberry.git
+cd nixberry
+./nixberry list
+export PATH="$PWD:$PATH"
+```
+
+On a fresh clone, “No targets are declared” means the launcher is working.
+The `export` makes the shorter `nixberry` command available in this shell.
+
+- Open the [web UI](#web-ui) with `nixberry ui`.
+- Try a VM declaration without a hypervisor or SSH key. Run
+  `nixberry new-libvirt-vm vm-demo-offline --offline`, then
+  `nixberry show vm-demo-offline` to see its resources and network.
+  This creates a local declaration file. See [offline bundles](docs/offline.md)
+  when you are ready to build an image.
+- To deploy a [Raspberry Pi 5](#start-with-a-raspberry-pi-5) or a
+  [virtual machine](#deployment), first copy your administrator's **public**
+  SSH key into the checkout. For example, run
+  `test -e admin.pub || cp ~/.ssh/id_ed25519.pub admin.pub`.
+  Use the path to your own public key and keep its private counterpart outside
+  the checkout. If `admin.pub` already exists, check that it contains the intended key.
+
 <a id="web-ui"></a>
 
 ## Web UI
@@ -53,17 +93,6 @@ and exits cleanly without running a background daemon.
 
 ## Management computer
 
-Run NixBerry independently from an **x86_64 Linux** computer, including Debian
-with Nix installed. The management computer does not need NixOS or Nixon;
-the managed systems run NixOS. The main CLI is currently exported only for
-`x86_64-linux`, so having Nix on another operating system or architecture is
-not sufficient.
-
-Prepare Bash, Git, SSH and a working Nix installation with `nix-command` and
-`flakes` enabled. Keep a local checkout with your machine declarations and
-the required SSH keys and network access. The launcher obtains its packaged
-tools through Nix; no desktop or permanently running NixBerry service is needed.
-
 Managing remote machines does not require a local hypervisor. Local VM
 deployment additionally needs the selected hypervisor, existing resources and
 permissions described in the [VM guide](docs/vm.md#hosts). ARM builds that are
@@ -72,18 +101,6 @@ SSD preparation on x86 requires local ARM binfmt emulation and disk access,
 as described in the [RPi guide](docs/rpi-recovery.md).
 
 ## Start with a Raspberry Pi 5
-
-On the management computer, open your checkout, add the launcher to your shell
-and prepare your public administrator key:
-
-```sh
-export PATH="$PWD:$PATH"
-test -e admin.pub || cp ~/.ssh/id_ed25519.pub admin.pub
-nixberry --help
-```
-
-Keep an existing `admin.pub` if it already contains the intended key. Never copy
-private keys into the recipe. A fresh clone has no declared machines.
 
 1. Copy [examples/rpi.nix](examples/rpi.nix) to `machines/rpi/rpi-demo.nix`.
    Replace its board serial, adapter MAC, SSD identity, addresses and capacity
