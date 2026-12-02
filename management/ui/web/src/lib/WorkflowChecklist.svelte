@@ -2,25 +2,11 @@
   let {
     title = "",
     subtitle = "",
-    tone = "accent",
     cliScript = "",
     compact = false,
     steps = [],
     onCopyCli
   } = $props();
-
-  let cardStyle = $derived.by(() => {
-    if (tone === "amber") {
-      return "border-color: var(--amber-border); background: var(--amber-soft);";
-    }
-    if (tone === "red") {
-      return "border-color: var(--red-border); background: var(--red-soft);";
-    }
-    if (tone === "accent") {
-      return "border-color: var(--accent-border); background: var(--accent-soft);";
-    }
-    return "";
-  });
 
   function stepBadgeClass(status) {
     if (status === "ok") return "green";
@@ -37,7 +23,7 @@
   }
 </script>
 
-<div class="card mb-4" style={cardStyle}>
+<div class="card mb-4">
   <div class="flex items-start justify-between gap-3 flex-wrap {compact ? 'mb-2.5' : 'mb-3'}">
     <div class="min-w-0">
       <div class="font-semibold text-xs">{title}</div>

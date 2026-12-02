@@ -935,7 +935,6 @@
     return {
       title: "Safe System Update Workflow",
       subtitle: "Inspect changes against the recipe, check host health, apply update, then verify.",
-      tone: "neutral",
       compact: true,
       cliScript: [
         `nixberry diff ${name}`,
@@ -1120,7 +1119,6 @@
       return {
         title: `Raspberry Pi 5 Deployment & Recovery${isEncrypted ? " (LUKS)" : ""}`,
         subtitle: "Interactive deployment and SSD recovery workflow for physical RPi 5 hardware.",
-        tone: isEncrypted ? "amber" : "accent",
         cliScript: [rpiPlanCmd, rpiReproduceCmd, `nixberry verify ${name}`].join(" && \\\n"),
         steps
       };
@@ -1176,7 +1174,6 @@
       return {
         title: `Offline VM Export Workflow${isEncrypted ? " (LUKS)" : ""}`,
         subtitle: "Unmanaged hypervisor — prepare media locally and export a self-contained bundle.",
-        tone: isEncrypted ? "amber" : "accent",
         cliScript: [
           ...(isEncrypted ? [`nixberry prepare-image ${name}`] : []),
           `nixberry export ${name} --output ${shellQuote(outDir)}`
@@ -1190,7 +1187,6 @@
       return {
         title: `Encrypted VM Deployment (${selectedTarget.security?.mode?.toUpperCase()})`,
         subtitle: "Interactive LUKS steps run in the local 127.0.0.1 PTY terminal (passphrases are never logged).",
-        tone: "amber",
         cliScript: luksDeployScript,
         steps: [
           {
@@ -1271,7 +1267,6 @@
       subtitle: isAbsent
         ? "VM exists only as a declaration (state: absent) — follow these steps to deploy and verify."
         : "Pre-flight check, initial deployment, live verification, and diagnostics.",
-      tone: isAbsent ? "accent" : "neutral",
       cliScript: [
         `nixberry plan ${name}`,
         `nixberry reproduce ${name} --apply`,
@@ -1335,7 +1330,6 @@
     return {
       title: "Clean Reset & Rebuild VM",
       subtitle: "Safely shuts down and removes the VM disk while preserving machines/vm/ declaration, then redeploys.",
-      tone: "red",
       cliScript: [
         `nixberry reset ${name}`,
         `nixberry reset ${name} --apply`,
