@@ -13,7 +13,8 @@
     onOpenWizard
   } = $props();
 
-  let zoom = $state(1);
+  let viewportSize = $state({ width: 0, height: 0 });
+  let manualZoom = $state(null);
   let viewport;
   let panX = $state(0);
   let panY = $state(0);
@@ -43,7 +44,7 @@
   }
 
   function resetView() {
-    zoom = 1;
+    manualZoom = null;
     panX = panY = 0;
     viewport.scrollTo(0, 0);
   }
@@ -101,7 +102,7 @@
     }
 
     // Compute X coordinates so every parent sits centered over its children.
-    let cursorX = 36;
+    let cursorX = 0;
     const hostNodes = [];
     const targetNodes = [];
     const edges = [];
@@ -129,10 +130,10 @@
       cursorX += groupWidth + 40;
     }
 
-    const totalW = Math.max(760, cursorX + 16);
+    const rowWidth = hostNodes.length ? cursorX - 40 : 0;
     const controller = {
-      x: (totalW - 240) / 2,
-      y: 22,
+      x: (rowWidth - 240) / 2,
+      y: 0,
       w: 240,
       h: 58
     };
@@ -146,8 +147,9 @@
     }));
 
     return {
-      width: totalW,
-      height: targetNodes.length ? 390 : 250,
+      left: Math.min(0, controller.x),
+      width: Math.max(rowWidth, controller.w),
+      height: targetNodes.length ? 276 + NODE_H : hostNodes.length ? 140 + NODE_H : controller.h,
       controller,
       hostNodes,
       targetNodes,
@@ -155,6 +157,9 @@
       edges
     };
   });
+
+  let fitZoom = $derived(Math.min(1.5, viewportSize.width / layout.width, viewportSize.height / layout.height));
+  let zoom = $derived(manualZoom ?? fitZoom);
 
   function statusColor(name) {
     const st = statusMap[name]?.state;
@@ -202,15 +207,16 @@
         </label>
       </div>
       <div class="flex items-center gap-1.5">
-        <button class="btn sm ghost" aria-label="Zoom out" onclick={() => (zoom = Math.max(0.6, +(zoom - 0.1).toFixed(2)))}>−</button>
+        <button class="btn sm ghost" aria-label="Zoom out" onclick={() => (manualZoom = Math.max(Math.min(fitZoom, 0.6), zoom - 0.1))}>−</button>
         <span class="mono text-xs w-11 text-center" style="color: var(--text-muted);">{Math.round(zoom * 100)}%</span>
-        <button class="btn sm ghost" aria-label="Zoom in" onclick={() => (zoom = Math.min(1.5, +(zoom + 0.1).toFixed(2)))}>+</button>
+        <button class="btn sm ghost" aria-label="Zoom in" onclick={() => (manualZoom = Math.min(1.5, zoom + 0.1))}>+</button>
         <button class="btn sm" onclick={resetView}>Reset</button>
       </div>
     </div>
 
     <div
-      class="flex-1 overflow-auto p-4"
+      class="flex flex-1 min-h-0 overflow-auto p-4"
+      bind:contentRect={viewportSize}
       bind:this={viewport}
       style:cursor={drag ? "grabbing" : undefined}
       onpointerdown={startPan}
@@ -223,8 +229,8 @@
       <svg
         width={layout.width * zoom}
         height={layout.height * zoom}
-        viewBox="0 0 {layout.width} {layout.height}"
-        class="block mx-auto select-none"
+        viewBox="{layout.left} 0 {layout.width} {layout.height}"
+        class="block flex-none m-auto overflow-visible select-none"
         style:transform={`translate(${panX}px, ${panY}px)`}
       >
         <!-- Edges: Controller -> Hosts -->
