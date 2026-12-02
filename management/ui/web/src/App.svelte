@@ -990,7 +990,6 @@
           actions: [
             {
               label: "Update…",
-              primary: true,
               disabled: !opAvailable("update"),
               onClick: openUpdateGate
             }
@@ -1590,9 +1589,6 @@
                 >{label}</button>
               {/each}
             </div>
-            {#if activeTab === "updates"}
-              <button class="btn" disabled={!opAvailable("update")} onclick={openUpdateGate}>Review update plan…</button>
-            {/if}
           </div>
         {/if}
 
@@ -1702,6 +1698,14 @@
             {@const changes = activeDiff?.changes || []}
             {@const filteredChanges = diffFilter === "ALL" ? changes : changes.filter((c) => c.status.startsWith(diffFilter))}
             {@const pending = jobs.some((job) => job.target === selectedName && job.action === action && job.status === "running")}
+            {#if action === "diff" && updateWorkflow}
+              <details class="mb-3">
+                <summary class="cursor-pointer text-xs select-none" style="color: var(--text-muted);">Update checklist and CLI commands</summary>
+                <div class="mt-2">
+                  <WorkflowChecklist {...updateWorkflow} onCopyCli={copyCli} />
+                </div>
+              </details>
+            {/if}
             <div class="card">
               <div class="flex items-start justify-between flex-wrap gap-3">
                 <div>
@@ -1712,9 +1716,19 @@
                       : "Compare the two newest generations retained on this target."}
                   </p>
                 </div>
-                <button class="btn primary" disabled={!opAvailable(action) || pending} onclick={() => runAction(action)}>
-                  {pending ? "Comparing…" : activeDiff ? "Refresh comparison" : action === "diff" ? "Check for changes" : "Compare generations"}
-                </button>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button class="btn {action === 'diff' && activeDiff?.changed ? '' : 'primary'}" disabled={!opAvailable(action) || pending} onclick={() => runAction(action)}>
+                    {pending ? "Comparing…" : activeDiff ? "Refresh comparison" : action === "diff" ? "Check for changes" : "Compare generations"}
+                  </button>
+                  {#if action === "diff"}
+                    <button
+                      class="btn {activeDiff?.changed ? 'primary' : ''}"
+                      disabled={!opAvailable("update")}
+                      title={`nixberry update ${selectedName} --apply`}
+                      onclick={openUpdateGate}
+                    >Update…</button>
+                  {/if}
+                </div>
               </div>
 
               {#if activeDiff}
@@ -1773,12 +1787,6 @@
                 {/if}
               {/if}
             </div>
-            {#if action === "diff" && updateWorkflow}
-              <details class="mt-3">
-                <summary class="cursor-pointer text-xs mb-2" style="color: var(--text-muted);">Update checklist and CLI commands</summary>
-                <WorkflowChecklist {...updateWorkflow} onCopyCli={copyCli} />
-              </details>
-            {/if}
 
           {:else if activeTab === "backups"}
             {#if panelMode.backups === "restic"}
