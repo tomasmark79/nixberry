@@ -73,8 +73,10 @@ per-session token in the URL, opens in the browser unless `--no-open` is passed
 and exits cleanly without running a background daemon.
 
 <p align="center">
-  <img src="assets/nixberry1-ui.png" alt="NixBerry web UI fleet view, system update diff workflow and integrated SSH terminal" width="40%">
-  <img src="assets/nixberry2-ui.png" alt="NixBerry web UI infrastructure topology, Hyper-V LUKS target inspector and SSH terminal" width="40%">
+  <img src="assets/ScreenShot Tool -20261202083241.png" alt="" width="40%">
+  <img src="assets/ScreenShot Tool -20261202083140.png" alt="" width="40%">
+  <img src="assets/ScreenShot Tool -20261202082146.png" alt="" width="40%">
+  <img src="assets/ScreenShot Tool -20261202083311.png" alt="" width="40%">
 </p>
 
 - **Fleet and topology views**: browse declared hypervisors, Raspberry Pi 5
