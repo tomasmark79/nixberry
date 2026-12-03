@@ -8,12 +8,10 @@
     "vmware"
   ],
   "configurationDescriptions": {
-    "lab-network": "wireshark-cli nmap iperf3 mtr tcpdump ethtool termshark netcat iptraf-ng",
     "retrogaming": "A gamepad-operated console; hardware and networking remain in the platform/target."
   },
   "configurations": [
     "default",
-    "lab-network",
     "retrogaming",
     "router"
   ],
