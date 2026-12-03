@@ -92,6 +92,7 @@ const els = {
   copyFileBtn: document.getElementById("copy-file-btn"),
   downloadZipBtn: document.getElementById("download-zip-btn"),
   downloadZipTop: document.getElementById("download-zip-top"),
+  pushGithubBtn: document.getElementById("push-github-btn"),
   pushGithubTop: document.getElementById("push-github-top"),
   guideBtn: document.getElementById("guide-btn"),
   themeToggle: document.getElementById("theme-toggle"),
@@ -518,29 +519,29 @@ function renderGuideHtml() {
       ${switcher}
       ${
         !state.includeCiWorkflow
-          ? `<div class="guide-note">Enable <strong>Include GitHub Actions workflow</strong> in the left sidebar so <code class="mono">.github/workflows/build.yml</code> is included in the ZIP.</div>`
+          ? `<div class="guide-note">Enable <strong>Include GitHub Actions workflow</strong> in the left sidebar so <code class="mono">.github/workflows/build.yml</code> is included.</div>`
           : ""
       }
       <div class="guide-step">
-        <div class="guide-step-head"><span class="step-num">1</span><h3>Download &amp; extract the ZIP</h3></div>
-        <p>Click <strong>Download ZIP</strong> and unpack it into a folder on your computer:</p>
-        <pre class="guide-pre">unzip ${escapeHtml(slug)}.zip -d ${escapeHtml(slug)}
-cd ${escapeHtml(slug)}</pre>
-        <div class="guide-note">Keep the hidden <code class="mono">.github/workflows/build.yml</code> file — it tells GitHub how to build your image.</div>
-      </div>
-
-      <div class="guide-step">
-        <div class="guide-step-head"><span class="step-num">2</span><h3>Push to a new GitHub repository</h3></div>
-        <p>Create an empty repository on GitHub (Private or Public, without a README), then push:</p>
-        <pre class="guide-pre">git init -b main
-git add -A
-git commit -m "Initial NixBerry recipe"
+        <div class="guide-step-head"><span class="step-num">1</span><h3>Push your recipe to GitHub</h3></div>
+        <p>Create a new repository and upload all files directly from your browser:</p>
+        <div class="guide-actions">
+          <button type="button" class="btn btn-sm btn-primary" data-guide-action="push-github">
+            Push to GitHub
+          </button>
+        </div>
+        <details class="guide-details">
+          <summary>Or push manually from the downloaded ZIP</summary>
+          <pre class="guide-pre">unzip ${escapeHtml(slug)}.zip -d ${escapeHtml(slug)}
+cd ${escapeHtml(slug)}
+git init -b main &amp;&amp; git add -A &amp;&amp; git commit -m "Initial NixBerry recipe"
 git remote add origin https://github.com/&lt;YOUR-USER&gt;/${escapeHtml(slug)}.git
 git push -u origin main</pre>
+        </details>
       </div>
 
       <div class="guide-step">
-        <div class="guide-step-head"><span class="step-num">3</span><h3>Download your image from GitHub Actions</h3></div>
+        <div class="guide-step-head"><span class="step-num">2</span><h3>Download your image from GitHub Actions</h3></div>
         <ul>
           <li>Open your repository on GitHub → <strong>Actions</strong> → <strong>Build NixBerry Images</strong>.</li>
           <li>Wait for the green check mark (typically 4–6 minutes on the first build).</li>
@@ -549,7 +550,7 @@ git push -u origin main</pre>
       </div>
 
       <div class="guide-step">
-        <div class="guide-step-head"><span class="step-num">4</span><h3>Boot your target &amp; log in over SSH</h3></div>
+        <div class="guide-step-head"><span class="step-num">3</span><h3>Boot your target &amp; log in over SSH</h3></div>
         <p>Use the downloaded artifact for your selected target(s):</p>
         ${targetBlocks || "<p>Add a target on the left to see platform-specific boot instructions.</p>"}
         <pre class="guide-pre">ssh root@&lt;target-ip&gt;</pre>
@@ -576,7 +577,12 @@ git push -u origin main</pre>
     ${switcher}
     <div class="guide-step">
       <div class="guide-step-head"><span class="step-num">1</span><h3>Download &amp; extract the ZIP</h3></div>
-      <p>Click <strong>Download ZIP</strong> and unpack it on your NixOS or Linux machine with Nix flakes enabled:</p>
+      <p>Download the recipe and unpack it on your NixOS or Linux machine with Nix flakes enabled:</p>
+      <div class="guide-actions">
+        <button type="button" class="btn btn-sm btn-primary" data-guide-action="download-zip">
+          Download ZIP
+        </button>
+      </div>
       <pre class="guide-pre">unzip ${escapeHtml(slug)}.zip -d ${escapeHtml(slug)}
 cd ${escapeHtml(slug)}</pre>
       <div class="guide-note">Using <code class="mono">path:.#...</code> works immediately without running <code class="mono">git init</code>.</div>
@@ -654,6 +660,12 @@ function renderPreview() {
         state.guideMode = btn.dataset.guideMode;
         renderPreview();
       });
+    });
+    els.guideView.querySelectorAll("[data-guide-action='push-github']").forEach((btn) => {
+      btn.addEventListener("click", openGithubModal);
+    });
+    els.guideView.querySelectorAll("[data-guide-action='download-zip']").forEach((btn) => {
+      btn.addEventListener("click", downloadZip);
     });
     els.copyFileBtn.classList.add("hidden");
   } else {
@@ -738,7 +750,7 @@ els.guideBtn.addEventListener("click", () => {
 
 els.ghTokenLink.href = GITHUB_TOKEN_URL;
 
-els.pushGithubTop.addEventListener("click", () => {
+function openGithubModal() {
   els.ghRepoName.value = projectSlug(state);
   els.ghStatus.classList.add("hidden");
   els.ghStatus.classList.remove("error");
@@ -753,7 +765,10 @@ els.pushGithubTop.addEventListener("click", () => {
     els.ghWarn.innerHTML = "";
   }
   els.ghModal.showModal();
-});
+}
+
+els.pushGithubTop.addEventListener("click", openGithubModal);
+els.pushGithubBtn.addEventListener("click", openGithubModal);
 
 els.ghClose.addEventListener("click", () => {
   els.ghModal.close();

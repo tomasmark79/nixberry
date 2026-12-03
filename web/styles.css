@@ -644,6 +644,25 @@ textarea:focus {
   font-size: 12px;
 }
 
+.guide-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.guide-details {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.guide-details summary {
+  cursor: pointer;
+  color: var(--accent-text);
+  user-select: none;
+}
+
 /* Modal dialog */
 .modal {
   padding: 0;
