@@ -55,7 +55,6 @@ export const PACKAGE_BLOCKS = [
   { id: "curl", label: "curl", group: "Core" },
   { id: "wget", label: "wget", group: "Core" },
   { id: "tmux", label: "tmux", group: "Core" },
-  { id: "vim", label: "vim", group: "Core" },
   { id: "neovim", label: "neovim", group: "Core" },
 ];
 
