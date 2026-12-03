@@ -3,7 +3,7 @@ import {
   BUILTIN_ROLES,
   PACKAGE_BLOCKS,
   SERVICE_BLOCKS,
-  STARTER_PRESETS,
+  createDefaultTarget,
 } from "./presets.js";
 import {
   generateProjectFiles,
@@ -51,10 +51,6 @@ function applyMetadataRoles(meta) {
 const DEFAULT_KEY =
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA replace-with-your-key";
 
-function cloneTarget(target) {
-  return JSON.parse(JSON.stringify(target));
-}
-
 function makeUniqueName(base, existing) {
   const taken = new Set(existing.map((t) => t.name));
   if (!taken.has(base)) return base;
@@ -73,7 +69,7 @@ const state = {
   nixberryUrl: "github:tomasmark79/nixberry",
   adminKeysText: DEFAULT_KEY,
   includeCiWorkflow: true,
-  targets: [cloneTarget(STARTER_PRESETS[0].target)],
+  targets: [createDefaultTarget()],
   selectedIndex: 0,
   activeFile: "flake.nix",
   guideMode: "github",
@@ -82,7 +78,6 @@ const state = {
 const els = {
   versionBadge: document.getElementById("version-badge"),
   targetList: document.getElementById("target-list"),
-  presetList: document.getElementById("preset-list"),
   projectName: document.getElementById("project-name"),
   adminKeys: document.getElementById("admin-keys"),
   includeCi: document.getElementById("include-ci"),
@@ -148,34 +143,6 @@ function renderSidebar() {
     });
     els.targetList.appendChild(btn);
   });
-
-  els.presetList.innerHTML = "";
-  for (const preset of STARTER_PRESETS) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "preset-card";
-    btn.innerHTML = `
-      <div class="preset-top">
-        <span>${escapeHtml(preset.name)}</span>
-        <span class="preset-badge">${escapeHtml(preset.badge)}</span>
-      </div>
-      <span class="hint">${escapeHtml(preset.desc)}</span>
-    `;
-    btn.addEventListener("click", () => {
-      const next = cloneTarget(preset.target);
-      next.name = makeUniqueName(next.name, state.targets);
-      if (next.backend !== "rpi") {
-        next.mac = randomMac("52:54:00");
-      } else {
-        next.lanMac = randomMac("2c:cf:67");
-      }
-      state.targets.push(next);
-      state.selectedIndex = state.targets.length - 1;
-      renderAll();
-      showToast(`Added ${next.name}`);
-    });
-    els.presetList.appendChild(btn);
-  }
 }
 
 function renderEditor() {
@@ -743,9 +710,10 @@ els.includeCi.addEventListener("change", () => {
 });
 
 els.addTargetBtn.addEventListener("click", () => {
-  const next = cloneTarget(STARTER_PRESETS[0].target);
-  next.name = makeUniqueName("vm-node", state.targets);
-  next.mac = randomMac("52:54:00");
+  const next = createDefaultTarget({
+    name: makeUniqueName("vm-node", state.targets),
+    mac: randomMac("52:54:00"),
+  });
   state.targets.push(next);
   state.selectedIndex = state.targets.length - 1;
   renderAll();

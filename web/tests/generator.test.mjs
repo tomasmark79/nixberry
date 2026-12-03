@@ -6,7 +6,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { STARTER_PRESETS } from "../src/presets.js";
+import { createDefaultTarget } from "../src/presets.js";
 import { generateProjectFiles, validateRecipe } from "../src/generator.js";
 import { buildZip } from "../src/zip.js";
 import { orderedFilePaths, pushRecipeToGitHub, toBase64Utf8 } from "../src/github.js";
@@ -15,13 +15,66 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
 const TEST_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA web-test";
 
-test("all starter presets validate with zero errors", () => {
+function sampleTargets() {
+  return [
+    createDefaultTarget({
+      name: "homelab-01",
+      backend: "proxmox",
+      rootFilesystem: "btrfs",
+      mac: "52:54:00:aa:10:01",
+      services: ["caddy", "docker", "tailscale"],
+      packages: ["tmux", "curl", "jq", "restic"],
+    }),
+    createDefaultTarget({
+      name: "rpi-vault",
+      backend: "rpi",
+      rootFilesystem: "btrfs",
+      luks: true,
+      luksPort: 2222,
+      hardwareSerial: "10000000deadbeef",
+      installerAddress: "192.168.1.60",
+      address: "192.168.1.60/24",
+      gateway: "192.168.1.1",
+      dns: "192.168.1.1, 1.1.1.1",
+      lanMac: "2c:cf:67:aa:bb:01",
+      diskDevice: "/dev/disk/by-id/usb-SAMSUNG-SSD-01",
+      diskSerial: "S64HNS0T123456",
+      rootGiB: 64,
+      services: ["tailscale", "adguardhome"],
+      packages: ["tmux", "restic", "age"],
+    }),
+    createDefaultTarget({
+      name: "rpi-retro",
+      backend: "rpi",
+      role: "retrogaming",
+      hardwareSerial: "10000000cafebabe",
+      installerAddress: "192.168.1.70",
+      address: "192.168.1.70/24",
+      gateway: "192.168.1.1",
+      dns: "192.168.1.1",
+      lanMac: "2c:cf:67:aa:bb:02",
+      diskDevice: "/dev/disk/by-id/usb-RETRO-SSD-01",
+      diskSerial: "RETROSSD001",
+      rootGiB: 64,
+    }),
+    createDefaultTarget({
+      name: "vm-sandbox",
+      backend: "virtualbox",
+      diskGiB: 16,
+      mac: "52:54:00:aa:20:01",
+      services: ["nginx"],
+      packages: ["curl", "vim", "tmux"],
+    }),
+  ];
+}
+
+test("default and sample targets validate with zero errors", () => {
   const state = {
     projectName: "preset-check",
     nixberryUrl: `path:${repoRoot}`,
     adminKeysText: TEST_KEY,
     includeCiWorkflow: true,
-    targets: STARTER_PRESETS.map((p) => structuredClone(p.target)),
+    targets: sampleTargets(),
   };
   const errors = validateRecipe(state);
   assert.deepEqual(errors, []);
@@ -70,7 +123,7 @@ test("ZIP builder produces a valid archive readable by Python zipfile", () => {
     nixberryUrl: "github:tomasmark79/nixberry",
     adminKeysText: TEST_KEY,
     includeCiWorkflow: true,
-    targets: [structuredClone(STARTER_PRESETS[0].target)],
+    targets: [createDefaultTarget()],
   };
   const files = generateProjectFiles(state);
   const zipBytes = buildZip(files);
@@ -156,7 +209,7 @@ test("generated multi-target flake evaluates cleanly with real NixBerry", () => 
     nixberryUrl: `path:${repoRoot}`,
     adminKeysText: TEST_KEY,
     includeCiWorkflow: true,
-    targets: STARTER_PRESETS.map((p) => structuredClone(p.target)),
+    targets: sampleTargets(),
   };
   const files = generateProjectFiles(state);
   assert.ok(files["flake.nix"]);
