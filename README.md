@@ -51,4 +51,4 @@ Back them up separately.
 - [VM networking](docs/vm-networking.md) · [Offline bundles](docs/offline.md)
 - [Router setup](docs/router.md) · [Retro gaming](docs/retrogaming.md)
 
-[MIT license](LICENSE) · [Matrix channel](https://matrix.to/#/#nixberry:matrix.org)
+[MIT license](LICENSE) · [Matrix channel](https://matrix.to/#/#tomasmark79:matrix.org)
