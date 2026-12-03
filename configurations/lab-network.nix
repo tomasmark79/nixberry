@@ -1,3 +1,4 @@
+# wireshark-cli nmap iperf3 mtr tcpdump ethtool termshark netcat iptraf-ng
 { pkgs, ... }:
 {
   imports = [
