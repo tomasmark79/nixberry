@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { STARTER_PRESETS } from "../src/presets.js";
 import { generateProjectFiles, validateRecipe } from "../src/generator.js";
 import { buildZip } from "../src/zip.js";
+import { orderedFilePaths, pushRecipeToGitHub, toBase64Utf8 } from "../src/github.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
@@ -95,6 +96,47 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("GitHub pusher encodes UTF-8 and uploads workflow last", async () => {
+  const sample = "NixBerry — A–Z český test";
+  const decoded = Buffer.from(toBase64Utf8(sample), "base64").toString("utf-8");
+  assert.equal(decoded, sample);
+
+  const calls = [];
+  const mockFetch = async (url, opts) => {
+    calls.push({ url, method: opts.method || "GET", body: opts.body ? JSON.parse(opts.body) : null });
+    if (url.endsWith("/user")) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ login: "alice" }) };
+    }
+    if (url.endsWith("/user/repos")) {
+      return {
+        ok: true,
+        status: 201,
+        text: async () => JSON.stringify({ html_url: "https://github.com/alice/my-fleet" }),
+      };
+    }
+    return { ok: true, status: 201, text: async () => JSON.stringify({}) };
+  };
+
+  const files = {
+    ".github/workflows/build.yml": "name: Build\n",
+    "flake.nix": "{ }\n",
+    "README.md": "# Test — A–Z\n",
+  };
+  assert.equal(orderedFilePaths(files).at(-1), ".github/workflows/build.yml");
+
+  const res = await pushRecipeToGitHub({
+    token: "ghp_test123",
+    repoName: "my-fleet",
+    isPrivate: true,
+    files,
+    fetchImpl: mockFetch,
+  });
+  assert.equal(res.fullName, "alice/my-fleet");
+  assert.equal(res.actionsUrl, "https://github.com/alice/my-fleet/actions");
+  assert.equal(calls.length, 5);
+  assert.ok(calls.at(-1).url.endsWith("/contents/.github/workflows/build.yml"));
 });
 
 test("generated multi-target flake evaluates cleanly with real NixBerry", () => {

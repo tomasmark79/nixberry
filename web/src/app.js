@@ -12,6 +12,7 @@ import {
   validateRecipe,
 } from "./generator.js";
 import { buildZip } from "./zip.js";
+import { GITHUB_TOKEN_URL, pushRecipeToGitHub } from "./github.js";
 
 const DEFAULT_KEY =
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA replace-with-your-key";
@@ -62,8 +63,19 @@ const els = {
   copyFileBtn: document.getElementById("copy-file-btn"),
   downloadZipBtn: document.getElementById("download-zip-btn"),
   downloadZipTop: document.getElementById("download-zip-top"),
+  pushGithubTop: document.getElementById("push-github-top"),
   guideBtn: document.getElementById("guide-btn"),
   themeToggle: document.getElementById("theme-toggle"),
+  ghModal: document.getElementById("github-modal"),
+  ghClose: document.getElementById("github-close"),
+  ghRepoName: document.getElementById("gh-repo-name"),
+  ghPrivate: document.getElementById("gh-private"),
+  ghToken: document.getElementById("gh-token"),
+  ghTokenLink: document.getElementById("gh-token-link"),
+  ghWarn: document.getElementById("github-validation-warn"),
+  ghStatus: document.getElementById("gh-status"),
+  ghResult: document.getElementById("gh-result"),
+  ghSubmit: document.getElementById("gh-submit"),
 };
 
 let toastTimer = null;
@@ -720,6 +732,81 @@ els.downloadZipTop.addEventListener("click", downloadZip);
 els.guideBtn.addEventListener("click", () => {
   state.activeFile = GUIDE_TAB;
   renderPreview();
+});
+
+els.ghTokenLink.href = GITHUB_TOKEN_URL;
+
+els.pushGithubTop.addEventListener("click", () => {
+  els.ghRepoName.value = projectSlug(state);
+  els.ghStatus.classList.add("hidden");
+  els.ghStatus.classList.remove("error");
+  els.ghResult.classList.add("hidden");
+  els.ghResult.innerHTML = "";
+  const errors = validateRecipe(state);
+  if (errors.length > 0) {
+    els.ghWarn.classList.remove("hidden");
+    els.ghWarn.innerHTML = `<strong>Fix ${errors.length} validation issue(s) first before pushing.</strong>`;
+  } else {
+    els.ghWarn.classList.add("hidden");
+    els.ghWarn.innerHTML = "";
+  }
+  els.ghModal.showModal();
+});
+
+els.ghClose.addEventListener("click", () => {
+  els.ghModal.close();
+});
+
+els.ghSubmit.addEventListener("click", async () => {
+  const errors = validateRecipe(state);
+  if (errors.length > 0) {
+    els.ghStatus.textContent = "Please fix the validation errors in your recipe first.";
+    els.ghStatus.classList.remove("hidden");
+    els.ghStatus.classList.add("error");
+    return;
+  }
+
+  els.ghSubmit.disabled = true;
+  els.ghResult.classList.add("hidden");
+  els.ghStatus.classList.remove("hidden", "error");
+
+  try {
+    const files = generateProjectFiles(state);
+    const res = await pushRecipeToGitHub({
+      token: els.ghToken.value,
+      repoName: els.ghRepoName.value,
+      description: `${state.projectName || "NixBerry recipe"} — generated with NixBerry Studio`,
+      isPrivate: els.ghPrivate.checked,
+      files,
+      onProgress: (msg) => {
+        els.ghStatus.textContent = msg;
+      },
+    });
+    els.ghStatus.classList.add("hidden");
+    els.ghResult.classList.remove("hidden");
+    els.ghResult.innerHTML = `
+      <div><strong>Created ${escapeHtml(res.fullName)}!</strong> ${
+        state.includeCiWorkflow
+          ? "Your GitHub Actions build should start automatically in a few seconds."
+          : "All recipe files have been uploaded."
+      }</div>
+      <div class="gh-result-links">
+        <a class="btn btn-sm btn-primary" href="${escapeHtml(res.actionsUrl)}" target="_blank" rel="noopener noreferrer">
+          Open GitHub Actions ↗
+        </a>
+        <a class="btn btn-sm" href="${escapeHtml(res.htmlUrl)}" target="_blank" rel="noopener noreferrer">
+          Open Repository ↗
+        </a>
+      </div>
+    `;
+    showToast(`Pushed ${res.fullName}`);
+  } catch (err) {
+    els.ghStatus.textContent = err instanceof Error ? err.message : String(err);
+    els.ghStatus.classList.remove("hidden");
+    els.ghStatus.classList.add("error");
+  } finally {
+    els.ghSubmit.disabled = false;
+  }
 });
 
 const THEME_STORAGE_KEY = "nixberry-studio-theme";

@@ -38,6 +38,9 @@
         <button id="theme-toggle" class="btn btn-ghost" type="button" title="Toggle light/dark theme">
           Theme
         </button>
+        <button id="push-github-top" class="btn" type="button">
+          Push to GitHub
+        </button>
         <button id="download-zip-top" class="btn btn-primary" type="button">
           Download ZIP
         </button>
@@ -111,6 +114,59 @@
         </div>
       </aside>
     </main>
+
+    <dialog id="github-modal" class="modal">
+      <form method="dialog" class="modal-box" id="github-form">
+        <div class="modal-head">
+          <h2>Push Recipe to GitHub</h2>
+          <button type="button" class="btn btn-sm btn-ghost" id="github-close">Close</button>
+        </div>
+        <p class="hint">
+          Creates a new repository directly on your GitHub account from this browser and uploads
+          all recipe files (including the build workflow). Your token is sent only to
+          <code class="mono">api.github.com</code> and is never stored.
+        </p>
+
+        <div id="github-validation-warn" class="banner banner-error hidden"></div>
+
+        <label class="field">
+          <span>New repository name</span>
+          <input id="gh-repo-name" type="text" class="mono" placeholder="my-nixberry-fleet" />
+        </label>
+
+        <label class="checkbox-row">
+          <input id="gh-private" type="checkbox" checked />
+          <span>Private repository (recommended)</span>
+        </label>
+
+        <label class="field">
+          <span>GitHub Personal Access Token (<code class="mono">repo</code> + <code class="mono">workflow</code>)</span>
+          <input
+            id="gh-token"
+            type="password"
+            class="mono"
+            autocomplete="off"
+            placeholder="ghp_..."
+          />
+          <small class="hint">
+            Need a token?
+            <a id="gh-token-link" href="#" target="_blank" rel="noopener noreferrer">
+              Create pre-filled token on GitHub ↗
+            </a>
+            (set short expiration, e.g. 7 days).
+          </small>
+        </label>
+
+        <div id="gh-status" class="gh-status hidden"></div>
+        <div id="gh-result" class="gh-result hidden"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" id="gh-submit">
+            Create Repo &amp; Start Build
+          </button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="./src/app.js"></script>
   </body>
