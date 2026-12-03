@@ -300,14 +300,17 @@ function renderEditor() {
           <label class="field">
             <span>RPi hardware serial (16 hex chars)</span>
             <input id="f-serial" type="text" class="mono" value="${escapeHtml(t.hardwareSerial || "")}" />
+            <small class="hint">On the RPi run: <code class="mono">cat /proc/device-tree/serial-number</code></small>
           </label>
           <label class="field">
             <span>Primary LAN MAC</span>
             <input id="f-lanmac" type="text" class="mono" value="${escapeHtml(t.lanMac || "")}" />
+            <small class="hint">On the RPi run: <code class="mono">cat /sys/class/net/eth0/address</code></small>
           </label>
           <label class="field">
             <span>Installer IPv4 address</span>
             <input id="f-inst-ip" type="text" class="mono" value="${escapeHtml(t.installerAddress || "")}" />
+            <small class="hint">Current reachable IP of the RPi (or recovery SD)</small>
           </label>
           <label class="field">
             <span>Static IPv4 / prefix</span>
@@ -324,10 +327,12 @@ function renderEditor() {
           <label class="field">
             <span>SSD /dev/disk/by-id/...</span>
             <input id="f-diskdev" type="text" class="mono" value="${escapeHtml(t.diskDevice || "")}" />
+            <small class="hint">On the RPi run: <code class="mono">ls -l /dev/disk/by-id/</code> (whole disk, not <code class="mono">-part*</code>)</small>
           </label>
           <label class="field">
             <span>SSD serial (lsblk)</span>
             <input id="f-diskser" type="text" class="mono" value="${escapeHtml(t.diskSerial || "")}" />
+            <small class="hint">On the RPi run: <code class="mono">lsblk -dno NAME,SERIAL</code></small>
           </label>
           <label class="field">
             <span>Root partition size (GiB)</span>
