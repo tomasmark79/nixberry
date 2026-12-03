@@ -162,12 +162,30 @@ body {
   border: 1px solid var(--accent-border);
 }
 
-/* Workspace 3-column layout */
+/* Workspace 3-column layout with draggable preview splitter */
 .workspace {
   display: grid;
-  grid-template-columns: 280px minmax(380px, 1.15fr) minmax(360px, 1fr);
+  grid-template-columns: 260px minmax(360px, 1fr) 6px var(--preview-width, 420px);
   height: calc(100vh - 58px);
   overflow: hidden;
+}
+
+.resizer {
+  cursor: col-resize;
+  background: var(--border);
+  position: relative;
+  transition: background 120ms ease;
+  touch-action: none;
+}
+
+.resizer:hover,
+.resizer.dragging {
+  background: var(--accent);
+}
+
+body.resizing {
+  user-select: none;
+  cursor: col-resize;
 }
 
 .panel {
@@ -190,6 +208,7 @@ body {
 
 .editor {
   padding: 18px 22px;
+  border-right: none;
 }
 
 .preview {
@@ -828,6 +847,9 @@ textarea:focus {
     grid-template-columns: 240px 1fr;
     height: auto;
     overflow: visible;
+  }
+  .resizer {
+    display: none;
   }
   .preview {
     grid-column: 1 / -1;

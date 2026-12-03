@@ -81,6 +81,7 @@ const els = {
   downloadZipTop: document.getElementById("download-zip-top"),
   pushGithubTop: document.getElementById("push-github-top"),
   themeToggle: document.getElementById("theme-toggle"),
+  previewResizer: document.getElementById("preview-resizer"),
   ghModal: document.getElementById("github-modal"),
   ghClose: document.getElementById("github-close"),
   ghRepoName: document.getElementById("gh-repo-name"),
@@ -938,6 +939,67 @@ function initTheme() {
 }
 
 initTheme();
+
+// Draggable vertical splitter for right preview panel
+const PREVIEW_WIDTH_KEY = "nixberry-studio-preview-width";
+const DEFAULT_PREVIEW_WIDTH = 420;
+
+function setPreviewWidth(px) {
+  const max = Math.max(320, Math.min(900, window.innerWidth - 540));
+  const clamped = Math.round(Math.max(280, Math.min(max, px)));
+  document.documentElement.style.setProperty("--preview-width", `${clamped}px`);
+  return clamped;
+}
+
+try {
+  const savedWidth = Number(localStorage.getItem(PREVIEW_WIDTH_KEY));
+  if (Number.isFinite(savedWidth) && savedWidth >= 280) {
+    setPreviewWidth(savedWidth);
+  }
+} catch {
+  // Ignore storage errors.
+}
+
+if (els.previewResizer) {
+  let activePointerId = null;
+
+  els.previewResizer.addEventListener("pointerdown", (e) => {
+    activePointerId = e.pointerId;
+    els.previewResizer.setPointerCapture(e.pointerId);
+    els.previewResizer.classList.add("dragging");
+    document.body.classList.add("resizing");
+  });
+
+  els.previewResizer.addEventListener("pointermove", (e) => {
+    if (activePointerId !== e.pointerId) return;
+    setPreviewWidth(window.innerWidth - e.clientX);
+  });
+
+  const finishResize = (e) => {
+    if (activePointerId !== e.pointerId) return;
+    activePointerId = null;
+    els.previewResizer.classList.remove("dragging");
+    document.body.classList.remove("resizing");
+    const width = setPreviewWidth(window.innerWidth - e.clientX);
+    try {
+      localStorage.setItem(PREVIEW_WIDTH_KEY, String(width));
+    } catch {
+      // Ignore storage errors.
+    }
+  };
+
+  els.previewResizer.addEventListener("pointerup", finishResize);
+  els.previewResizer.addEventListener("pointercancel", finishResize);
+
+  els.previewResizer.addEventListener("dblclick", () => {
+    setPreviewWidth(DEFAULT_PREVIEW_WIDTH);
+    try {
+      localStorage.removeItem(PREVIEW_WIDTH_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+  });
+}
 
 els.themeToggle.addEventListener("click", () => {
   const next = effectiveTheme() === "light" ? "dark" : "light";
