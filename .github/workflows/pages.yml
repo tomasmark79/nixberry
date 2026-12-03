@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "web/**"
+      - "configurations/**"
+      - "VERSION"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,6 +29,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Sync NixBerry metadata
+        run: python3 web/sync-metadata.py
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

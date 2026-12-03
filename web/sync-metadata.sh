@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Refresh web/src/metadata.json from the current NixBerry flake metadata.
+# Refresh web/src/metadata.json from NixBerry's public configurations and VERSION.
 set -euo pipefail
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-repo_root=$(cd -- "$script_dir/.." && pwd -P)
-nix eval --json "path:$repo_root#nixberryMetadata" > "$script_dir/src/metadata.json"
+python3 "$script_dir/sync-metadata.py"
 printf 'Updated %s/src/metadata.json\n' "$script_dir"

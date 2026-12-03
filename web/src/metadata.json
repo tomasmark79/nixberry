@@ -7,6 +7,9 @@
     "virtualbox",
     "vmware"
   ],
+  "configurationDescriptions": {
+    "retrogaming": "A gamepad-operated console; hardware and networking remain in the platform/target."
+  },
   "configurations": [
     "default",
     "lab-network",

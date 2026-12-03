@@ -139,6 +139,17 @@ test("GitHub pusher encodes UTF-8 and uploads workflow last", async () => {
   assert.ok(calls.at(-1).url.endsWith("/contents/.github/workflows/build.yml"));
 });
 
+test("sync-metadata.py includes public roles and excludes private configurations", () => {
+  execFileSync("python3", [path.join(repoRoot, "web/sync-metadata.py")], { encoding: "utf-8" });
+  const meta = JSON.parse(fs.readFileSync(path.join(repoRoot, "web/src/metadata.json"), "utf-8"));
+  assert.ok(meta.configurations.includes("default"));
+  assert.ok(meta.configurations.includes("router"));
+  assert.ok(meta.configurations.includes("retrogaming"));
+  for (const priv of ["broucek", "broucek-vm", "nixon-rpi"]) {
+    assert.ok(!meta.configurations.includes(priv), `Private configuration ${priv} must be excluded`);
+  }
+});
+
 test("generated multi-target flake evaluates cleanly with real NixBerry", () => {
   const state = {
     projectName: "full-web-eval",

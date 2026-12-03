@@ -14,6 +14,40 @@ import {
 import { buildZip } from "./zip.js";
 import { GITHUB_TOKEN_URL, pushRecipeToGitHub } from "./github.js";
 
+const PRIVATE_ROLES = new Set(["broucek", "broucek-vm", "nixon-rpi"]);
+const ROLE_LABELS = new Map(BUILTIN_ROLES.map((r) => [r.id, r]));
+
+function formatRoleTitle(id) {
+  return String(id)
+    .split("-")
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ""))
+    .join(" ");
+}
+
+let availableRoles = [...BUILTIN_ROLES];
+
+function applyMetadataRoles(meta) {
+  if (!meta || !Array.isArray(meta.configurations)) return;
+  const descriptions = meta.configurationDescriptions || {};
+  const next = [];
+  for (const id of meta.configurations) {
+    if (PRIVATE_ROLES.has(id)) continue;
+    const known = ROLE_LABELS.get(id);
+    if (known) {
+      next.push(known);
+    } else {
+      next.push({
+        id,
+        label: formatRoleTitle(id),
+        desc: descriptions[id] || "Built-in NixBerry configuration module.",
+      });
+    }
+  }
+  if (next.length > 0) {
+    availableRoles = next;
+  }
+}
+
 const DEFAULT_KEY =
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA replace-with-your-key";
 
@@ -194,7 +228,7 @@ function renderEditor() {
         <span class="card-title">2. Base Role</span>
       </div>
       <div class="choice-grid" id="role-choices">
-        ${BUILTIN_ROLES.map(
+        ${availableRoles.map(
           (r) => `
           <button type="button" class="choice-card ${t.role === r.id ? "selected" : ""}" data-role="${r.id}">
             <span class="choice-title">${escapeHtml(r.label)}</span>
@@ -844,13 +878,16 @@ els.themeToggle.addEventListener("click", () => {
   }
 });
 
-// Load synced metadata version badge when served over HTTP(S)
+// Load synced metadata (version + dynamic public roles) when served over HTTP(S)
 fetch("./src/metadata.json")
   .then((r) => (r.ok ? r.json() : null))
   .then((meta) => {
-    if (meta && meta.version) {
+    if (!meta) return;
+    if (meta.version) {
       els.versionBadge.textContent = `v${meta.version}`;
     }
+    applyMetadataRoles(meta);
+    renderEditor();
   })
   .catch(() => {});
 
