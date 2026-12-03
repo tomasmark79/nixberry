@@ -570,31 +570,39 @@ export function generateReadme(state) {
   }
 
   lines.push(``);
-  lines.push(`## Local build (optional, requires Nix with flakes enabled)`);
+  lines.push(`## Option B: Local build on NixOS / Linux with Nix`);
+  lines.push(``);
+  lines.push(`No \`git init\` is required when using \`path:.#...\` inside the extracted folder:`);
   lines.push(``);
   lines.push("```sh");
+  lines.push(`unzip ${slug}.zip -d ${slug}`);
+  lines.push(`cd ${slug}`);
+  lines.push(``);
   lines.push(`# Inspect your declared inventory`);
-  lines.push(`nix run .#nixberry -- list`);
+  lines.push(`nix run path:.#nixberry -- list`);
   lines.push(``);
   for (const t of targets) {
     if (t.backend === "rpi") {
       lines.push(`# Build system & recovery SD media for ${t.name}`);
-      lines.push(`nix build .#nixberrySystems.${t.name}.config.system.build.toplevel`);
-      lines.push(`nix build .#nixberryImages.${t.name}`);
+      lines.push(`nix build path:.#nixberrySystems.${t.name}.config.system.build.toplevel`);
+      lines.push(`nix build path:.#nixberryImages.${t.name}`);
+      lines.push(`ls -lh result/sd-image/`);
     } else if (t.luks) {
       lines.push(`# Prepare encrypted disk image for ${t.name} (prompts for LUKS passphrase locally)`);
-      lines.push(`NIXBERRY_RECIPE="$PWD" nix run .#nixberry -- prepare-image ${t.name} --output ./out-${t.name}`);
+      lines.push(`NIXBERRY_RECIPE="$PWD" nix run path:.#nixberry -- prepare-image ${t.name} --output ./out-${t.name}`);
     } else if (t.deploymentMethod === "iso") {
       lines.push(`# Build installer ISO for ${t.name}`);
-      lines.push(`nix build .#nixberryInstallers.${t.name}`);
+      lines.push(`nix build path:.#nixberryInstallers.${t.name}`);
+      lines.push(`ls -lh result/iso/`);
     } else {
       lines.push(`# Build disk image for ${t.name}`);
-      lines.push(`nix build .#nixberryImages.${t.name}`);
+      lines.push(`nix build path:.#nixberryImages.${t.name}`);
+      lines.push(`ls -lh result/`);
     }
   }
   lines.push(``);
   lines.push(`# Optional: open the local management web UI`);
-  lines.push(`nix run .#nixberry-ui`);
+  lines.push(`NIXBERRY_RECIPE="$PWD" nix run path:.#nixberry-ui`);
   lines.push("```");
   lines.push(``);
   return lines.join("\n");

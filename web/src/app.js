@@ -41,6 +41,7 @@ const state = {
   targets: [cloneTarget(STARTER_PRESETS[0].target)],
   selectedIndex: 0,
   activeFile: "flake.nix",
+  guideMode: "github",
 };
 
 const els = {
@@ -472,7 +473,18 @@ const GUIDE_TAB = "__guide__";
 function renderGuideHtml() {
   const slug = projectSlug(state);
   const targets = state.targets || [];
-  const ci = state.includeCiWorkflow;
+  const mode = state.guideMode === "local" ? "local" : "github";
+
+  const switcher = `
+    <div class="guide-switch">
+      <button type="button" class="btn btn-sm ${mode === "github" ? "btn-primary" : "btn-ghost"}" data-guide-mode="github">
+        Option A: GitHub Actions (no local Nix)
+      </button>
+      <button type="button" class="btn btn-sm ${mode === "local" ? "btn-primary" : "btn-ghost"}" data-guide-mode="local">
+        Option B: Local NixOS / Nix
+      </button>
+    </div>
+  `;
 
   const targetBlocks = targets
     .map((t) => {
@@ -488,8 +500,14 @@ function renderGuideHtml() {
     })
     .join("");
 
-  if (ci) {
+  if (mode === "github") {
     return `
+      ${switcher}
+      ${
+        !state.includeCiWorkflow
+          ? `<div class="guide-note">Enable <strong>Include GitHub Actions workflow</strong> in the left sidebar so <code class="mono">.github/workflows/build.yml</code> is included in the ZIP.</div>`
+          : ""
+      }
       <div class="guide-step">
         <div class="guide-step-head"><span class="step-num">1</span><h3>Download &amp; extract the ZIP</h3></div>
         <p>Click <strong>Download ZIP</strong> and unpack it into a folder on your computer:</p>
@@ -526,33 +544,46 @@ git push -u origin main</pre>
     `;
   }
 
+  const localBuildCmds = targets
+    .map((t) => {
+      if (t.backend === "rpi") {
+        return `# ${t.name} (Raspberry Pi 5 SD image)\nnix build path:.#nixberryImages.${t.name}\nls -lh result/sd-image/`;
+      }
+      if (t.luks) {
+        return `# ${t.name} (LUKS encrypted VM — prompts for passphrase locally)\nNIXBERRY_RECIPE="$PWD" nix run path:.#nixberry -- prepare-image ${t.name} --output ./out-${t.name}`;
+      }
+      if (t.deploymentMethod === "iso") {
+        return `# ${t.name} (Installer ISO)\nnix build path:.#nixberryInstallers.${t.name}\nls -lh result/iso/`;
+      }
+      return `# ${t.name} (Disk image)\nnix build path:.#nixberryImages.${t.name}\nls -lh result/`;
+    })
+    .join("\n\n");
+
   return `
+    ${switcher}
     <div class="guide-step">
       <div class="guide-step-head"><span class="step-num">1</span><h3>Download &amp; extract the ZIP</h3></div>
-      <p>Click <strong>Download ZIP</strong> and unpack it on a Linux computer with Nix flakes enabled:</p>
+      <p>Click <strong>Download ZIP</strong> and unpack it on your NixOS or Linux machine with Nix flakes enabled:</p>
       <pre class="guide-pre">unzip ${escapeHtml(slug)}.zip -d ${escapeHtml(slug)}
 cd ${escapeHtml(slug)}</pre>
-      <div class="guide-note">Tip: Enable <strong>Include GitHub Actions workflow</strong> in the left sidebar if you want GitHub to build the image for you without installing Nix.</div>
+      <div class="guide-note">Using <code class="mono">path:.#...</code> works immediately without running <code class="mono">git init</code>.</div>
     </div>
 
     <div class="guide-step">
-      <div class="guide-step-head"><span class="step-num">2</span><h3>Build locally with Nix</h3></div>
-      <pre class="guide-pre">nix run .#nixberry -- list
-${targets
-  .map((t) =>
-    t.backend === "rpi"
-      ? `nix build .#nixberryImages.${t.name}`
-      : t.luks
-        ? `NIXBERRY_RECIPE="$PWD" nix run .#nixberry -- prepare-image ${t.name} --output ./out-${t.name}`
-        : t.deploymentMethod === "iso"
-          ? `nix build .#nixberryInstallers.${t.name}`
-          : `nix build .#nixberryImages.${t.name}`
-  )
-  .join("\n")}</pre>
+      <div class="guide-step-head"><span class="step-num">2</span><h3>Inspect inventory &amp; build locally</h3></div>
+      <pre class="guide-pre">nix run path:.#nixberry -- list
+
+${escapeHtml(localBuildCmds)}</pre>
     </div>
 
     <div class="guide-step">
-      <div class="guide-step-head"><span class="step-num">3</span><h3>Boot &amp; connect over SSH</h3></div>
+      <div class="guide-step-head"><span class="step-num">3</span><h3>Optional: launch the local NixBerry web UI</h3></div>
+      <p>Manage targets, diffs, updates and terminals for this recipe folder locally:</p>
+      <pre class="guide-pre">NIXBERRY_RECIPE="$PWD" nix run path:.#nixberry-ui</pre>
+    </div>
+
+    <div class="guide-step">
+      <div class="guide-step-head"><span class="step-num">4</span><h3>Boot &amp; connect over SSH</h3></div>
       ${targetBlocks || "<p>Add a target on the left to see platform-specific boot instructions.</p>"}
       <pre class="guide-pre">ssh root@&lt;target-ip&gt;</pre>
     </div>
@@ -605,6 +636,12 @@ function renderPreview() {
     els.codeView.classList.add("hidden");
     els.guideView.classList.remove("hidden");
     els.guideView.innerHTML = renderGuideHtml();
+    els.guideView.querySelectorAll("[data-guide-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.guideMode = btn.dataset.guideMode;
+        renderPreview();
+      });
+    });
     els.copyFileBtn.classList.add("hidden");
   } else {
     els.guideView.classList.add("hidden");

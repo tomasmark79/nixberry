@@ -607,6 +607,12 @@ textarea:focus {
   gap: 14px;
 }
 
+.guide-switch {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .guide-step {
   background: var(--bg-panel);
   border: 1px solid var(--border);

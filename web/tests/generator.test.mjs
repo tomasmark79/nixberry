@@ -113,6 +113,8 @@ test("generated multi-target flake evaluates cleanly with real NixBerry", () => 
   assert.ok(files["README.md"].includes("qm importdisk"));
   assert.ok(files["README.md"].includes("ssh -p 2222"));
   assert.ok(files["README.md"].includes("Raspberry Pi Imager"));
+  assert.ok(files["README.md"].includes("nix run path:.#nixberry -- list"));
+  assert.ok(files["README.md"].includes("nix build path:.#nixberryImages.homelab-01"));
   assert.ok(files[".gitignore"]);
   assert.ok(files[".github/workflows/build.yml"]);
   assert.ok(!files[".github/workflows/build.yml"].includes("--no-write-lock-file"));
