@@ -353,12 +353,15 @@ export function generateGitHubWorkflow(state) {
         ? `nixberryInstallers.${t.name}`
         : `nixberryImages.${t.name}`;
       lines.push(`      - name: Build ${t.name} (${t.backend})`);
-      lines.push(`        run: nix build --no-write-lock-file --out-link out-${t.name} .#${attr}`);
+      lines.push(`        run: |`);
+      lines.push(`          nix build --out-link out-${t.name} .#${attr}`);
+      lines.push(`          mkdir -p artifacts/${t.name}`);
+      lines.push(`          cp -rL out-${t.name}/. artifacts/${t.name}/`);
       lines.push(`      - name: Upload ${t.name} artifact`);
       lines.push(`        uses: actions/upload-artifact@v4`);
       lines.push(`        with:`);
       lines.push(`          name: ${t.name}-${t.backend}`);
-      lines.push(`          path: out-${t.name}/`);
+      lines.push(`          path: artifacts/${t.name}/`);
     }
     if (vmPlain.length === 0) {
       lines.push(`      - name: Evaluate flake outputs`);
@@ -376,7 +379,7 @@ export function generateGitHubWorkflow(state) {
     for (const t of vmLuks) {
       lines.push(`      - name: Build system closure for encrypted VM ${t.name}`);
       lines.push(`        # Encrypted disk images are prepared locally with a runtime passphrase (never stored in CI).`);
-      lines.push(`        run: nix build --no-write-lock-file --no-link .#nixberrySystems.${t.name}.config.system.build.toplevel`);
+      lines.push(`        run: nix build --no-link .#nixberrySystems.${t.name}.config.system.build.toplevel`);
     }
   }
 
@@ -388,12 +391,15 @@ export function generateGitHubWorkflow(state) {
     lines.push(`      - uses: DeterminateSystems/nix-installer-action@main`);
     lines.push(`      - uses: DeterminateSystems/magic-nix-cache-action@main`);
     lines.push(`      - name: Build Raspberry Pi 5 recovery SD image`);
-    lines.push(`        run: nix build --no-write-lock-file --out-link out-rpi-sd .#packages.x86_64-linux.nixberry-rpi-installer`);
+    lines.push(`        run: |`);
+    lines.push(`          nix build --out-link out-rpi-sd .#nixosConfigurations.nixberry-rpi-installer.config.system.build.sdImage`);
+    lines.push(`          mkdir -p artifacts/rpi-sd`);
+    lines.push(`          cp -rL out-rpi-sd/. artifacts/rpi-sd/`);
     lines.push(`      - name: Upload RPi 5 SD image`);
     lines.push(`        uses: actions/upload-artifact@v4`);
     lines.push(`        with:`);
     lines.push(`          name: nixberry-rpi5-recovery-sd`);
-    lines.push(`          path: out-rpi-sd/`);
+    lines.push(`          path: artifacts/rpi-sd/`);
   }
 
   return lines.join("\n") + "\n";

@@ -110,6 +110,9 @@ test("generated multi-target flake evaluates cleanly with real NixBerry", () => 
   assert.ok(files["README.md"]);
   assert.ok(files[".gitignore"]);
   assert.ok(files[".github/workflows/build.yml"]);
+  assert.ok(!files[".github/workflows/build.yml"].includes("--no-write-lock-file"));
+  assert.ok(files[".github/workflows/build.yml"].includes("cp -rL out-homelab-01/. artifacts/homelab-01/"));
+  assert.ok(files[".github/workflows/build.yml"].includes("nixosConfigurations.nixberry-rpi-installer.config.system.build.sdImage"));
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nixberry-web-nix-"));
   try {
