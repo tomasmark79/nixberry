@@ -150,23 +150,33 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   }
 });
 
-test("GitHub pusher encodes UTF-8 and uploads workflow last", async () => {
+test("GitHub pusher creates new repo, updates existing repo with sha, and uploads workflow last", async () => {
   const sample = "NixBerry — A–Z český test";
   const decoded = Buffer.from(toBase64Utf8(sample), "base64").toString("utf-8");
   assert.equal(decoded, sample);
 
   const calls = [];
+  let repoExists = false;
   const mockFetch = async (url, opts) => {
-    calls.push({ url, method: opts.method || "GET", body: opts.body ? JSON.parse(opts.body) : null });
+    const method = opts.method || "GET";
+    calls.push({ url, method, body: opts.body ? JSON.parse(opts.body) : null });
     if (url.endsWith("/user")) {
       return { ok: true, status: 200, text: async () => JSON.stringify({ login: "alice" }) };
     }
-    if (url.endsWith("/user/repos")) {
+    if (url.endsWith("/repos/alice/my-fleet") && method === "GET") {
+      if (!repoExists) return { ok: false, status: 404, text: async () => JSON.stringify({ message: "Not Found" }) };
+      return { ok: true, status: 200, text: async () => JSON.stringify({ html_url: "https://github.com/alice/my-fleet", default_branch: "main" }) };
+    }
+    if (url.endsWith("/user/repos") && method === "POST") {
+      repoExists = true;
       return {
         ok: true,
         status: 201,
-        text: async () => JSON.stringify({ html_url: "https://github.com/alice/my-fleet" }),
+        text: async () => JSON.stringify({ html_url: "https://github.com/alice/my-fleet", default_branch: "main" }),
       };
+    }
+    if (url.includes("/contents/") && method === "GET") {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ sha: "abc123sha" }) };
     }
     return { ok: true, status: 201, text: async () => JSON.stringify({}) };
   };
@@ -178,17 +188,33 @@ test("GitHub pusher encodes UTF-8 and uploads workflow last", async () => {
   };
   assert.equal(orderedFilePaths(files).at(-1), ".github/workflows/build.yml");
 
-  const res = await pushRecipeToGitHub({
+  // 1st push: creates repo
+  const created = await pushRecipeToGitHub({
     token: "ghp_test123",
     repoName: "my-fleet",
     isPrivate: true,
     files,
     fetchImpl: mockFetch,
   });
-  assert.equal(res.fullName, "alice/my-fleet");
-  assert.equal(res.actionsUrl, "https://github.com/alice/my-fleet/actions");
-  assert.equal(calls.length, 5);
+  assert.equal(created.fullName, "alice/my-fleet");
+  assert.equal(created.updated, false);
+  assert.equal(created.actionsUrl, "https://github.com/alice/my-fleet/actions");
   assert.ok(calls.at(-1).url.endsWith("/contents/.github/workflows/build.yml"));
+
+  // 2nd push: updates existing repo with sha instead of failing
+  calls.length = 0;
+  const updated = await pushRecipeToGitHub({
+    token: "ghp_test123",
+    repoName: "my-fleet",
+    isPrivate: true,
+    files,
+    fetchImpl: mockFetch,
+  });
+  assert.equal(updated.updated, true);
+  const puts = calls.filter((c) => c.method === "PUT");
+  assert.equal(puts.length, 3);
+  assert.equal(puts[0].body.sha, "abc123sha");
+  assert.ok(puts.at(-1).url.endsWith("/contents/.github/workflows/build.yml"));
 });
 
 test("nixpkgs search filters by architecture and validates attribute paths", async () => {

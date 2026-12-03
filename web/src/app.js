@@ -868,8 +868,7 @@ function openGithubModal() {
   els.ghRepoName.value = projectSlug(state);
   els.ghStatus.classList.add("hidden");
   els.ghStatus.classList.remove("error");
-  els.ghResult.classList.add("hidden");
-  els.ghResult.innerHTML = "";
+  els.ghSubmit.textContent = "Push & Start Build";
   const errors = validateRecipe(state);
   if (errors.length > 0) {
     els.ghWarn.classList.remove("hidden");
@@ -897,7 +896,6 @@ els.ghSubmit.addEventListener("click", async () => {
   }
 
   els.ghSubmit.disabled = true;
-  els.ghResult.classList.add("hidden");
   els.ghStatus.classList.remove("hidden", "error");
 
   try {
@@ -915,7 +913,7 @@ els.ghSubmit.addEventListener("click", async () => {
     els.ghStatus.classList.add("hidden");
     els.ghResult.classList.remove("hidden");
     els.ghResult.innerHTML = `
-      <div><strong>Created ${escapeHtml(res.fullName)}!</strong> ${
+      <div><strong>${res.updated ? "Updated" : "Created"} ${escapeHtml(res.fullName)}!</strong> ${
         state.includeCiWorkflow
           ? "Your GitHub Actions build should start automatically in a few seconds."
           : "All recipe files have been uploaded."
@@ -929,7 +927,8 @@ els.ghSubmit.addEventListener("click", async () => {
         </a>
       </div>
     `;
-    showToast(`Pushed ${res.fullName}`);
+    els.ghSubmit.textContent = "Update Repo & Rebuild";
+    showToast(`${res.updated ? "Updated" : "Pushed"} ${res.fullName}`);
   } catch (err) {
     els.ghStatus.textContent = err instanceof Error ? err.message : String(err);
     els.ghStatus.classList.remove("hidden");

@@ -23,7 +23,7 @@ export function orderedFilePaths(files) {
   return [...others, ...workflows];
 }
 
-async function ghJson(fetchImpl, url, token, options = {}) {
+async function ghRaw(fetchImpl, url, token, options = {}) {
   const res = await fetchImpl(url, {
     ...options,
     headers: {
@@ -41,6 +41,11 @@ async function ghJson(fetchImpl, url, token, options = {}) {
   } catch {
     data = null;
   }
+  return { res, data };
+}
+
+async function ghJson(fetchImpl, url, token, options = {}) {
+  const { res, data } = await ghRaw(fetchImpl, url, token, options);
   if (!res.ok) {
     const detail =
       (data && (data.errors?.[0]?.message || data.message)) ||
@@ -51,8 +56,8 @@ async function ghJson(fetchImpl, url, token, options = {}) {
 }
 
 /**
- * Create a new repository on the authenticated user's GitHub account
- * and upload all generated recipe files to `main`.
+ * Create a new repository (or update an existing one) on the authenticated user's
+ * GitHub account and upload all generated recipe files to `main`.
  */
 export async function pushRecipeToGitHub({
   token,
@@ -74,34 +79,57 @@ export async function pushRecipeToGitHub({
   const user = await ghJson(fetchImpl, "https://api.github.com/user", cleanToken);
   const owner = user.login;
 
-  onProgress(`Creating ${isPrivate ? "private" : "public"} repository ${owner}/${cleanName}…`);
-  const repo = await ghJson(fetchImpl, "https://api.github.com/user/repos", cleanToken, {
-    method: "POST",
-    body: JSON.stringify({
-      name: cleanName,
-      description,
-      private: Boolean(isPrivate),
-      auto_init: false,
-    }),
-  });
+  const repoUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(cleanName)}`;
+  const existing = await ghRaw(fetchImpl, repoUrl, cleanToken);
+  let repo;
+  let updated = false;
 
+  if (existing.res.ok) {
+    repo = existing.data;
+    updated = true;
+    onProgress(`Updating existing repository ${owner}/${cleanName}…`);
+  } else if (existing.res.status === 404) {
+    onProgress(`Creating ${isPrivate ? "private" : "public"} repository ${owner}/${cleanName}…`);
+    repo = await ghJson(fetchImpl, "https://api.github.com/user/repos", cleanToken, {
+      method: "POST",
+      body: JSON.stringify({
+        name: cleanName,
+        description,
+        private: Boolean(isPrivate),
+        auto_init: false,
+      }),
+    });
+  } else {
+    const detail = existing.data?.message || `HTTP ${existing.res.status}`;
+    throw new Error(`GitHub API error (${existing.res.status}): ${detail}`);
+  }
+
+  const branch = repo.default_branch || "main";
   const ordered = orderedFilePaths(files);
   for (const filePath of ordered) {
-    onProgress(`Uploading ${filePath}…`);
+    onProgress(`${updated ? "Updating" : "Uploading"} ${filePath}…`);
     const encodedPath = filePath.split("/").map(encodeURIComponent).join("/");
-    await ghJson(
-      fetchImpl,
-      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(cleanName)}/contents/${encodedPath}`,
-      cleanToken,
-      {
-        method: "PUT",
-        body: JSON.stringify({
-          message: `Add ${filePath}`,
-          content: toBase64Utf8(files[filePath]),
-          branch: "main",
-        }),
+    const contentUrl = `${repoUrl}/contents/${encodedPath}`;
+    let sha;
+    if (updated) {
+      const current = await ghRaw(
+        fetchImpl,
+        `${contentUrl}?ref=${encodeURIComponent(branch)}`,
+        cleanToken
+      );
+      if (current.res.ok && current.data?.sha) {
+        sha = current.data.sha;
       }
-    );
+    }
+    await ghJson(fetchImpl, contentUrl, cleanToken, {
+      method: "PUT",
+      body: JSON.stringify({
+        message: `${sha ? "Update" : "Add"} ${filePath}`,
+        content: toBase64Utf8(files[filePath]),
+        branch,
+        ...(sha ? { sha } : {}),
+      }),
+    });
   }
 
   const htmlUrl = repo.html_url || `https://github.com/${owner}/${cleanName}`;
@@ -111,5 +139,6 @@ export async function pushRecipeToGitHub({
     fullName: `${owner}/${cleanName}`,
     htmlUrl,
     actionsUrl: `${htmlUrl}/actions`,
+    updated,
   };
 }
