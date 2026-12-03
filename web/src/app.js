@@ -561,10 +561,39 @@ els.copyFileBtn.addEventListener("click", async () => {
 els.downloadZipBtn.addEventListener("click", downloadZip);
 els.downloadZipTop.addEventListener("click", downloadZip);
 
+const THEME_STORAGE_KEY = "nixberry-studio-theme";
+
+function systemTheme() {
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark";
+}
+
+function effectiveTheme() {
+  return document.documentElement.getAttribute("data-theme") || systemTheme();
+}
+
+function initTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+initTheme();
+
 els.themeToggle.addEventListener("click", () => {
-  const cur = document.documentElement.getAttribute("data-theme");
-  const next = cur === "light" ? "dark" : "light";
+  const next = effectiveTheme() === "light" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", next);
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    // Ignore storage errors.
+  }
 });
 
 // Load synced metadata version badge when served over HTTP(S)
