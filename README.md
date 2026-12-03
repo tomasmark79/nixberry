@@ -28,7 +28,7 @@ NixBerry builds on standard Nix ecosystem tools rather than replacing them:
 - **NixOS & Nix flakes** (`nixpkgs` + optional `nixos-unstable`) for declarative systems and `nix copy` / `switch-to-configuration` updates
 - **[nixos-raspberrypi](https://github.com/nvmd/nixos-raspberrypi)** for Raspberry Pi 5 support, boot images and recovery SD media
 - **[disko](https://github.com/nix-community/disko)** for declarative partitioning, LUKS/Btrfs layouts and VM disk images
-- **[nvd](https://gitlab.com/khumba/nvd)** for package diff previews (`diff`) and generation history (`diffg`)
+- **[nvd](https://khumba.net/projects/nvd)** for package diff previews (`diff`) and generation history (`diffg`)
 
 ## First run
 
