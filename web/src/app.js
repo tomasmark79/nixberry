@@ -244,7 +244,7 @@ function renderEditor() {
         <span class="card-title">3. Services &amp; Packages (Optional)</span>
       </div>
       <p class="hint" style="margin-bottom: 10px;">Selecting services or packages automatically generates a custom NixOS module in your flake.</p>
-      <div class="chip-wrap" id="service-chips" style="margin-bottom: 12px;">
+      <div class="chip-wrap" id="service-package-chips" style="margin-bottom: 10px;">
         ${SERVICE_BLOCKS.map(
           (s) => `
           <button type="button" class="chip ${selectedServices.has(s.id) ? "selected" : ""}" data-service="${s.id}">
@@ -252,8 +252,6 @@ function renderEditor() {
           </button>
         `
         ).join("")}
-      </div>
-      <div class="chip-wrap" id="package-chips" style="margin-bottom: 10px;">
         ${PACKAGE_BLOCKS.map(
           (p) => `
           <button type="button" class="chip mono ${selectedPackages.has(p.id) ? "selected" : ""}" data-pkg="${p.id}">
