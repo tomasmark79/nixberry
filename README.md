@@ -28,9 +28,9 @@ Run `nixberry ui` to open the [local web interface](docs/cli.md#web-ui).
 ## Updates
 
 **One `flake.lock` supplies dependencies for every configuration using the same
-NixBerry recipe.** Run `nix flake update --flake .` in the recipe checkout, or
-use `nixupdateberry` on Nixon. The next build of each target uses the updated
-inputs together with its own configuration. This also applies to configurations
+NixBerry recipe.** Run `nix flake update --flake .` in the recipe checkout.
+The next build of each target uses the updated inputs together with its own
+configuration. This also applies to configurations
 kept in a separate repository. The update changes only the recipe lockfile.
 
 To deploy one target, replace `rpi-demo` with its name from `nixberry list`.

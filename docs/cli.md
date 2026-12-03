@@ -9,7 +9,7 @@ A command after `--` is only accepted by `ssh`.
 ## Management computer
 
 Use an **x86_64 Linux** management computer with Bash, Git and an SSH client.
-Debian with Nix works independently of NixOS and Nixon. If you need Nix,
+Debian with Nix is supported. If you need Nix,
 follow the [Linux installation instructions](https://nixos.org/download/),
 open a new terminal and run `nix --version`.
 

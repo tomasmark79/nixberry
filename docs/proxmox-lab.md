@@ -1,10 +1,10 @@
-# Nested Proxmox on Nixon
+# Nested Proxmox VE lab
 
 [← Main guide](../README.md) · [VM platforms](vm.md) · [Testing](test-plan.md)
 
-This dedicated lab tests the Proxmox adapter. It is a Proxmox VE host,
-not another NixOS server profile. The helper is explicitly restricted to the
-local Nixon host with nested AMD KVM.
+This dedicated lab runs Proxmox VE inside a libvirt VM to test the Proxmox
+adapter. The [creation helper](../management/proxmox/lab/create.py) checks
+for a specific lab hostname and requires nested AMD KVM.
 
 - Libvirt VM `nixberry-pvelab`, 6 vCPUs, 12 GiB RAM, `host-passthrough` CPU, UEFI.
 - `/home/shared/vms/nixberry-pvelab/system.qcow2` (32 GiB) and
@@ -126,7 +126,7 @@ as failure even if its exit code is zero.
 
 ### Capture a kernel panic
 
-The VM serial port writes on Nixon to
+On the libvirt host, the VM serial port writes to
 `/var/log/libvirt/qemu/nixberry-pvelab-serial.log`.
 Libvirt appends on subsequent starts. This host-side log survives unavailable
 guest SSH or a Proxmox kernel panic:

@@ -175,9 +175,8 @@ python3 management/deployment/campaign.py --apply \
 ```
 
 `--case ID` selects a case; `--resume` continues a report. Settings may include
-`hostOverrides` and dedicated `networks`. When `hosts.local.nix` defines
-`nixon-libvirt` without `local-libvirt`, the isolated campaign copy aliases it
-automatically. The [nested Proxmox lab](proxmox-lab.md) is optional. The runner
+`hostOverrides` and dedicated `networks`. The libvirt cases use the `local-libvirt` host in the
+isolated recipe copy. The [nested Proxmox lab](proxmox-lab.md) is optional. The runner
 pins a private recipe and uses unique `vm-demo-test-*` identities; logs/results
 stay outside Git.
 
