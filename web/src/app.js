@@ -80,6 +80,8 @@ const els = {
   downloadZipTop: document.getElementById("download-zip-top"),
   pushGithubTop: document.getElementById("push-github-top"),
   themeToggle: document.getElementById("theme-toggle"),
+  likeBtn: document.getElementById("like-btn"),
+  likeCount: document.getElementById("like-count"),
   previewResizer: document.getElementById("preview-resizer"),
   ghModal: document.getElementById("github-modal"),
   ghClose: document.getElementById("github-close"),
@@ -962,6 +964,70 @@ function initTheme() {
 }
 
 initTheme();
+
+// Public like counter (one like per browser/session via localStorage + sessionStorage)
+const LIKE_API_BASE = "https://abacus.jasoncameron.dev";
+const LIKE_NS = "tomasmark79-nixberry";
+const LIKE_KEY = "studio-likes";
+const LIKE_STORAGE_KEY = "nixberry-studio-liked";
+
+function hasAlreadyLiked() {
+  try {
+    return (
+      localStorage.getItem(LIKE_STORAGE_KEY) === "1" ||
+      sessionStorage.getItem(LIKE_STORAGE_KEY) === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function markLiked() {
+  try {
+    localStorage.setItem(LIKE_STORAGE_KEY, "1");
+    sessionStorage.setItem(LIKE_STORAGE_KEY, "1");
+  } catch {
+    // Ignore storage errors.
+  }
+  if (els.likeBtn) {
+    els.likeBtn.classList.add("liked");
+    els.likeBtn.disabled = true;
+    els.likeBtn.title = "Thanks for liking NixBerry Studio!";
+  }
+}
+
+if (els.likeBtn && els.likeCount) {
+  if (hasAlreadyLiked()) {
+    markLiked();
+  }
+  fetch(`${LIKE_API_BASE}/get/${LIKE_NS}/${LIKE_KEY}`)
+    .then((r) => (r.ok ? r.json() : { value: 0 }))
+    .then((data) => {
+      if (typeof data?.value === "number") {
+        els.likeCount.textContent = String(data.value);
+      }
+    })
+    .catch(() => {});
+
+  els.likeBtn.addEventListener("click", async () => {
+    if (hasAlreadyLiked()) return;
+    markLiked();
+    const current = Number(els.likeCount.textContent) || 0;
+    els.likeCount.textContent = String(current + 1);
+    showToast("Thanks for the like!");
+    try {
+      const res = await fetch(`${LIKE_API_BASE}/hit/${LIKE_NS}/${LIKE_KEY}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data?.value === "number") {
+          els.likeCount.textContent = String(data.value);
+        }
+      }
+    } catch {
+      // Keep optimistic count if counter service is temporarily unreachable.
+    }
+  });
+}
 
 // Draggable vertical splitter for right preview panel
 const PREVIEW_WIDTH_KEY = "nixberry-studio-preview-width";
