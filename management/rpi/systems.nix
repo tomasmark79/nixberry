@@ -10,11 +10,25 @@
   disko,
   nixos-raspberrypi,
   rpiTargets,
+  adminKeyFile ? null,
+  adminKeys ? [ ],
 }:
 let
-  mkRpi =
+  withDefaultAdmin =
     target:
     let
+      hasOwn = (target.adminKeyFile or null) != null || (target.adminKeys or [ ]) != [ ];
+    in
+    if hasOwn then
+      target
+    else
+      target
+      // lib.optionalAttrs (adminKeyFile != null) { inherit adminKeyFile; }
+      // lib.optionalAttrs (adminKeys != [ ]) { inherit adminKeys; };
+  mkRpi =
+    rawTarget:
+    let
+      target = withDefaultAdmin rawTarget;
       base = nixos-raspberrypi.lib.nixosSystem {
         system = "aarch64-linux";
         specialArgs.unstable = unstable.legacyPackages.aarch64-linux;
@@ -75,7 +89,10 @@ let
     }
   ) rpiSystems;
   rpiRecoveries = builtins.mapAttrs (
-    _: target:
+    _: rawTarget:
+    let
+      target = withDefaultAdmin rawTarget;
+    in
     nixos-raspberrypi.lib.nixosSystem {
       system = "aarch64-linux";
       specialArgs.nixberryRpiRecovery = true;
@@ -197,9 +214,14 @@ let
               builtins.toJSON rpiManifests
             else
               builtins.unsafeDiscardStringContext (builtins.toJSON rpiManifests);
-          users.users.root.openssh.authorizedKeys.keyFiles = map (target: target.adminKeyFile) (
-            builtins.attrValues rpiTargets
-          );
+          users.users.root.openssh.authorizedKeys.keyFiles =
+            builtins.filter (keyFile: keyFile != null) (
+              map (target: (withDefaultAdmin target).adminKeyFile or null) (builtins.attrValues rpiTargets)
+            );
+          users.users.root.openssh.authorizedKeys.keys =
+            lib.concatMap (target: (withDefaultAdmin target).adminKeys or [ ]) (
+              builtins.attrValues rpiTargets
+            );
         }
       ];
     };

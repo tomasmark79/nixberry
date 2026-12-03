@@ -353,6 +353,42 @@ RPi provides `nixberry-rpi-installer` and `nixberry-rpi-network-installer`.
 Use `export` to hand off a particular machine with its matching medium,
 declaration, lock and instructions.
 
+## Using NixBerry as a flake library
+
+External repositories can consume NixBerry as a flake input through
+`nixberry.lib.mkRecipe` without cloning or forking the NixBerry repository:
+
+```nix
+{
+  inputs.nixberry.url = "github:tomasmark79/nixberry";
+
+  outputs = { nixberry, ... }:
+    nixberry.lib.mkRecipe {
+      adminKeys = [ "ssh-ed25519 AAAA... admin@workstation" ];
+      # Or pass adminKeyFile = ./admin.pub;
+      hosts = { }; # Optional attribute set or path to a hosts file.
+      configurations = { }; # Optional directory path or attrset merged over built-in roles.
+      vmTargets = { }; # Attribute set or path (for example ./machines/vm).
+      rpiTargets = { }; # Attribute set or path (for example ./machines/rpi).
+    };
+}
+```
+
+`mkRecipe` exposes the full set of NixBerry outputs (`nixberryDeployment`,
+`nixberrySystems`, `nixberryImages`, `nixberryInstallers`, `nixberryTools`,
+`nixberryConfigurations`, `nixberryMetadata`, `packages`, and `apps` including
+`nixberry` and `nixberry-ui`). RPi targets inherit recipe-level `adminKeyFile`
+or `adminKeys` when they do not declare their own.
+
+Initialize a minimal external recipe from the built-in template:
+
+```sh
+nix flake init -t github:tomasmark79/nixberry
+```
+
+Reusable modules are also exported directly under `nixosModules` (`common`,
+`server-tools`, `emcx`, `hstr`, `router`, `retrogaming`).
+
 ## Testing and documentation maintenance
 
 The [test guide](test-plan.md) separates isolated checks, builds, live deployment

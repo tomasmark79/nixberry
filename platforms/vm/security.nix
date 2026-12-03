@@ -1,6 +1,15 @@
 # LUKS secrets and the initrd SSH identity are installed only at runtime.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  nixberryAdmin ? {
+    adminKeyFile = ../../admin.pub;
+    adminKeys = [ ];
+  },
+  ...
+}:
 let
+  adminKeysHelper = import ../../management/deployment/admin-keys.nix { inherit lib; };
   cfg = config.nixberry.vm.security;
   encrypted = cfg.mode != "none";
   network = config.nixberry.vm.network;
@@ -105,9 +114,7 @@ in
           authorizedKeyFiles = lib.mkForce [ ];
           authorizedKeys = lib.mkForce (
             map (key: ''restrict,pty,command="systemctl default" ${key}'') (
-              builtins.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
-                lib.splitString "\n" (lib.fileContents ../../admin.pub)
-              )
+              adminKeysHelper.resolve nixberryAdmin
             )
           );
         };

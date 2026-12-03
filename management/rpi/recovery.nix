@@ -22,7 +22,9 @@
     "uas"
     "sd_mod"
   ];
-  users.users.root.openssh.authorizedKeys.keyFiles = [ config.nixberry.rpi.adminKeyFile ];
+  users.users.root.openssh.authorizedKeys.keyFiles =
+    lib.optional (config.nixberry.rpi.adminKeyFile != null) config.nixberry.rpi.adminKeyFile;
+  users.users.root.openssh.authorizedKeys.keys = config.nixberry.rpi.adminKeys;
   environment.etc."nixberry-recovery-kind".text = "ram-kexec\n";
   boot.zfs.forceImportRoot = false;
   time.timeZone = "Europe/Prague";

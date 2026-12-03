@@ -7,6 +7,7 @@
   ...
 }:
 let
+  adminKeysHelper = import ../../management/deployment/admin-keys.nix { inherit lib; };
   cfg = config.nixberry.rpi;
   security = cfg.security;
   named = cfg.network != null;
@@ -141,9 +142,9 @@ in
           authorizedKeyFiles = lib.mkForce [ ];
           authorizedKeys = lib.mkForce (
             map (key: ''restrict,pty,command="systemctl default" ${key}'') (
-              builtins.filter (line: line != "" && !(lib.hasPrefix "#" line)) (
-                lib.splitString "\n" (lib.fileContents cfg.adminKeyFile)
-              )
+              adminKeysHelper.resolve {
+                inherit (cfg) adminKeyFile adminKeys;
+              }
             )
           );
         };

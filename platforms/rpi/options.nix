@@ -99,11 +99,21 @@ in
       description = "System partition and filesystem label.";
     };
     adminKeyFile = mkOption {
-      type = types.path;
+      type = types.nullOr types.path;
+      default = null;
       description = "Administrator public key file.";
+    };
+    adminKeys = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      description = "Inline administrator SSH public keys.";
     };
   };
   config.assertions = [
+    {
+      assertion = cfg.adminKeyFile != null || cfg.adminKeys != [ ];
+      message = "RPi targets require adminKeyFile or non-empty adminKeys.";
+    }
     {
       assertion = addresses.ipv4 cfg.installerAddress;
       message = "The RPi installer address must be a valid IPv4 address.";

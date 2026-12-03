@@ -24,6 +24,8 @@ class ConfigurationChecks(unittest.TestCase):
         (self.root / "management/deployment").mkdir(parents=True)
         shutil.copyfile(Path(__file__).with_name("configurations.nix"),
                         self.root / "management/deployment/configurations.nix")
+        shutil.copyfile(Path(__file__).with_name("load-configurations.nix"),
+                        self.root / "management/deployment/load-configurations.nix")
 
     def nix(self, expression, success=True):
         result = subprocess.run(["nix", "eval", "--impure", "--json", "--expr",
@@ -77,6 +79,7 @@ class ConfigurationChecks(unittest.TestCase):
 
     def test_vm_and_rpi_registry_keep_selection_out_of_hardware_spec(self):
         shutil.copyfile(Path(__file__).with_name("default.nix"), self.root / "management/deployment/default.nix")
+        shutil.copyfile(Path(__file__).with_name("mk-registry.nix"), self.root / "management/deployment/mk-registry.nix")
         shutil.copyfile(Path(__file__).with_name("security.nix"), self.root / "management/deployment/security.nix")
         shutil.copyfile(Path(__file__).with_name("root-filesystem.nix"), self.root / "management/deployment/root-filesystem.nix")
         shutil.copyfile(Path(__file__).with_name("backup-policy.nix"), self.root / "management/deployment/backup-policy.nix")

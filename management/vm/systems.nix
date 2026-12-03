@@ -9,8 +9,13 @@
   nixoncpp,
   disko,
   deployment,
+  adminKeyFile ? ../../admin.pub,
+  adminKeys ? [ ],
 }:
 let
+  nixberryAdmin = {
+    inherit adminKeyFile adminKeys;
+  };
   mkVm =
     profile:
     lib.nixosSystem {
@@ -19,6 +24,7 @@ let
       specialArgs.emcx = emcx;
       specialArgs.hstrSource = hstrSource;
       specialArgs.nixoncpp = nixoncpp;
+      specialArgs.nixberryAdmin = nixberryAdmin;
       specialArgs.nixberryModules = {
         common = ../../modules/common.nix;
         emcx = ../../modules/applications/emcx;
@@ -87,6 +93,7 @@ let
     profile: targetSystem: disk: extraModules:
     lib.nixosSystem {
       system = "x86_64-linux";
+      specialArgs.nixberryAdmin = nixberryAdmin;
       modules = [
         ./installer.nix
         {
