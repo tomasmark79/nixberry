@@ -146,7 +146,7 @@ For a larger configuration, put this list in its own `packages.nix` and import
 it from `default.nix`. Container packages remain in the container's setup.
 The `default`, `router`, `retrogaming`, `lab-network`, `lab-reverse` and
 `lab-security` recipes also import [server-tools.nix](../modules/server-tools.nix)
-for EMCX, HSTR, NixonCpp, tmux, htop, btop and fastfetch.
+for EMCX, HSTR, NixonCpp, dix, htop, btop and fastfetch.
 To add a tool to one recipe, edit its configuration. To add it to all recipes
 that select the console tools, edit `server-tools.nix`.
 

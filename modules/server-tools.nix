@@ -8,6 +8,7 @@
 
   environment.systemPackages = with pkgs; [
     nixoncpp.packages.${pkgs.stdenv.hostPlatform.system}.default
+    dix
     htop
     btop
     fastfetch
