@@ -87,27 +87,16 @@ export const BUILTIN_ROLES = [
 export const SERVICE_BLOCKS = [
   {
     id: "nginx",
-    label: "Nginx Web Server",
+    label: "Nginx",
     category: "Web",
     ports: [80, 443],
     nix: [
       "services.nginx.enable = true;",
-      "services.nginx.recommendedProxySettings = true;",
-      "services.nginx.recommendedTlsSettings = true;",
-    ],
-  },
-  {
-    id: "caddy",
-    label: "Caddy (Auto HTTPS)",
-    category: "Web",
-    ports: [80, 443],
-    nix: [
-      "services.caddy.enable = true;",
     ],
   },
   {
     id: "docker",
-    label: "Docker Engine",
+    label: "Docker",
     category: "Containers",
     ports: [],
     nix: [
@@ -115,18 +104,8 @@ export const SERVICE_BLOCKS = [
     ],
   },
   {
-    id: "podman",
-    label: "Podman (Rootless)",
-    category: "Containers",
-    ports: [],
-    nix: [
-      "virtualisation.podman.enable = true;",
-      "virtualisation.podman.dockerCompat = true;",
-    ],
-  },
-  {
     id: "tailscale",
-    label: "Tailscale Mesh VPN",
+    label: "Tailscale VPN",
     category: "Networking",
     ports: [],
     nix: [
@@ -134,31 +113,12 @@ export const SERVICE_BLOCKS = [
     ],
   },
   {
-    id: "adguardhome",
-    label: "AdGuard Home DNS",
-    category: "Networking",
-    ports: [53, 3000],
-    udpPorts: [53],
-    nix: [
-      "services.adguardhome.enable = true;",
-    ],
-  },
-  {
     id: "postgresql",
-    label: "PostgreSQL Database",
+    label: "PostgreSQL",
     category: "Data",
     ports: [],
     nix: [
       "services.postgresql.enable = true;",
-    ],
-  },
-  {
-    id: "prometheus-node",
-    label: "Node Exporter (Metrics)",
-    category: "Monitoring",
-    ports: [9100],
-    nix: [
-      "services.prometheus.exporters.node.enable = true;",
     ],
   },
 ];
@@ -169,17 +129,6 @@ export const PACKAGE_BLOCKS = [
   { id: "tmux", label: "tmux", group: "Core" },
   { id: "vim", label: "vim", group: "Core" },
   { id: "neovim", label: "neovim", group: "Core" },
-  { id: "jq", label: "jq", group: "Core" },
-  { id: "ripgrep", label: "ripgrep", group: "Core" },
-  { id: "rsync", label: "rsync", group: "Core" },
-  { id: "restic", label: "restic", group: "Backup" },
-  { id: "age", label: "age", group: "Backup" },
-  { id: "wireguard-tools", label: "wireguard-tools", group: "Network" },
-  { id: "tcpdump", label: "tcpdump", group: "Network" },
-  { id: "nmap", label: "nmap", group: "Network" },
-  { id: "mtr", label: "mtr", group: "Network" },
-  { id: "python3", label: "python3", group: "Dev" },
-  { id: "nodejs", label: "nodejs", group: "Dev" },
 ];
 
 export function createDefaultTarget(overrides = {}) {

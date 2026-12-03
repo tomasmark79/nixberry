@@ -23,8 +23,8 @@ function sampleTargets() {
       backend: "proxmox",
       rootFilesystem: "btrfs",
       mac: "52:54:00:aa:10:01",
-      services: ["caddy", "docker", "tailscale"],
-      packages: ["tmux", "curl", "jq", "restic"],
+      services: ["docker", "tailscale"],
+      packages: ["tmux", "curl", "jq"],
     }),
     createDefaultTarget({
       name: "rpi-vault",
@@ -41,8 +41,8 @@ function sampleTargets() {
       diskDevice: "/dev/disk/by-id/usb-SAMSUNG-SSD-01",
       diskSerial: "S64HNS0T123456",
       rootGiB: 64,
-      services: ["tailscale", "adguardhome"],
-      packages: ["tmux", "restic", "age"],
+      services: ["tailscale"],
+      packages: ["tmux", "vim"],
     }),
     createDefaultTarget({
       name: "rpi-retro",
@@ -266,7 +266,7 @@ test("generated multi-target flake evaluates cleanly with real NixBerry", () => 
       let f = builtins.getFlake ${JSON.stringify("path:" + tmp)}; in {
         targets = builtins.attrNames f.nixberryDeployment.targets;
         homelabDrv = f.nixberrySystems.homelab-01.config.system.build.toplevel.drvPath;
-        homelabCaddy = f.nixberrySystems.homelab-01.config.services.caddy.enable;
+        homelabTailscale = f.nixberrySystems.homelab-01.config.services.tailscale.enable;
         homelabDocker = f.nixberrySystems.homelab-01.config.virtualisation.docker.enable;
         rpiVaultDrv = f.nixberrySystems.rpi-vault.config.system.build.toplevel.drvPath;
         rpiVaultEarlyKeys = f.nixberrySystems.rpi-vault.config.boot.initrd.network.ssh.authorizedKeys;
@@ -285,7 +285,7 @@ test("generated multi-target flake evaluates cleanly with real NixBerry", () => 
       data.targets.sort(),
       ["homelab-01", "rpi-retro", "rpi-vault", "vm-sandbox"]
     );
-    assert.equal(data.homelabCaddy, true);
+    assert.equal(data.homelabTailscale, true);
     assert.equal(data.homelabDocker, true);
     assert.equal(data.sandboxNginx, true);
     assert.ok(data.homelabDrv.endsWith(".drv"));
