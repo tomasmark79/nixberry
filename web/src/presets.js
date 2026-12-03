@@ -51,39 +51,6 @@ export const BACKEND_META = {
   },
 };
 
-export const BUILTIN_ROLES = [
-  {
-    id: "default",
-    label: "Minimal Server",
-    desc: "Clean NixOS base with SSH, console tools (EMCX, HSTR, htop, btop, fastfetch) and zram/swap.",
-  },
-  {
-    id: "router",
-    label: "Router / Gateway",
-    desc: "NAT router role with firewall, DHCP/DNS foundations and network diagnostics.",
-  },
-  {
-    id: "retrogaming",
-    label: "Retro Gaming",
-    desc: "RetroArch / DOSBox Pure gaming appliance ready for Raspberry Pi 5 or desktop VM.",
-  },
-  {
-    id: "lab-network",
-    label: "Network Lab",
-    desc: "Network inspection and packet analysis toolkit (tcpdump, nmap, wireguard-tools, etc.).",
-  },
-  {
-    id: "lab-security",
-    label: "Security Lab",
-    desc: "Security auditing and hardening utilities on top of the minimal NixBerry base.",
-  },
-  {
-    id: "lab-reverse",
-    label: "Reverse Engineering Lab",
-    desc: "Binary inspection and reverse engineering toolchain on top of the NixBerry base.",
-  },
-];
-
 export const SERVICE_BLOCKS = [
   {
     id: "nginx",

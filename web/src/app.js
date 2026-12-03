@@ -1,6 +1,5 @@
 import {
   BACKEND_META,
-  BUILTIN_ROLES,
   PACKAGE_BLOCKS,
   SERVICE_BLOCKS,
   createDefaultTarget,
@@ -16,37 +15,19 @@ import { GITHUB_TOKEN_URL, pushRecipeToGitHub } from "./github.js";
 import { searchNixpkgs } from "./nixpkgs-search.js";
 
 const PRIVATE_ROLES = new Set(["broucek", "broucek-vm", "nixon-rpi"]);
-const ROLE_LABELS = new Map(BUILTIN_ROLES.map((r) => [r.id, r]));
 
-function formatRoleTitle(id) {
-  return String(id)
-    .split("-")
-    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ""))
-    .join(" ");
-}
-
-let availableRoles = [...BUILTIN_ROLES];
+let availableRoles = [];
 
 function applyMetadataRoles(meta) {
   if (!meta || !Array.isArray(meta.configurations)) return;
   const descriptions = meta.configurationDescriptions || {};
-  const next = [];
-  for (const id of meta.configurations) {
-    if (PRIVATE_ROLES.has(id)) continue;
-    const known = ROLE_LABELS.get(id);
-    if (known) {
-      next.push(known);
-    } else {
-      next.push({
-        id,
-        label: formatRoleTitle(id),
-        desc: descriptions[id] || "Built-in NixBerry configuration module.",
-      });
-    }
-  }
-  if (next.length > 0) {
-    availableRoles = next;
-  }
+  availableRoles = meta.configurations
+    .filter((id) => !PRIVATE_ROLES.has(id))
+    .map((id) => ({
+      id,
+      label: id,
+      desc: descriptions[id] || `configurations/${id}.nix`,
+    }));
 }
 
 const DEFAULT_KEY =
