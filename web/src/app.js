@@ -97,11 +97,8 @@ const els = {
   statusToast: document.getElementById("status-toast"),
   addTargetBtn: document.getElementById("add-target-btn"),
   copyFileBtn: document.getElementById("copy-file-btn"),
-  downloadZipBtn: document.getElementById("download-zip-btn"),
   downloadZipTop: document.getElementById("download-zip-top"),
-  pushGithubBtn: document.getElementById("push-github-btn"),
   pushGithubTop: document.getElementById("push-github-top"),
-  guideBtn: document.getElementById("guide-btn"),
   themeToggle: document.getElementById("theme-toggle"),
   ghModal: document.getElementById("github-modal"),
   ghClose: document.getElementById("github-close"),
@@ -857,12 +854,7 @@ els.copyFileBtn.addEventListener("click", async () => {
   }
 });
 
-els.downloadZipBtn.addEventListener("click", downloadZip);
 els.downloadZipTop.addEventListener("click", downloadZip);
-els.guideBtn.addEventListener("click", () => {
-  state.activeFile = GUIDE_TAB;
-  renderPreview();
-});
 
 els.ghTokenLink.href = GITHUB_TOKEN_URL;
 
@@ -884,7 +876,6 @@ function openGithubModal() {
 }
 
 els.pushGithubTop.addEventListener("click", openGithubModal);
-els.pushGithubBtn.addEventListener("click", openGithubModal);
 
 els.ghClose.addEventListener("click", () => {
   els.ghModal.close();
