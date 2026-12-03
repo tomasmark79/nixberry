@@ -5,7 +5,12 @@ import {
   SERVICE_BLOCKS,
   STARTER_PRESETS,
 } from "./presets.js";
-import { generateProjectFiles, validateRecipe } from "./generator.js";
+import {
+  generateProjectFiles,
+  platformArtifactGuide,
+  projectSlug,
+  validateRecipe,
+} from "./generator.js";
 import { buildZip } from "./zip.js";
 
 const DEFAULT_KEY =
@@ -48,12 +53,15 @@ const els = {
   editorContent: document.getElementById("editor-content"),
   validationBanner: document.getElementById("validation-banner"),
   fileTabs: document.getElementById("file-tabs"),
+  codeView: document.getElementById("code-view"),
   codePreview: document.getElementById("code-preview"),
+  guideView: document.getElementById("guide-view"),
   statusToast: document.getElementById("status-toast"),
   addTargetBtn: document.getElementById("add-target-btn"),
   copyFileBtn: document.getElementById("copy-file-btn"),
   downloadZipBtn: document.getElementById("download-zip-btn"),
   downloadZipTop: document.getElementById("download-zip-top"),
+  guideBtn: document.getElementById("guide-btn"),
   themeToggle: document.getElementById("theme-toggle"),
 };
 
@@ -459,6 +467,98 @@ function renderEditor() {
   });
 }
 
+const GUIDE_TAB = "__guide__";
+
+function renderGuideHtml() {
+  const slug = projectSlug(state);
+  const targets = state.targets || [];
+  const ci = state.includeCiWorkflow;
+
+  const targetBlocks = targets
+    .map((t) => {
+      const guide = platformArtifactGuide(t);
+      const label = BACKEND_META[t.backend]?.label || t.backend;
+      return `
+        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);">
+          <div><strong class="mono">${escapeHtml(t.name)}</strong> <span class="hint">(${escapeHtml(label)})</span></div>
+          <p><strong>Artifact:</strong> <code class="mono">${escapeHtml(guide.artifact)}</code></p>
+          <ul>${guide.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ul>
+        </div>
+      `;
+    })
+    .join("");
+
+  if (ci) {
+    return `
+      <div class="guide-step">
+        <div class="guide-step-head"><span class="step-num">1</span><h3>Download &amp; extract the ZIP</h3></div>
+        <p>Click <strong>Download ZIP</strong> and unpack it into a folder on your computer:</p>
+        <pre class="guide-pre">unzip ${escapeHtml(slug)}.zip -d ${escapeHtml(slug)}
+cd ${escapeHtml(slug)}</pre>
+        <div class="guide-note">Keep the hidden <code class="mono">.github/workflows/build.yml</code> file — it tells GitHub how to build your image.</div>
+      </div>
+
+      <div class="guide-step">
+        <div class="guide-step-head"><span class="step-num">2</span><h3>Push to a new GitHub repository</h3></div>
+        <p>Create an empty repository on GitHub (Private or Public, without a README), then push:</p>
+        <pre class="guide-pre">git init -b main
+git add -A
+git commit -m "Initial NixBerry recipe"
+git remote add origin https://github.com/&lt;YOUR-USER&gt;/${escapeHtml(slug)}.git
+git push -u origin main</pre>
+      </div>
+
+      <div class="guide-step">
+        <div class="guide-step-head"><span class="step-num">3</span><h3>Download your image from GitHub Actions</h3></div>
+        <ul>
+          <li>Open your repository on GitHub → <strong>Actions</strong> → <strong>Build NixBerry Images</strong>.</li>
+          <li>Wait for the green check mark (typically 4–6 minutes on the first build).</li>
+          <li>Click the completed run, scroll down to <strong>Artifacts</strong>, and download the built archive.</li>
+        </ul>
+      </div>
+
+      <div class="guide-step">
+        <div class="guide-step-head"><span class="step-num">4</span><h3>Boot your target &amp; log in over SSH</h3></div>
+        <p>Use the downloaded artifact for your selected target(s):</p>
+        ${targetBlocks || "<p>Add a target on the left to see platform-specific boot instructions.</p>"}
+        <pre class="guide-pre">ssh root@&lt;target-ip&gt;</pre>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="guide-step">
+      <div class="guide-step-head"><span class="step-num">1</span><h3>Download &amp; extract the ZIP</h3></div>
+      <p>Click <strong>Download ZIP</strong> and unpack it on a Linux computer with Nix flakes enabled:</p>
+      <pre class="guide-pre">unzip ${escapeHtml(slug)}.zip -d ${escapeHtml(slug)}
+cd ${escapeHtml(slug)}</pre>
+      <div class="guide-note">Tip: Enable <strong>Include GitHub Actions workflow</strong> in the left sidebar if you want GitHub to build the image for you without installing Nix.</div>
+    </div>
+
+    <div class="guide-step">
+      <div class="guide-step-head"><span class="step-num">2</span><h3>Build locally with Nix</h3></div>
+      <pre class="guide-pre">nix run .#nixberry -- list
+${targets
+  .map((t) =>
+    t.backend === "rpi"
+      ? `nix build .#nixberryImages.${t.name}`
+      : t.luks
+        ? `NIXBERRY_RECIPE="$PWD" nix run .#nixberry -- prepare-image ${t.name} --output ./out-${t.name}`
+        : t.deploymentMethod === "iso"
+          ? `nix build .#nixberryInstallers.${t.name}`
+          : `nix build .#nixberryImages.${t.name}`
+  )
+  .join("\n")}</pre>
+    </div>
+
+    <div class="guide-step">
+      <div class="guide-step-head"><span class="step-num">3</span><h3>Boot &amp; connect over SSH</h3></div>
+      ${targetBlocks || "<p>Add a target on the left to see platform-specific boot instructions.</p>"}
+      <pre class="guide-pre">ssh root@&lt;target-ip&gt;</pre>
+    </div>
+  `;
+}
+
 function renderPreview() {
   const errors = validateRecipe(state);
   if (errors.length > 0) {
@@ -474,7 +574,7 @@ function renderPreview() {
 
   const files = generateProjectFiles(state);
   const fileNames = Object.keys(files);
-  if (!fileNames.includes(state.activeFile)) {
+  if (state.activeFile !== GUIDE_TAB && !fileNames.includes(state.activeFile)) {
     state.activeFile = fileNames[0];
   }
 
@@ -491,7 +591,27 @@ function renderPreview() {
     els.fileTabs.appendChild(tab);
   }
 
-  els.codePreview.textContent = files[state.activeFile] || "";
+  const guideTab = document.createElement("button");
+  guideTab.type = "button";
+  guideTab.className = `tab ${state.activeFile === GUIDE_TAB ? "active" : ""}`;
+  guideTab.textContent = "How to build (A–Z)";
+  guideTab.addEventListener("click", () => {
+    state.activeFile = GUIDE_TAB;
+    renderPreview();
+  });
+  els.fileTabs.appendChild(guideTab);
+
+  if (state.activeFile === GUIDE_TAB) {
+    els.codeView.classList.add("hidden");
+    els.guideView.classList.remove("hidden");
+    els.guideView.innerHTML = renderGuideHtml();
+    els.copyFileBtn.classList.add("hidden");
+  } else {
+    els.guideView.classList.add("hidden");
+    els.codeView.classList.remove("hidden");
+    els.codePreview.textContent = files[state.activeFile] || "";
+    els.copyFileBtn.classList.remove("hidden");
+  }
 }
 
 function renderAll() {
@@ -560,6 +680,10 @@ els.copyFileBtn.addEventListener("click", async () => {
 
 els.downloadZipBtn.addEventListener("click", downloadZip);
 els.downloadZipTop.addEventListener("click", downloadZip);
+els.guideBtn.addEventListener("click", () => {
+  state.activeFile = GUIDE_TAB;
+  renderPreview();
+});
 
 const THEME_STORAGE_KEY = "nixberry-studio-theme";
 

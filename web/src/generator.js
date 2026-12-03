@@ -405,8 +405,104 @@ export function generateGitHubWorkflow(state) {
   return lines.join("\n") + "\n";
 }
 
+export function projectSlug(state) {
+  return (
+    (state.projectName || "nixberry-recipe")
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-|-$/g, "") || "nixberry-recipe"
+  );
+}
+
+export function platformArtifactGuide(target) {
+  if (target.backend === "rpi") {
+    const steps = [
+      "Extract the downloaded GitHub artifact ZIP (and decompress `.img.zst` with `zstd -d` if compressed).",
+      "Flash the `.img` file to a microSD card using Raspberry Pi Imager (Use custom) or `dd`.",
+      `Boot the Raspberry Pi 5 from the SD card and connect via SSH: \`ssh root@${target.installerAddress || "<rpi-ip>"}\`.`,
+      "Follow NixBerry's RPi 5 recovery/install workflow to partition and install onto the target SSD.",
+    ];
+    if (target.luks) {
+      steps.push(
+        `After installation, unlock the LUKS-encrypted root on boot via early-boot SSH: \`ssh -p ${target.luksPort || 2222} root@${(target.address || "").split("/")[0] || "<rpi-ip>"}\`.`
+      );
+    }
+    return {
+      artifact: "nixberry-rpi5-recovery-sd (contains .img / .img.zst)",
+      steps,
+    };
+  }
+  if (target.luks) {
+    return {
+      artifact: `Encrypted VM — built locally with your LUKS passphrase`,
+      steps: [
+        `GitHub Actions verifies the system closure, while the encrypted disk image is prepared locally so your LUKS passphrase never leaves your machine.`,
+        `Run \`NIXBERRY_RECIPE="$PWD" nix run .#nixberry -- prepare-image ${target.name} --output ./out-${target.name}\` on a Linux machine with Nix.`,
+        `On every boot, unlock the encrypted root over early-boot SSH: \`ssh -p ${target.luksPort || 2222} root@<vm-ip>\`.`,
+      ],
+    };
+  }
+  if (target.deploymentMethod === "iso") {
+    return {
+      artifact: `${target.name}-${target.backend} (contains iso/*.iso)`,
+      steps: [
+        "Extract the downloaded GitHub artifact ZIP to get the `.iso` installer image.",
+        `Attach the \`.iso\` to a new ${BACKEND_META[target.backend].label} VM with an empty ${target.diskGiB || 32} GiB virtual disk and boot from it.`,
+        "Connect over SSH (`ssh root@<vm-ip>`) or the VM console and run `nixberry-install` to install onto disk, then detach the ISO and reboot.",
+      ],
+    };
+  }
+  const byBackend = {
+    proxmox: {
+      artifact: `${target.name}-proxmox (contains system.qcow2)`,
+      steps: [
+        "Extract the downloaded GitHub artifact ZIP to get `system.qcow2`.",
+        "Copy `system.qcow2` to your Proxmox node and import it into a new VM: `qm importdisk <VMID> system.qcow2 local-lvm`.",
+        "Attach the imported disk as SCSI/VirtIO, set it as boot device, and start the VM.",
+      ],
+    },
+    libvirt: {
+      artifact: `${target.name}-libvirt (contains system.qcow2)`,
+      steps: [
+        "Extract the downloaded GitHub artifact ZIP to get `system.qcow2`.",
+        "Create a new VM in `virt-manager` (Import existing disk image) or run `virt-install --import --disk path=system.qcow2,format=qcow2 ...`.",
+        "Start the VM and connect via SSH (`ssh root@<vm-ip>`).",
+      ],
+    },
+    virtualbox: {
+      artifact: `${target.name}-virtualbox (contains system.vdi)`,
+      steps: [
+        "Extract the downloaded GitHub artifact ZIP to get `system.vdi`.",
+        "In VirtualBox, create a new Linux (64-bit) VM and select *Use an Existing Virtual Hard Disk File* → `system.vdi`.",
+        "Start the VM (Bridged or Host-Only adapter recommended for SSH access).",
+      ],
+    },
+    vmware: {
+      artifact: `${target.name}-vmware (contains system.vmdk)`,
+      steps: [
+        "Extract the downloaded GitHub artifact ZIP to get `system.vmdk`.",
+        "In VMware Workstation, create a Custom VM and choose *Use an existing virtual disk* → `system.vmdk`.",
+        "Power on the VM and connect via SSH (`ssh root@<vm-ip>`).",
+      ],
+    },
+    hyperv: {
+      artifact: `${target.name}-hyperv (contains system.vhdx)`,
+      steps: [
+        "Extract the downloaded GitHub artifact ZIP to get `system.vhdx`.",
+        "In Hyper-V Manager, create a Generation 2 VM, disable Secure Boot in Firmware settings, and attach `system.vhdx`.",
+        "Start the VM and connect via SSH (`ssh root@<vm-ip>`).",
+      ],
+    },
+  };
+  return byBackend[target.backend] || {
+    artifact: `${target.name}-${target.backend}`,
+    steps: ["Extract the downloaded GitHub artifact ZIP and attach the disk image to your hypervisor."],
+  };
+}
+
 export function generateReadme(state) {
   const name = (state.projectName || "My NixBerry Recipe").trim();
+  const slug = projectSlug(state);
   const targets = state.targets || [];
   const lines = [];
   lines.push(`# ${name}`);
@@ -423,8 +519,58 @@ export function generateReadme(state) {
     const enc = t.luks ? `LUKS (unlock port ${t.luksPort || 2222})` : "none";
     lines.push(`| \`${t.name}\` | ${meta ? meta.label : t.backend} | \`${role}\` | \`${t.rootFilesystem || "ext4"}\` | ${enc} |`);
   }
+
+  if (state.includeCiWorkflow) {
+    lines.push(``);
+    lines.push(`## A–Z Guide: Build & download your image with GitHub Actions (no local Nix needed)`);
+    lines.push(``);
+    lines.push(`### 1. Extract the downloaded ZIP (keep hidden files!)`);
+    lines.push(``);
+    lines.push("```sh");
+    lines.push(`unzip ${slug}.zip -d ${slug}`);
+    lines.push(`cd ${slug}`);
+    lines.push("```");
+    lines.push(``);
+    lines.push(`> Make sure the hidden \`.github/workflows/build.yml\` file is present (run \`ls -la .github/workflows\`).`);
+    lines.push(``);
+    lines.push(`### 2. Push to a new GitHub repository`);
+    lines.push(``);
+    lines.push(`Create an empty repository on GitHub (Private or Public, without initializing a README), then push:`);
+    lines.push(``);
+    lines.push("```sh");
+    lines.push(`git init -b main`);
+    lines.push(`git add -A`);
+    lines.push(`git commit -m "Initial NixBerry recipe"`);
+    lines.push(`git remote add origin https://github.com/<YOUR-USER>/${slug}.git`);
+    lines.push(`git push -u origin main`);
+    lines.push("```");
+    lines.push(``);
+    lines.push(`### 3. Wait for the build and download the artifact`);
+    lines.push(``);
+    lines.push(`1. Open your GitHub repository → **Actions** tab → **Build NixBerry Images**.`);
+    lines.push(`2. Wait for the workflow run to finish (typically 4–6 minutes on the first build).`);
+    lines.push(`3. Click the completed run, scroll down to **Artifacts**, and download your image archive.`);
+    lines.push(``);
+    lines.push(`### 4. Boot your target & connect over SSH`);
+    lines.push(``);
+    for (const t of targets) {
+      const guide = platformArtifactGuide(t);
+      lines.push(`#### \`${t.name}\` (${BACKEND_META[t.backend]?.label || t.backend})`);
+      lines.push(`- **Artifact:** \`${guide.artifact}\``);
+      for (const step of guide.steps) {
+        lines.push(`- ${step}`);
+      }
+      lines.push(``);
+    }
+    lines.push(`Log in using the SSH private key matching your configured \`adminKeys\`:`);
+    lines.push(``);
+    lines.push("```sh");
+    lines.push(`ssh root@<target-ip>`);
+    lines.push("```");
+  }
+
   lines.push(``);
-  lines.push(`## Local usage (requires Nix with flakes enabled)`);
+  lines.push(`## Local build (optional, requires Nix with flakes enabled)`);
   lines.push(``);
   lines.push("```sh");
   lines.push(`# Inspect your declared inventory`);
@@ -450,14 +596,6 @@ export function generateReadme(state) {
   lines.push(`# Optional: open the local management web UI`);
   lines.push(`nix run .#nixberry-ui`);
   lines.push("```");
-  if (state.includeCiWorkflow) {
-    lines.push(``);
-    lines.push(`## Build images without installing Nix (GitHub Actions)`);
-    lines.push(``);
-    lines.push(`1. Create a new private repository on GitHub and push these files to \`main\`.`);
-    lines.push(`2. Open the **Actions** tab and run **Build NixBerry Images** (or wait for the automatic push run).`);
-    lines.push(`3. Download the built disk image / ISO from the workflow's **Artifacts** section.`);
-  }
   lines.push(``);
   return lines.join("\n");
 }

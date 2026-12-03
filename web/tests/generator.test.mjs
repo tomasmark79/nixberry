@@ -108,6 +108,11 @@ test("generated multi-target flake evaluates cleanly with real NixBerry", () => 
   const files = generateProjectFiles(state);
   assert.ok(files["flake.nix"]);
   assert.ok(files["README.md"]);
+  assert.ok(files["README.md"].includes("unzip full-web-eval.zip -d full-web-eval"));
+  assert.ok(files["README.md"].includes("git push -u origin main"));
+  assert.ok(files["README.md"].includes("qm importdisk"));
+  assert.ok(files["README.md"].includes("ssh -p 2222"));
+  assert.ok(files["README.md"].includes("Raspberry Pi Imager"));
   assert.ok(files[".gitignore"]);
   assert.ok(files[".github/workflows/build.yml"]);
   assert.ok(!files[".github/workflows/build.yml"].includes("--no-write-lock-file"));

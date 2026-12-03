@@ -24,6 +24,9 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button id="guide-btn" class="btn btn-ghost" type="button">
+          How to build (A–Z)
+        </button>
         <a
           class="btn btn-ghost"
           href="https://github.com/tomasmark79/nixberry"
@@ -100,7 +103,8 @@
             <button id="download-zip-btn" class="btn btn-sm btn-primary" type="button">Download ZIP</button>
           </div>
         </div>
-        <pre class="code-view"><code id="code-preview"></code></pre>
+        <pre class="code-view" id="code-view"><code id="code-preview"></code></pre>
+        <div class="guide-view hidden" id="guide-view"></div>
         <div class="preview-footer">
           <span class="hint">100% client-side. Nothing is uploaded to any server.</span>
           <span id="status-toast" class="toast"></span>
