@@ -13,6 +13,7 @@ import {
 } from "./generator.js";
 import { buildZip } from "./zip.js";
 import { GITHUB_TOKEN_URL, pushRecipeToGitHub } from "./github.js";
+import { searchNixpkgs } from "./nixpkgs-search.js";
 
 const PRIVATE_ROLES = new Set(["broucek", "broucek-vm", "nixon-rpi"]);
 const ROLE_LABELS = new Map(BUILTIN_ROLES.map((r) => [r.id, r]));
@@ -73,7 +74,13 @@ const state = {
   selectedIndex: 0,
   activeFile: "flake.nix",
   guideMode: "github",
+  pkgQuery: "",
+  pkgResults: [],
+  pkgStatus: "",
 };
+
+let pkgSearchTimer = null;
+let pkgAbortController = null;
 
 const els = {
   versionBadge: document.getElementById("version-badge"),
@@ -154,8 +161,11 @@ function renderEditor() {
   }
 
   const isRpi = t.backend === "rpi";
+  const targetArch = isRpi ? "aarch64-linux" : "x86_64-linux";
   const selectedServices = new Set(t.services || []);
   const selectedPackages = new Set(t.packages || []);
+  const builtinPkgIds = new Set(PACKAGE_BLOCKS.map((p) => p.id));
+  const extraSelectedPackages = (t.packages || []).filter((id) => !builtinPkgIds.has(id));
 
   els.editorContent.innerHTML = `
     <div class="card">
@@ -221,7 +231,7 @@ function renderEditor() {
         `
         ).join("")}
       </div>
-      <div class="chip-wrap" id="package-chips" style="margin-bottom: 12px;">
+      <div class="chip-wrap" id="package-chips" style="margin-bottom: 10px;">
         ${PACKAGE_BLOCKS.map(
           (p) => `
           <button type="button" class="chip mono ${selectedPackages.has(p.id) ? "selected" : ""}" data-pkg="${p.id}">
@@ -229,6 +239,29 @@ function renderEditor() {
           </button>
         `
         ).join("")}
+        ${extraSelectedPackages
+          .map(
+            (id) => `
+          <button type="button" class="chip mono selected" data-pkg="${escapeHtml(id)}" title="Click to remove">
+            ${escapeHtml(id)} ×
+          </button>
+        `
+          )
+          .join("")}
+      </div>
+      <div class="pkg-search-box">
+        <div class="pkg-search-head">
+          <span class="hint">Live NixOS package catalog (<code class="mono">${escapeHtml(targetArch)}</code>)</span>
+          <a href="https://search.nixos.org/packages" target="_blank" rel="noopener noreferrer">search.nixos.org ↗</a>
+        </div>
+        <input
+          id="f-pkg-search"
+          type="text"
+          class="mono"
+          placeholder="Search 100,000+ NixOS packages (e.g. btop, ffmpeg, jellyfin, git-lfs)…"
+          value="${escapeHtml(state.pkgQuery)}"
+        />
+        <div id="pkg-results" class="pkg-results"></div>
       </div>
       <label class="field">
         <span>Extra open TCP firewall ports (comma-separated)</span>
@@ -480,6 +513,89 @@ function renderEditor() {
       renderAll();
     });
   });
+
+  const pkgResultsEl = document.getElementById("pkg-results");
+  const renderPkgResults = () => {
+    if (!pkgResultsEl) return;
+    if (state.pkgStatus) {
+      pkgResultsEl.innerHTML = `<span class="hint">${escapeHtml(state.pkgStatus)}</span>`;
+      return;
+    }
+    if (!state.pkgQuery.trim()) {
+      pkgResultsEl.innerHTML = "";
+      return;
+    }
+    if (state.pkgResults.length === 0) {
+      pkgResultsEl.innerHTML = `<span class="hint">No matching packages for ${escapeHtml(targetArch)}.</span>`;
+      return;
+    }
+    const currentSet = new Set(t.packages || []);
+    pkgResultsEl.innerHTML = state.pkgResults
+      .map((item) => {
+        const added = currentSet.has(item.attr);
+        return `
+          <div class="pkg-row">
+            <div class="pkg-row-info">
+              <div class="pkg-row-name">${escapeHtml(item.attr)}<span class="pkg-row-ver">${escapeHtml(item.version)}</span></div>
+              <div class="pkg-row-desc">${escapeHtml(item.description || "No description")}</div>
+            </div>
+            <button type="button" class="btn btn-sm ${added ? "btn-primary" : "btn-ghost"}" data-search-pkg="${escapeHtml(item.attr)}">
+              ${added ? "Added ✓" : "+ Add"}
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+    pkgResultsEl.querySelectorAll("[data-search-pkg]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.searchPkg;
+        t.packages = t.packages || [];
+        if (t.packages.includes(id)) {
+          t.packages = t.packages.filter((p) => p !== id);
+        } else {
+          t.packages.push(id);
+        }
+        renderAll();
+      });
+    });
+  };
+
+  renderPkgResults();
+
+  const pkgSearchInput = document.getElementById("f-pkg-search");
+  if (pkgSearchInput) {
+    pkgSearchInput.addEventListener("input", () => {
+      state.pkgQuery = pkgSearchInput.value;
+      clearTimeout(pkgSearchTimer);
+      if (pkgAbortController) pkgAbortController.abort();
+      const q = state.pkgQuery.trim();
+      if (!q) {
+        state.pkgResults = [];
+        state.pkgStatus = "";
+        renderPkgResults();
+        return;
+      }
+      state.pkgStatus = "Searching NixOS catalog…";
+      renderPkgResults();
+      pkgSearchTimer = setTimeout(async () => {
+        pkgAbortController = new AbortController();
+        try {
+          const results = await searchNixpkgs(q, {
+            arch: targetArch,
+            signal: pkgAbortController.signal,
+          });
+          state.pkgResults = results;
+          state.pkgStatus = "";
+          renderPkgResults();
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          state.pkgResults = [];
+          state.pkgStatus = "Search unavailable right now — you can still browse search.nixos.org.";
+          renderPkgResults();
+        }
+      }, 250);
+    });
+  }
 }
 
 const GUIDE_TAB = "__guide__";

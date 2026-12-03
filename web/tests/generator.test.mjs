@@ -10,6 +10,7 @@ import { createDefaultTarget } from "../src/presets.js";
 import { generateProjectFiles, validateRecipe } from "../src/generator.js";
 import { buildZip } from "../src/zip.js";
 import { orderedFilePaths, pushRecipeToGitHub, toBase64Utf8 } from "../src/github.js";
+import { isValidAttrPath, searchNixpkgs } from "../src/nixpkgs-search.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
@@ -190,6 +191,33 @@ test("GitHub pusher encodes UTF-8 and uploads workflow last", async () => {
   assert.equal(res.actionsUrl, "https://github.com/alice/my-fleet/actions");
   assert.equal(calls.length, 5);
   assert.ok(calls.at(-1).url.endsWith("/contents/.github/workflows/build.yml"));
+});
+
+test("nixpkgs search filters by architecture and validates attribute paths", async () => {
+  assert.equal(isValidAttrPath("htop"), true);
+  assert.equal(isValidAttrPath("python3Packages.requests"), true);
+  assert.equal(isValidAttrPath("bad;rm -rf /"), false);
+
+  let sentBody = null;
+  const mockFetch = async (_url, opts) => {
+    sentBody = JSON.parse(opts.body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        hits: {
+          hits: [
+            { _source: { package_attr_name: "btop", package_pversion: "1.4.0", package_description: "Resource monitor" } },
+            { _source: { package_attr_name: "bad name!", package_pversion: "1.0", package_description: "Invalid" } },
+          ],
+        },
+      }),
+    };
+  };
+
+  const results = await searchNixpkgs("btop", { arch: "aarch64-linux", fetchImpl: mockFetch });
+  assert.deepEqual(sentBody.query.bool.must[1], { term: { package_platforms: "aarch64-linux" } });
+  assert.deepEqual(results, [{ attr: "btop", version: "1.4.0", description: "Resource monitor" }]);
 });
 
 test("sync-metadata.py includes public roles and excludes private configurations", () => {
