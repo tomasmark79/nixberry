@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NixBerry Studio — Declarative NixOS Appliance &amp; Flake Generator</title>
+    <meta
+      name="description"
+      content="Visually configure NixOS systems for Raspberry Pi 5 and 5 VM hypervisors, and export a ready-to-build NixBerry flake recipe."
+    />
+    <link rel="icon" type="image/svg+xml" href="./assets/NixBerryLogo.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/NixBerryLogo.svg" alt="NixBerry logo" class="brand-logo" />
+        <div>
+          <div class="brand-title">
+            NixBerry Studio
+            <span class="badge" id="version-badge">v0.3.0</span>
+          </div>
+          <div class="brand-sub">Visual flake &amp; appliance generator for Raspberry Pi 5 and VMs</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a
+          class="btn btn-ghost"
+          href="https://github.com/tomasmark79/nixberry"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub
+        </a>
+        <button id="theme-toggle" class="btn btn-ghost" type="button" title="Toggle light/dark theme">
+          Theme
+        </button>
+        <button id="download-zip-top" class="btn btn-primary" type="button">
+          Download ZIP
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- LEFT: Targets & Starter Presets -->
+      <aside class="panel sidebar">
+        <section class="section">
+          <div class="section-head">
+            <h2>Targets</h2>
+            <button id="add-target-btn" class="btn btn-sm btn-primary" type="button">+ Add</button>
+          </div>
+          <div id="target-list" class="target-list"></div>
+        </section>
+
+        <section class="section">
+          <div class="section-head">
+            <h2>Quick Presets</h2>
+          </div>
+          <p class="hint">Click a preset to add a ready-made target to your recipe.</p>
+          <div id="preset-list" class="preset-list"></div>
+        </section>
+
+        <section class="section">
+          <div class="section-head">
+            <h2>Recipe Settings</h2>
+          </div>
+          <label class="field">
+            <span>Project name</span>
+            <input id="project-name" type="text" placeholder="my-nixberry-fleet" />
+          </label>
+          <label class="field">
+            <span>Administrator SSH public key(s)</span>
+            <textarea
+              id="admin-keys"
+              rows="3"
+              class="mono"
+              placeholder="ssh-ed25519 AAAA... you@workstation"
+            ></textarea>
+            <small class="hint">One key per line. Never paste private keys.</small>
+          </label>
+          <label class="checkbox-row">
+            <input id="include-ci" type="checkbox" checked />
+            <span>Include GitHub Actions workflow (build images without local Nix)</span>
+          </label>
+        </section>
+      </aside>
+
+      <!-- CENTER: Target Editor -->
+      <section class="panel editor" id="editor-panel">
+        <div id="validation-banner" class="banner banner-error hidden"></div>
+        <div id="editor-content"></div>
+      </section>
+
+      <!-- RIGHT: Live Preview & Export -->
+      <aside class="panel preview">
+        <div class="preview-head">
+          <div class="tabs" id="file-tabs"></div>
+          <div class="preview-actions">
+            <button id="copy-file-btn" class="btn btn-sm btn-ghost" type="button">Copy</button>
+            <button id="download-zip-btn" class="btn btn-sm btn-primary" type="button">Download ZIP</button>
+          </div>
+        </div>
+        <pre class="code-view"><code id="code-preview"></code></pre>
+        <div class="preview-footer">
+          <span class="hint">100% client-side. Nothing is uploaded to any server.</span>
+          <span id="status-toast" class="toast"></span>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,580 @@
+import {
+  BACKEND_META,
+  BUILTIN_ROLES,
+  PACKAGE_BLOCKS,
+  SERVICE_BLOCKS,
+  STARTER_PRESETS,
+} from "./presets.js";
+import { generateProjectFiles, validateRecipe } from "./generator.js";
+import { buildZip } from "./zip.js";
+
+const DEFAULT_KEY =
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA replace-with-your-key";
+
+function cloneTarget(target) {
+  return JSON.parse(JSON.stringify(target));
+}
+
+function makeUniqueName(base, existing) {
+  const taken = new Set(existing.map((t) => t.name));
+  if (!taken.has(base)) return base;
+  let i = 2;
+  while (taken.has(`${base}-${i}`)) i += 1;
+  return `${base}-${i}`;
+}
+
+function randomMac(prefix = "52:54:00") {
+  const hex = () => Math.floor(Math.random() * 256).toString(16).padStart(2, "0");
+  return `${prefix}:${hex()}:${hex()}:${hex()}`;
+}
+
+const state = {
+  projectName: "my-nixberry-fleet",
+  nixberryUrl: "github:tomasmark79/nixberry",
+  adminKeysText: DEFAULT_KEY,
+  includeCiWorkflow: true,
+  targets: [cloneTarget(STARTER_PRESETS[0].target)],
+  selectedIndex: 0,
+  activeFile: "flake.nix",
+};
+
+const els = {
+  versionBadge: document.getElementById("version-badge"),
+  targetList: document.getElementById("target-list"),
+  presetList: document.getElementById("preset-list"),
+  projectName: document.getElementById("project-name"),
+  adminKeys: document.getElementById("admin-keys"),
+  includeCi: document.getElementById("include-ci"),
+  editorContent: document.getElementById("editor-content"),
+  validationBanner: document.getElementById("validation-banner"),
+  fileTabs: document.getElementById("file-tabs"),
+  codePreview: document.getElementById("code-preview"),
+  statusToast: document.getElementById("status-toast"),
+  addTargetBtn: document.getElementById("add-target-btn"),
+  copyFileBtn: document.getElementById("copy-file-btn"),
+  downloadZipBtn: document.getElementById("download-zip-btn"),
+  downloadZipTop: document.getElementById("download-zip-top"),
+  themeToggle: document.getElementById("theme-toggle"),
+};
+
+let toastTimer = null;
+function showToast(msg) {
+  els.statusToast.textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    els.statusToast.textContent = "";
+  }, 2400);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderSidebar() {
+  els.targetList.innerHTML = "";
+  state.targets.forEach((t, idx) => {
+    const meta = BACKEND_META[t.backend];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `target-item ${idx === state.selectedIndex ? "active" : ""}`;
+    btn.innerHTML = `
+      <div class="target-meta">
+        <span class="target-name">${escapeHtml(t.name)}</span>
+        <span class="target-sub">${escapeHtml(meta ? meta.short : t.backend)} · ${escapeHtml(t.role)}${t.luks ? " · LUKS" : ""}</span>
+      </div>
+    `;
+    btn.addEventListener("click", () => {
+      state.selectedIndex = idx;
+      renderAll();
+    });
+    els.targetList.appendChild(btn);
+  });
+
+  els.presetList.innerHTML = "";
+  for (const preset of STARTER_PRESETS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset-card";
+    btn.innerHTML = `
+      <div class="preset-top">
+        <span>${escapeHtml(preset.name)}</span>
+        <span class="preset-badge">${escapeHtml(preset.badge)}</span>
+      </div>
+      <span class="hint">${escapeHtml(preset.desc)}</span>
+    `;
+    btn.addEventListener("click", () => {
+      const next = cloneTarget(preset.target);
+      next.name = makeUniqueName(next.name, state.targets);
+      if (next.backend !== "rpi") {
+        next.mac = randomMac("52:54:00");
+      } else {
+        next.lanMac = randomMac("2c:cf:67");
+      }
+      state.targets.push(next);
+      state.selectedIndex = state.targets.length - 1;
+      renderAll();
+      showToast(`Added ${next.name}`);
+    });
+    els.presetList.appendChild(btn);
+  }
+}
+
+function renderEditor() {
+  const t = state.targets[state.selectedIndex];
+  if (!t) {
+    els.editorContent.innerHTML = `<div class="card"><p class="hint">No target selected. Click "+ Add" or choose a preset on the left.</p></div>`;
+    return;
+  }
+
+  const isRpi = t.backend === "rpi";
+  const selectedServices = new Set(t.services || []);
+  const selectedPackages = new Set(t.packages || []);
+
+  els.editorContent.innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">1. Target &amp; Platform</span>
+        ${state.targets.length > 1 ? `<button id="remove-target-btn" class="btn btn-sm btn-danger" type="button">Remove target</button>` : ""}
+      </div>
+      <div class="grid-2" style="margin-bottom: 12px;">
+        <label class="field">
+          <span>Target name / hostname</span>
+          <input id="f-name" type="text" class="mono" value="${escapeHtml(t.name)}" />
+          <small class="hint">${isRpi ? "Max 11 chars recommended for ext4 rootLabel." : "Lowercase letters, digits and hyphens."}</small>
+        </label>
+        <label class="field">
+          <span>Root filesystem</span>
+          <select id="f-fs">
+            <option value="ext4" ${t.rootFilesystem === "ext4" ? "selected" : ""}>ext4 (simple, default)</option>
+            <option value="btrfs" ${t.rootFilesystem === "btrfs" ? "selected" : ""}>btrfs (snapshots &amp; subvolumes)</option>
+          </select>
+        </label>
+      </div>
+      <div class="choice-grid" id="backend-choices">
+        ${Object.entries(BACKEND_META)
+          .map(
+            ([id, m]) => `
+          <button type="button" class="choice-card ${t.backend === id ? "selected" : ""}" data-backend="${id}">
+            <span class="choice-title">${escapeHtml(m.label)}</span>
+            <span class="choice-sub">${escapeHtml(m.artifact)}</span>
+          </button>
+        `
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">2. Base Role</span>
+      </div>
+      <div class="choice-grid" id="role-choices">
+        ${BUILTIN_ROLES.map(
+          (r) => `
+          <button type="button" class="choice-card ${t.role === r.id ? "selected" : ""}" data-role="${r.id}">
+            <span class="choice-title">${escapeHtml(r.label)}</span>
+            <span class="choice-sub">${escapeHtml(r.desc)}</span>
+          </button>
+        `
+        ).join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">3. Services &amp; Packages (Optional)</span>
+      </div>
+      <p class="hint" style="margin-bottom: 10px;">Selecting services or packages automatically generates a custom NixOS module in your flake.</p>
+      <div class="chip-wrap" id="service-chips" style="margin-bottom: 12px;">
+        ${SERVICE_BLOCKS.map(
+          (s) => `
+          <button type="button" class="chip ${selectedServices.has(s.id) ? "selected" : ""}" data-service="${s.id}">
+            ${escapeHtml(s.label)}
+          </button>
+        `
+        ).join("")}
+      </div>
+      <div class="chip-wrap" id="package-chips" style="margin-bottom: 12px;">
+        ${PACKAGE_BLOCKS.map(
+          (p) => `
+          <button type="button" class="chip mono ${selectedPackages.has(p.id) ? "selected" : ""}" data-pkg="${p.id}">
+            ${escapeHtml(p.label)}
+          </button>
+        `
+        ).join("")}
+      </div>
+      <label class="field">
+        <span>Extra open TCP firewall ports (comma-separated)</span>
+        <input id="f-extra-ports" type="text" class="mono" placeholder="e.g. 8080, 8443" value="${escapeHtml(t.extraPorts || "")}" />
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">4. Hardware, Networking &amp; Security</span>
+      </div>
+      ${
+        isRpi
+          ? `
+        <div class="grid-2" style="margin-bottom: 10px;">
+          <label class="field">
+            <span>RPi hardware serial (16 hex chars)</span>
+            <input id="f-serial" type="text" class="mono" value="${escapeHtml(t.hardwareSerial || "")}" />
+          </label>
+          <label class="field">
+            <span>Primary LAN MAC</span>
+            <input id="f-lanmac" type="text" class="mono" value="${escapeHtml(t.lanMac || "")}" />
+          </label>
+          <label class="field">
+            <span>Installer IPv4 address</span>
+            <input id="f-inst-ip" type="text" class="mono" value="${escapeHtml(t.installerAddress || "")}" />
+          </label>
+          <label class="field">
+            <span>Static IPv4 / prefix</span>
+            <input id="f-addr" type="text" class="mono" value="${escapeHtml(t.address || "")}" />
+          </label>
+          <label class="field">
+            <span>Gateway IPv4</span>
+            <input id="f-gw" type="text" class="mono" value="${escapeHtml(t.gateway || "")}" />
+          </label>
+          <label class="field">
+            <span>DNS servers</span>
+            <input id="f-dns" type="text" class="mono" value="${escapeHtml(t.dns || "")}" />
+          </label>
+          <label class="field">
+            <span>SSD /dev/disk/by-id/...</span>
+            <input id="f-diskdev" type="text" class="mono" value="${escapeHtml(t.diskDevice || "")}" />
+          </label>
+          <label class="field">
+            <span>SSD serial (lsblk)</span>
+            <input id="f-diskser" type="text" class="mono" value="${escapeHtml(t.diskSerial || "")}" />
+          </label>
+          <label class="field">
+            <span>Root partition size (GiB)</span>
+            <input id="f-rootgib" type="number" min="8" max="4096" value="${Number(t.rootGiB) || 64}" />
+          </label>
+        </div>
+      `
+          : `
+        <div class="grid-3" style="margin-bottom: 10px;">
+          <label class="field">
+            <span>Memory (MiB)</span>
+            <input id="f-mem" type="number" min="512" step="512" value="${Number(t.memoryMiB) || 2048}" />
+          </label>
+          <label class="field">
+            <span>vCPUs</span>
+            <input id="f-vcpus" type="number" min="1" max="64" value="${Number(t.vcpus) || 2}" />
+          </label>
+          <label class="field">
+            <span>Disk size (GiB)</span>
+            <input id="f-disk" type="number" min="8" max="2048" value="${Number(t.diskGiB) || 32}" />
+          </label>
+        </div>
+        <div class="grid-3" style="margin-bottom: 10px;">
+          <label class="field">
+            <span>MAC address</span>
+            <input id="f-mac" type="text" class="mono" value="${escapeHtml(t.mac || "")}" />
+          </label>
+          <label class="field">
+            <span>Deployment method</span>
+            <select id="f-method" ${t.luks ? "disabled" : ""}>
+              <option value="image" ${(t.luks || t.deploymentMethod !== "iso") ? "selected" : ""}>Prebuilt disk image</option>
+              <option value="iso" ${(!t.luks && t.deploymentMethod === "iso") ? "selected" : ""}>Installer ISO</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Network mode</span>
+            <select id="f-netmode">
+              <option value="dhcp" ${t.networkMode !== "static" ? "selected" : ""}>DHCP</option>
+              <option value="static" ${t.networkMode === "static" ? "selected" : ""}>Static IPv4</option>
+            </select>
+          </label>
+        </div>
+        ${
+          t.networkMode === "static"
+            ? `
+          <div class="grid-3" style="margin-bottom: 10px;">
+            <label class="field">
+              <span>IPv4 / prefix</span>
+              <input id="f-addr" type="text" class="mono" value="${escapeHtml(t.address || "")}" />
+            </label>
+            <label class="field">
+              <span>Gateway</span>
+              <input id="f-gw" type="text" class="mono" value="${escapeHtml(t.gateway || "")}" />
+            </label>
+            <label class="field">
+              <span>DNS servers</span>
+              <input id="f-dns" type="text" class="mono" value="${escapeHtml(t.dns || "")}" />
+            </label>
+          </div>
+        `
+            : ""
+        }
+      `
+      }
+      <div class="grid-2" style="align-items: center; margin-top: 8px;">
+        <label class="checkbox-row">
+          <input id="f-luks" type="checkbox" ${t.luks ? "checked" : ""} />
+          <span>Enable LUKS root disk encryption + remote initrd SSH unlock</span>
+        </label>
+        ${
+          t.luks
+            ? `
+          <label class="field">
+            <span>Early-boot SSH unlock port</span>
+            <input id="f-luks-port" type="number" min="1" max="65535" value="${Number(t.luksPort) || 2222}" />
+          </label>
+        `
+            : ""
+        }
+      </div>
+    </div>
+  `;
+
+  // Wire editor events
+  const bindInput = (id, key, transform = (v) => v, rerenderEditor = false) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      t[key] = transform(el.value);
+      renderSidebar();
+      renderPreview();
+      if (rerenderEditor) renderEditor();
+    });
+  };
+
+  bindInput("f-name", "name");
+  bindInput("f-fs", "rootFilesystem");
+  bindInput("f-extra-ports", "extraPorts");
+
+  if (isRpi) {
+    bindInput("f-serial", "hardwareSerial");
+    bindInput("f-lanmac", "lanMac");
+    bindInput("f-inst-ip", "installerAddress");
+    bindInput("f-addr", "address");
+    bindInput("f-gw", "gateway");
+    bindInput("f-dns", "dns");
+    bindInput("f-diskdev", "diskDevice");
+    bindInput("f-diskser", "diskSerial");
+    bindInput("f-rootgib", "rootGiB", (v) => Number(v));
+  } else {
+    bindInput("f-mem", "memoryMiB", (v) => Number(v));
+    bindInput("f-vcpus", "vcpus", (v) => Number(v));
+    bindInput("f-disk", "diskGiB", (v) => Number(v));
+    bindInput("f-mac", "mac");
+    bindInput("f-method", "deploymentMethod");
+    const netmode = document.getElementById("f-netmode");
+    if (netmode) {
+      netmode.addEventListener("change", () => {
+        t.networkMode = netmode.value;
+        renderEditor();
+        renderPreview();
+      });
+    }
+    bindInput("f-addr", "address");
+    bindInput("f-gw", "gateway");
+    bindInput("f-dns", "dns");
+  }
+
+  const luksEl = document.getElementById("f-luks");
+  if (luksEl) {
+    luksEl.addEventListener("change", () => {
+      t.luks = luksEl.checked;
+      if (t.luks && t.backend !== "rpi") t.deploymentMethod = "image";
+      renderAll();
+    });
+  }
+  bindInput("f-luks-port", "luksPort", (v) => Number(v));
+
+  const removeBtn = document.getElementById("remove-target-btn");
+  if (removeBtn) {
+    removeBtn.addEventListener("click", () => {
+      state.targets.splice(state.selectedIndex, 1);
+      state.selectedIndex = Math.max(0, state.selectedIndex - 1);
+      renderAll();
+    });
+  }
+
+  els.editorContent.querySelectorAll("[data-backend]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextBackend = btn.dataset.backend;
+      const wasRpi = t.backend === "rpi";
+      t.backend = nextBackend;
+      if (nextBackend === "rpi" && !wasRpi) {
+        t.hardwareSerial = t.hardwareSerial || "10000000deadbeef";
+        t.installerAddress = t.installerAddress || "192.168.1.60";
+        t.address = t.address || "192.168.1.60/24";
+        t.gateway = t.gateway || "192.168.1.1";
+        t.dns = t.dns || "192.168.1.1, 1.1.1.1";
+        t.lanMac = t.lanMac || randomMac("2c:cf:67");
+        t.diskDevice = t.diskDevice || "/dev/disk/by-id/usb-SAMSUNG-SSD-01";
+        t.diskSerial = t.diskSerial || "SSD0001";
+        t.rootGiB = t.rootGiB || 64;
+      } else if (nextBackend !== "rpi" && wasRpi) {
+        t.memoryMiB = t.memoryMiB || 2048;
+        t.vcpus = t.vcpus || 2;
+        t.diskGiB = t.diskGiB || 32;
+        t.mac = t.mac || randomMac("52:54:00");
+        t.networkMode = t.networkMode || "dhcp";
+      }
+      renderAll();
+    });
+  });
+
+  els.editorContent.querySelectorAll("[data-role]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      t.role = btn.dataset.role;
+      renderAll();
+    });
+  });
+
+  els.editorContent.querySelectorAll("[data-service]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.service;
+      t.services = t.services || [];
+      if (t.services.includes(id)) {
+        t.services = t.services.filter((s) => s !== id);
+      } else {
+        t.services.push(id);
+      }
+      renderAll();
+    });
+  });
+
+  els.editorContent.querySelectorAll("[data-pkg]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.pkg;
+      t.packages = t.packages || [];
+      if (t.packages.includes(id)) {
+        t.packages = t.packages.filter((p) => p !== id);
+      } else {
+        t.packages.push(id);
+      }
+      renderAll();
+    });
+  });
+}
+
+function renderPreview() {
+  const errors = validateRecipe(state);
+  if (errors.length > 0) {
+    els.validationBanner.classList.remove("hidden");
+    els.validationBanner.innerHTML = `
+      <strong>Fix ${errors.length} issue${errors.length === 1 ? "" : "s"} before building:</strong>
+      <ul>${errors.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>
+    `;
+  } else {
+    els.validationBanner.classList.add("hidden");
+    els.validationBanner.innerHTML = "";
+  }
+
+  const files = generateProjectFiles(state);
+  const fileNames = Object.keys(files);
+  if (!fileNames.includes(state.activeFile)) {
+    state.activeFile = fileNames[0];
+  }
+
+  els.fileTabs.innerHTML = "";
+  for (const name of fileNames) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = `tab ${name === state.activeFile ? "active" : ""}`;
+    tab.textContent = name;
+    tab.addEventListener("click", () => {
+      state.activeFile = name;
+      renderPreview();
+    });
+    els.fileTabs.appendChild(tab);
+  }
+
+  els.codePreview.textContent = files[state.activeFile] || "";
+}
+
+function renderAll() {
+  renderSidebar();
+  renderEditor();
+  renderPreview();
+}
+
+function downloadZip() {
+  const files = generateProjectFiles(state);
+  const zipBytes = buildZip(files);
+  const blob = new Blob([zipBytes], { type: "application/zip" });
+  const slug = (state.projectName || "nixberry-recipe")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-|-$/g, "") || "nixberry-recipe";
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${slug}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(`Downloaded ${slug}.zip`);
+}
+
+// Global controls
+els.projectName.value = state.projectName;
+els.adminKeys.value = state.adminKeysText;
+els.includeCi.checked = state.includeCiWorkflow;
+
+els.projectName.addEventListener("input", () => {
+  state.projectName = els.projectName.value;
+  renderPreview();
+});
+
+els.adminKeys.addEventListener("input", () => {
+  state.adminKeysText = els.adminKeys.value;
+  renderPreview();
+});
+
+els.includeCi.addEventListener("change", () => {
+  state.includeCiWorkflow = els.includeCi.checked;
+  renderPreview();
+});
+
+els.addTargetBtn.addEventListener("click", () => {
+  const next = cloneTarget(STARTER_PRESETS[0].target);
+  next.name = makeUniqueName("vm-node", state.targets);
+  next.mac = randomMac("52:54:00");
+  state.targets.push(next);
+  state.selectedIndex = state.targets.length - 1;
+  renderAll();
+});
+
+els.copyFileBtn.addEventListener("click", async () => {
+  const files = generateProjectFiles(state);
+  try {
+    await navigator.clipboard.writeText(files[state.activeFile] || "");
+    showToast(`Copied ${state.activeFile}`);
+  } catch {
+    showToast("Copy failed — select text manually");
+  }
+});
+
+els.downloadZipBtn.addEventListener("click", downloadZip);
+els.downloadZipTop.addEventListener("click", downloadZip);
+
+els.themeToggle.addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+});
+
+// Load synced metadata version badge when served over HTTP(S)
+fetch("./src/metadata.json")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((meta) => {
+    if (meta && meta.version) {
+      els.versionBadge.textContent = `v${meta.version}`;
+    }
+  })
+  .catch(() => {});
+
+renderAll();

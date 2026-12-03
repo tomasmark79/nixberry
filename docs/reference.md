@@ -389,6 +389,9 @@ nix flake init -t github:tomasmark79/nixberry
 Reusable modules are also exported directly under `nixosModules` (`common`,
 `server-tools`, `emcx`, `hstr`, `router`, `retrogaming`).
 
+A static browser-based recipe generator built on `lib.mkRecipe` lives in
+[web/](../web/README.md).
+
 ## Testing and documentation maintenance
 
 The [test guide](test-plan.md) separates isolated checks, builds, live deployment

@@ -1,0 +1,473 @@
+// Pure NixBerry recipe generator: validates state and emits flake.nix, README.md, .gitignore, and CI workflow.
+import { BACKEND_META, SERVICE_BLOCKS } from "./presets.js";
+
+const NAME_RE = /^[a-z][a-z0-9-]{0,38}[a-z0-9]$|^[a-z]$/;
+const RESERVED_NAMES = new Set([
+  "con", "prn", "aux", "nul",
+  "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+  "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+]);
+const MAC_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/;
+const SERIAL_RE = /^[0-9a-f]{16}$/;
+const IPV4_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
+const IPV4_CIDR_RE = /^(\d{1,3}\.){3}\d{1,3}\/(\d|[12]\d|3[0-2])$/;
+
+export function nixStr(value) {
+  return JSON.stringify(String(value)).replace(/\$\{/g, "\\${");
+}
+
+function parseList(raw) {
+  return String(raw || "")
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function parsePorts(raw) {
+  return parseList(raw)
+    .map((s) => Number.parseInt(s, 10))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 65535);
+}
+
+function parseAdminKeys(raw) {
+  return String(raw || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"));
+}
+
+function needsCustomConfig(target) {
+  const services = target.services || [];
+  const packages = target.packages || [];
+  const extraPorts = parsePorts(target.extraPorts);
+  return services.length > 0 || packages.length > 0 || extraPorts.length > 0;
+}
+
+function customConfigName(target) {
+  return `custom-${target.name}`;
+}
+
+export function validateRecipe(state) {
+  const errors = [];
+  const keys = parseAdminKeys(state.adminKeysText);
+  if (keys.length === 0) {
+    errors.push("Add at least one SSH public key (e.g. ssh-ed25519 ...) so you can log in to your targets.");
+  }
+
+  const targets = state.targets || [];
+  if (targets.length === 0) {
+    errors.push("Add at least one target machine (VM or Raspberry Pi 5).");
+  }
+
+  const seenNames = new Set();
+  const seenMacs = new Set();
+
+  for (const t of targets) {
+    const label = t.name || "(unnamed)";
+    if (!NAME_RE.test(t.name || "") || RESERVED_NAMES.has(t.name)) {
+      errors.push(`Target "${label}": name must be 1–40 lowercase letters, digits or hyphens (starting with a letter, not ending with a hyphen).`);
+    }
+    if (seenNames.has(t.name)) {
+      errors.push(`Duplicate target name "${label}". Each target must have a unique name.`);
+    }
+    seenNames.add(t.name);
+
+    if (!BACKEND_META[t.backend]) {
+      errors.push(`Target "${label}": unsupported backend "${t.backend}".`);
+      continue;
+    }
+
+    if (t.luks) {
+      const port = Number(t.luksPort);
+      if (!Number.isInteger(port) || port < 1 || port > 65535 || port === 22) {
+        errors.push(`Target "${label}": LUKS early-boot SSH port must be 1–65535 and different from port 22.`);
+      }
+    }
+
+    if (t.backend === "rpi") {
+      if ((t.name || "").length > 11) {
+        errors.push(`RPi target "${label}": keep host name ≤ 11 characters so the default "<name>-root" partition label fits ext4's 16-character limit.`);
+      }
+      if (!SERIAL_RE.test((t.hardwareSerial || "").toLowerCase())) {
+        errors.push(`RPi target "${label}": hardwareSerial must be 16 lowercase hex characters (from /proc/device-tree/serial-number).`);
+      }
+      if (!IPV4_RE.test(t.installerAddress || "") || t.installerAddress === "192.168.79.1") {
+        errors.push(`RPi target "${label}": installerAddress must be a valid IPv4 address (and not 192.168.79.1).`);
+      }
+      if (!IPV4_CIDR_RE.test(t.address || "")) {
+        errors.push(`RPi target "${label}": address must be IPv4 with prefix (e.g. 192.168.1.60/24).`);
+      }
+      if (!IPV4_RE.test(t.gateway || "")) {
+        errors.push(`RPi target "${label}": gateway must be a valid IPv4 address.`);
+      }
+      if (parseList(t.dns).length === 0) {
+        errors.push(`RPi target "${label}": provide at least one DNS server IP.`);
+      }
+      if (!MAC_RE.test((t.lanMac || "").toLowerCase())) {
+        errors.push(`RPi target "${label}": lanMac must be a valid MAC address (aa:bb:cc:dd:ee:ff).`);
+      }
+      if (!String(t.diskDevice || "").startsWith("/dev/disk/by-id/")) {
+        errors.push(`RPi target "${label}": diskDevice must start with /dev/disk/by-id/.`);
+      }
+      if (!String(t.diskSerial || "").trim()) {
+        errors.push(`RPi target "${label}": diskSerial is required.`);
+      }
+    } else {
+      const mac = (t.mac || "").toLowerCase();
+      if (!MAC_RE.test(mac)) {
+        errors.push(`VM target "${label}": MAC address must be in aa:bb:cc:dd:ee:ff format.`);
+      } else if (seenMacs.has(mac)) {
+        errors.push(`Duplicate VM MAC address "${mac}". Each VM must have a unique MAC.`);
+      } else {
+        seenMacs.add(mac);
+      }
+      if (t.networkMode === "static") {
+        if (!IPV4_CIDR_RE.test(t.address || "")) {
+          errors.push(`VM target "${label}": static address must be IPv4/prefix (e.g. 192.168.1.50/24).`);
+        }
+        if (!IPV4_RE.test(t.gateway || "")) {
+          errors.push(`VM target "${label}": static gateway must be a valid IPv4 address.`);
+        }
+        if (parseList(t.dns).length === 0) {
+          errors.push(`VM target "${label}": static networking requires at least one DNS server.`);
+        }
+      }
+    }
+  }
+
+  return errors;
+}
+
+function renderCustomConfigModule(target) {
+  const serviceMap = new Map(SERVICE_BLOCKS.map((s) => [s.id, s]));
+  const selectedServices = (target.services || [])
+    .map((id) => serviceMap.get(id))
+    .filter(Boolean);
+
+  const imports = ["nixberryModules.common"];
+  if (target.role === "retrogaming") {
+    imports.push("nixberry.nixosModules.retrogaming");
+  } else if (target.role === "router") {
+    imports.push("nixberry.nixosModules.router");
+  } else {
+    imports.push("nixberry.nixosModules.server-tools");
+  }
+
+  const tcpPorts = new Set(parsePorts(target.extraPorts));
+  const udpPorts = new Set();
+  const serviceLines = [];
+  for (const svc of selectedServices) {
+    for (const p of svc.ports || []) tcpPorts.add(p);
+    for (const p of svc.udpPorts || []) udpPorts.add(p);
+    for (const line of svc.nix) serviceLines.push(line);
+  }
+
+  const pkgs = [...new Set(target.packages || [])];
+  const needsPkgsArg = pkgs.length > 0;
+  const args = needsPkgsArg ? "{ nixberryModules, pkgs, ... }:" : "{ nixberryModules, ... }:";
+
+  const lines = [];
+  lines.push(`        ${customConfigName(target)} =`);
+  lines.push(`          ${args}`);
+  lines.push(`          {`);
+  lines.push(`            imports = [`);
+  for (const imp of imports) {
+    lines.push(`              ${imp}`);
+  }
+  lines.push(`            ];`);
+  for (const sl of serviceLines) {
+    lines.push(`            ${sl}`);
+  }
+  if (tcpPorts.size > 0) {
+    const sorted = [...tcpPorts].sort((a, b) => a - b);
+    lines.push(`            networking.firewall.allowedTCPPorts = [ ${sorted.join(" ")} ];`);
+  }
+  if (udpPorts.size > 0) {
+    const sorted = [...udpPorts].sort((a, b) => a - b);
+    lines.push(`            networking.firewall.allowedUDPPorts = [ ${sorted.join(" ")} ];`);
+  }
+  if (pkgs.length > 0) {
+    lines.push(`            environment.systemPackages = with pkgs; [`);
+    for (const p of pkgs) {
+      lines.push(`              ${p}`);
+    }
+    lines.push(`            ];`);
+  }
+  lines.push(`          };`);
+  return lines.join("\n");
+}
+
+function renderVmTarget(target) {
+  const configName = needsCustomConfig(target) ? customConfigName(target) : (target.role || "default");
+  const method = target.luks ? "image" : (target.deploymentMethod || "image");
+  const lines = [];
+  lines.push(`        ${target.name} = {`);
+  lines.push(`          backend = ${nixStr(target.backend)};`);
+  lines.push(`          configuration = ${nixStr(configName)};`);
+  lines.push(`          rootFilesystem = ${nixStr(target.rootFilesystem || "ext4")};`);
+  lines.push(`          deploymentMethod = ${nixStr(method)};`);
+  if (target.luks) {
+    lines.push(`          security = {`);
+    lines.push(`            mode = "luks";`);
+    lines.push(`            port = ${Number(target.luksPort) || 2222};`);
+    lines.push(`          };`);
+  }
+  if (target.networkMode === "static") {
+    const dns = parseList(target.dns).map(nixStr).join(" ");
+    lines.push(`          network = {`);
+    lines.push(`            mode = "static";`);
+    lines.push(`            address = ${nixStr(target.address)};`);
+    lines.push(`            gateway = ${nixStr(target.gateway)};`);
+    lines.push(`            dns = [ ${dns} ];`);
+    lines.push(`          };`);
+  }
+  lines.push(`          spec = {`);
+  lines.push(`            name = ${nixStr(target.name)};`);
+  lines.push(`            memoryMiB = ${Number(target.memoryMiB) || 2048};`);
+  lines.push(`            vcpus = ${Number(target.vcpus) || 2};`);
+  lines.push(`            diskGiB = ${Number(target.diskGiB) || 32};`);
+  lines.push(`            mac = ${nixStr((target.mac || "").toLowerCase())};`);
+  lines.push(`          };`);
+  lines.push(`        };`);
+  return lines.join("\n");
+}
+
+function renderRpiTarget(target) {
+  const configName = needsCustomConfig(target) ? customConfigName(target) : (target.role || "default");
+  const dns = parseList(target.dns).map(nixStr).join(" ");
+  const lines = [];
+  lines.push(`        ${target.name} = {`);
+  lines.push(`          hostName = ${nixStr(target.name)};`);
+  lines.push(`          configuration = ${nixStr(configName)};`);
+  lines.push(`          rootFilesystem = ${nixStr(target.rootFilesystem || "ext4")};`);
+  lines.push(`          hardwareSerial = ${nixStr((target.hardwareSerial || "").toLowerCase())};`);
+  lines.push(`          installerAddress = ${nixStr(target.installerAddress)};`);
+  lines.push(`          address = ${nixStr(target.address)};`);
+  lines.push(`          gateway = ${nixStr(target.gateway)};`);
+  lines.push(`          dns = [ ${dns} ];`);
+  lines.push(`          lanMac = ${nixStr((target.lanMac || "").toLowerCase())};`);
+  lines.push(`          diskDevice = ${nixStr(target.diskDevice)};`);
+  lines.push(`          diskSerial = ${nixStr(target.diskSerial)};`);
+  lines.push(`          rootGiB = ${Number(target.rootGiB) || 64};`);
+  if (target.luks) {
+    lines.push(`          security = {`);
+    lines.push(`            mode = "luks";`);
+    lines.push(`            port = ${Number(target.luksPort) || 2222};`);
+    lines.push(`          };`);
+  }
+  lines.push(`        };`);
+  return lines.join("\n");
+}
+
+export function generateFlakeNix(state) {
+  const description = (state.projectName || "My NixBerry recipe").trim();
+  const nixberryUrl = (state.nixberryUrl || "github:tomasmark79/nixberry").trim();
+  const keys = parseAdminKeys(state.adminKeysText);
+  const targets = state.targets || [];
+  const vmTargets = targets.filter((t) => t.backend !== "rpi");
+  const rpiTargets = targets.filter((t) => t.backend === "rpi");
+  const customTargets = targets.filter(needsCustomConfig);
+
+  const lines = [];
+  lines.push(`{`);
+  lines.push(`  description = ${nixStr(description)};`);
+  lines.push(``);
+  lines.push(`  inputs = {`);
+  lines.push(`    nixberry.url = ${nixStr(nixberryUrl)};`);
+  lines.push(`  };`);
+  lines.push(``);
+  lines.push(`  outputs =`);
+  lines.push(`    { nixberry, ... }:`);
+  lines.push(`    nixberry.lib.mkRecipe {`);
+  lines.push(`      adminKeys = [`);
+  for (const k of keys) {
+    lines.push(`        ${nixStr(k)}`);
+  }
+  lines.push(`      ];`);
+  lines.push(``);
+  lines.push(`      hosts = { };`);
+  lines.push(``);
+
+  if (customTargets.length > 0) {
+    lines.push(`      configurations = {`);
+    for (const t of customTargets) {
+      lines.push(renderCustomConfigModule(t));
+    }
+    lines.push(`      };`);
+  } else {
+    lines.push(`      configurations = { };`);
+  }
+  lines.push(``);
+
+  if (vmTargets.length > 0) {
+    lines.push(`      vmTargets = {`);
+    for (const t of vmTargets) {
+      lines.push(renderVmTarget(t));
+    }
+    lines.push(`      };`);
+  } else {
+    lines.push(`      vmTargets = { };`);
+  }
+  lines.push(``);
+
+  if (rpiTargets.length > 0) {
+    lines.push(`      rpiTargets = {`);
+    for (const t of rpiTargets) {
+      lines.push(renderRpiTarget(t));
+    }
+    lines.push(`      };`);
+  } else {
+    lines.push(`      rpiTargets = { };`);
+  }
+
+  lines.push(`    };`);
+  lines.push(`}`);
+  return lines.join("\n") + "\n";
+}
+
+export function generateGitHubWorkflow(state) {
+  const targets = state.targets || [];
+  const vmPlain = targets.filter((t) => t.backend !== "rpi" && !t.luks);
+  const vmLuks = targets.filter((t) => t.backend !== "rpi" && t.luks);
+  const rpiTargets = targets.filter((t) => t.backend === "rpi");
+
+  const lines = [];
+  lines.push(`name: Build NixBerry Images`);
+  lines.push(``);
+  lines.push(`on:`);
+  lines.push(`  workflow_dispatch:`);
+  lines.push(`  push:`);
+  lines.push(`    branches: [ main ]`);
+  lines.push(``);
+  lines.push(`jobs:`);
+
+  if (vmPlain.length > 0 || (vmLuks.length === 0 && rpiTargets.length === 0)) {
+    lines.push(`  build-vm-images:`);
+    lines.push(`    runs-on: ubuntu-latest`);
+    lines.push(`    steps:`);
+    lines.push(`      - uses: actions/checkout@v4`);
+    lines.push(`      - uses: DeterminateSystems/nix-installer-action@main`);
+    lines.push(`      - uses: DeterminateSystems/magic-nix-cache-action@main`);
+    for (const t of vmPlain) {
+      const attr = t.deploymentMethod === "iso"
+        ? `nixberryInstallers.${t.name}`
+        : `nixberryImages.${t.name}`;
+      lines.push(`      - name: Build ${t.name} (${t.backend})`);
+      lines.push(`        run: nix build --no-write-lock-file --out-link out-${t.name} .#${attr}`);
+      lines.push(`      - name: Upload ${t.name} artifact`);
+      lines.push(`        uses: actions/upload-artifact@v4`);
+      lines.push(`        with:`);
+      lines.push(`          name: ${t.name}-${t.backend}`);
+      lines.push(`          path: out-${t.name}/`);
+    }
+    if (vmPlain.length === 0) {
+      lines.push(`      - name: Evaluate flake outputs`);
+      lines.push(`        run: nix eval --json .#nixberryDeployment.targets`);
+    }
+  }
+
+  if (vmLuks.length > 0) {
+    lines.push(`  evaluate-encrypted-vms:`);
+    lines.push(`    runs-on: ubuntu-latest`);
+    lines.push(`    steps:`);
+    lines.push(`      - uses: actions/checkout@v4`);
+    lines.push(`      - uses: DeterminateSystems/nix-installer-action@main`);
+    lines.push(`      - uses: DeterminateSystems/magic-nix-cache-action@main`);
+    for (const t of vmLuks) {
+      lines.push(`      - name: Build system closure for encrypted VM ${t.name}`);
+      lines.push(`        # Encrypted disk images are prepared locally with a runtime passphrase (never stored in CI).`);
+      lines.push(`        run: nix build --no-write-lock-file --no-link .#nixberrySystems.${t.name}.config.system.build.toplevel`);
+    }
+  }
+
+  if (rpiTargets.length > 0) {
+    lines.push(`  build-rpi-recovery-sd:`);
+    lines.push(`    runs-on: ubuntu-24.04-arm`);
+    lines.push(`    steps:`);
+    lines.push(`      - uses: actions/checkout@v4`);
+    lines.push(`      - uses: DeterminateSystems/nix-installer-action@main`);
+    lines.push(`      - uses: DeterminateSystems/magic-nix-cache-action@main`);
+    lines.push(`      - name: Build Raspberry Pi 5 recovery SD image`);
+    lines.push(`        run: nix build --no-write-lock-file --out-link out-rpi-sd .#packages.x86_64-linux.nixberry-rpi-installer`);
+    lines.push(`      - name: Upload RPi 5 SD image`);
+    lines.push(`        uses: actions/upload-artifact@v4`);
+    lines.push(`        with:`);
+    lines.push(`          name: nixberry-rpi5-recovery-sd`);
+    lines.push(`          path: out-rpi-sd/`);
+  }
+
+  return lines.join("\n") + "\n";
+}
+
+export function generateReadme(state) {
+  const name = (state.projectName || "My NixBerry Recipe").trim();
+  const targets = state.targets || [];
+  const lines = [];
+  lines.push(`# ${name}`);
+  lines.push(``);
+  lines.push(`Generated with **NixBerry Studio** — powered by [NixBerry](https://github.com/tomasmark79/nixberry) (\`nixberry.lib.mkRecipe\`).`);
+  lines.push(``);
+  lines.push(`## Declared targets`);
+  lines.push(``);
+  lines.push(`| Target | Platform | Role | Filesystem | Encryption |`);
+  lines.push(`| --- | --- | --- | --- | --- |`);
+  for (const t of targets) {
+    const meta = BACKEND_META[t.backend];
+    const role = needsCustomConfig(t) ? `${t.role} + custom` : t.role;
+    const enc = t.luks ? `LUKS (unlock port ${t.luksPort || 2222})` : "none";
+    lines.push(`| \`${t.name}\` | ${meta ? meta.label : t.backend} | \`${role}\` | \`${t.rootFilesystem || "ext4"}\` | ${enc} |`);
+  }
+  lines.push(``);
+  lines.push(`## Local usage (requires Nix with flakes enabled)`);
+  lines.push(``);
+  lines.push("```sh");
+  lines.push(`# Inspect your declared inventory`);
+  lines.push(`nix run .#nixberry -- list`);
+  lines.push(``);
+  for (const t of targets) {
+    if (t.backend === "rpi") {
+      lines.push(`# Build system & recovery SD media for ${t.name}`);
+      lines.push(`nix build .#nixberrySystems.${t.name}.config.system.build.toplevel`);
+      lines.push(`nix build .#nixberryImages.${t.name}`);
+    } else if (t.luks) {
+      lines.push(`# Prepare encrypted disk image for ${t.name} (prompts for LUKS passphrase locally)`);
+      lines.push(`NIXBERRY_RECIPE="$PWD" nix run .#nixberry -- prepare-image ${t.name} --output ./out-${t.name}`);
+    } else if (t.deploymentMethod === "iso") {
+      lines.push(`# Build installer ISO for ${t.name}`);
+      lines.push(`nix build .#nixberryInstallers.${t.name}`);
+    } else {
+      lines.push(`# Build disk image for ${t.name}`);
+      lines.push(`nix build .#nixberryImages.${t.name}`);
+    }
+  }
+  lines.push(``);
+  lines.push(`# Optional: open the local management web UI`);
+  lines.push(`nix run .#nixberry-ui`);
+  lines.push("```");
+  if (state.includeCiWorkflow) {
+    lines.push(``);
+    lines.push(`## Build images without installing Nix (GitHub Actions)`);
+    lines.push(``);
+    lines.push(`1. Create a new private repository on GitHub and push these files to \`main\`.`);
+    lines.push(`2. Open the **Actions** tab and run **Build NixBerry Images** (or wait for the automatic push run).`);
+    lines.push(`3. Download the built disk image / ISO from the workflow's **Artifacts** section.`);
+  }
+  lines.push(``);
+  return lines.join("\n");
+}
+
+export function generateGitignore() {
+  return `result\nresult-*\nout-*\nhosts.local.nix\nadmin.pub\n`;
+}
+
+export function generateProjectFiles(state) {
+  const files = {
+    "flake.nix": generateFlakeNix(state),
+    "README.md": generateReadme(state),
+    ".gitignore": generateGitignore(),
+  };
+  if (state.includeCiWorkflow) {
+    files[".github/workflows/build.yml"] = generateGitHubWorkflow(state);
+  }
+  return files;
+}

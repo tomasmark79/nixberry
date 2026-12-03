@@ -1,0 +1,38 @@
+{
+  "backends": [
+    "rpi",
+    "libvirt",
+    "hyperv",
+    "proxmox",
+    "virtualbox",
+    "vmware"
+  ],
+  "configurations": [
+    "default",
+    "lab-network",
+    "lab-reverse",
+    "lab-security",
+    "retrogaming",
+    "router"
+  ],
+  "deploymentMethods": [
+    "image",
+    "iso"
+  ],
+  "filesystems": [
+    "ext4",
+    "btrfs"
+  ],
+  "securityModes": [
+    "none",
+    "luks"
+  ],
+  "version": "0.3.0",
+  "vmBackends": [
+    "libvirt",
+    "hyperv",
+    "proxmox",
+    "virtualbox",
+    "vmware"
+  ]
+}
