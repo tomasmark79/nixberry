@@ -6,6 +6,44 @@
 Without a command it runs `list`. A target is a declaration name, not an IP.
 A command after `--` is only accepted by `ssh`.
 
+## Management computer
+
+Use an **x86_64 Linux** management computer with Bash, Git and an SSH client.
+Debian with Nix works independently of NixOS and Nixon. If you need Nix,
+follow the [Linux installation instructions](https://nixos.org/download/),
+open a new terminal and run `nix --version`.
+
+Enable `nix-command` and `flakes` if your installation has not enabled them
+already. Add this line to your user [Nix configuration](https://nix.dev/manual/nix/stable/command-ref/conf-file.html)
+(usually `~/.config/nix/nix.conf`; create the directory and file if needed):
+
+```ini
+extra-experimental-features = nix-command flakes
+```
+
+Managing remote machines does not require a local hypervisor. Local VM
+deployment additionally needs the selected hypervisor, existing resources and
+permissions described in the [VM guide](vm.md#hosts). ARM builds that are
+not available from a binary cache need an ARM builder or emulation; direct RPi
+SSD preparation on x86 requires local ARM binfmt emulation and disk access,
+as described in the [RPi guide](rpi-recovery.md).
+
+To try the CLI on a fresh checkout, create and inspect a local declaration:
+
+```sh
+nixberry new-libvirt-vm vm-demo-offline --offline
+nixberry show vm-demo-offline
+```
+
+This example needs no hypervisor or SSH key. For deployment, place the
+administrator’s public SSH key in `admin.pub` in the recipe root. Keep the
+private key on the management computer. To enable Bash completion in the
+current shell, run `source ./completion.bash` from the checkout. The launcher
+and completion use their project directory by default. Export `NIXBERRY_RECIPE`
+to select a different recipe for both.
+
+## Encryption and filesystems
+
 Encrypted VM declarations use `new-*-vm NAME --security luks`. The optional
 `--security confidential` records a requirement that currently fails closed;
 attested launch and key delivery are unavailable. Existing declarations are
@@ -49,6 +87,41 @@ Without a target, `status`, `doctor` and `cleanup` cover the whole inventory.
 `list`, `show` and read-only probes do not need system or media builds.
 `verify` evaluates the expected system. The tools themselves may be built
 on first use.
+
+## Web UI
+
+NixBerry includes a local, on-demand web interface alongside the CLI:
+
+```sh
+nixberry ui
+```
+
+It binds only to `127.0.0.1` on a free TCP port (or `--port PORT`) with a
+per-session token in the URL (or a persistent `0600` token file via
+`--token-file PATH` / `NIXBERRY_UI_TOKEN_FILE` for a fixed service URL), opens
+in the browser unless `--no-open` is passed and exits cleanly without running a
+background daemon.
+
+<p align="center">
+  <img src="../assets/ScreenShot Tool -20261202083241.png" alt="" width="40%">
+  <img src="../assets/ScreenShot Tool -20261202083140.png" alt="" width="40%">
+  <img src="../assets/ScreenShot Tool -20261202082146.png" alt="" width="40%">
+  <img src="../assets/ScreenShot Tool -20261202083311.png" alt="" width="40%">
+</p>
+
+- **Fleet and topology views**: browse declared hypervisors, Raspberry Pi 5
+  boards and offline/direct-SSH targets, inspect live status and network
+  interfaces, or jump to targets and actions with `Ctrl+K`.
+- **Read-only inspection**: run `status`, `show`, `probe`, `doctor`, `verify`,
+  `cleanup`, `diff`, `diffg`, `backups`, `snapshots` and `backup-check` without
+  modifying targets.
+- **Plan → Apply workflows and VM wizard**: review plans before applying
+  `update`, `reproduce`, `backup`, `snapshot`, `export` or `reset` (with
+  explicit target confirmation for resets), and scaffold new VM declarations
+  with `+ New VM`.
+- **Integrated PTY terminal**: run interactive `ssh`, `unlock`, `prepare-image`,
+  `reproduce` and `install` sessions directly in the browser, with `EN`/`CS`
+  language switching.
 
 ## Snapshots and backups
 
@@ -211,3 +284,15 @@ Restic `backup-check` returns `0` only for `status = ok`; unhealthy findings and
 errors return `1`. Provider checks retain their alarm and notification exit behavior.
 Interpret nonzero codes together with the diagnostic and known operation state:
 they do not imply previous writes were rolled back.
+
+## Troubleshooting
+
+| Situation                         | Next step                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| Server does not respond           | `doctor TARGET`; inspect the physical or hypervisor console.                  |
+| Activation reported an error | Check the reported generation and service states. Run the suggested journal and verification commands. If the new generation is active, verify it before staging its Restic recovery recipe. |
+| SSH host key changed              | Independently verify the fingerprint; old keys are not removed automatically. |
+| Need to inspect disk use          | `cleanup TARGET` previews findings without deleting.                          |
+| Need to remove a managed VM       | Follow [protected reset](vm.md#reset).                                   |
+
+Disconnect a stuck interactive SSH session with **Enter, `~`, `.`**.

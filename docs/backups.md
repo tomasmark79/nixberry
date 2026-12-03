@@ -1,6 +1,6 @@
 # Encrypted backups and recovery
 
-[Main guide](../README.md#backups) · [CLI](cli.md) · [Testing](test-plan.md)
+[Main guide](../README.md) · [CLI](cli.md) · [Testing](test-plan.md)
 
 Use shared Restic tools unless the selected configuration supplies a separate
 [controller provider](#controller-providers). Restic stores encrypted application
