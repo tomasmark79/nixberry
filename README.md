@@ -20,6 +20,7 @@ and services.
 - **No agent on hosts**: hypervisors and managed targets need no NixBerry installation—only SSH and native hypervisor tools.
 - **Encryption and backups**: optional LUKS root encryption with remote initrd SSH unlock, Btrfs snapshots and encrypted backups (`restic`, `age`).
 - **On-demand local web UI**: run `nixberry ui` for fleet views, diffs and VM setup without a background daemon.
+- **Browser recipe generator**: build external `nixberry.lib.mkRecipe` flakes online with [NixBerry Studio](https://tomasmark79.github.io/nixberry/).
 
 ## Built on
 
