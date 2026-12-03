@@ -835,8 +835,12 @@ textarea:focus {
   font-size: 16px;
 }
 
-.modal-box a {
+.modal-box a:not(.btn) {
   color: var(--accent-text);
+}
+
+.modal-box a.btn-primary {
+  color: #fff;
 }
 
 .modal-actions {
