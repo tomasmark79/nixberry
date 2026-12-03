@@ -12,11 +12,8 @@
   },
   "configurations": [
     "default",
-    "lab-network",
-    "lab-reverse",
-    "lab-security",
-    "retrogaming",
-    "router"
+    "router",
+    "retrogaming"
   ],
   "deploymentMethods": [
     "image",
