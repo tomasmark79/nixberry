@@ -1,5 +1,5 @@
 // Pure NixBerry recipe generator: validates state and emits flake.nix, README.md, .gitignore, and CI workflow.
-import { BACKEND_META, SERVICE_BLOCKS } from "./presets.js";
+import { BACKEND_META } from "./presets.js";
 
 const NAME_RE = /^[a-z][a-z0-9-]{0,38}[a-z0-9]$|^[a-z]$/;
 const RESERVED_NAMES = new Set([
@@ -37,10 +37,9 @@ function parseAdminKeys(raw) {
 }
 
 function needsCustomConfig(target) {
-  const services = target.services || [];
   const packages = target.packages || [];
   const extraPorts = parsePorts(target.extraPorts);
-  return services.length > 0 || packages.length > 0 || extraPorts.length > 0;
+  return packages.length > 0 || extraPorts.length > 0;
 }
 
 function customConfigName(target) {
@@ -139,11 +138,6 @@ export function validateRecipe(state) {
 }
 
 function renderCustomConfigModule(target) {
-  const serviceMap = new Map(SERVICE_BLOCKS.map((s) => [s.id, s]));
-  const selectedServices = (target.services || [])
-    .map((id) => serviceMap.get(id))
-    .filter(Boolean);
-
   const imports = ["nixberryModules.common"];
   if (target.role === "retrogaming") {
     imports.push("nixberry.nixosModules.retrogaming");
@@ -154,14 +148,6 @@ function renderCustomConfigModule(target) {
   }
 
   const tcpPorts = new Set(parsePorts(target.extraPorts));
-  const udpPorts = new Set();
-  const serviceLines = [];
-  for (const svc of selectedServices) {
-    for (const p of svc.ports || []) tcpPorts.add(p);
-    for (const p of svc.udpPorts || []) udpPorts.add(p);
-    for (const line of svc.nix) serviceLines.push(line);
-  }
-
   const pkgs = [...new Set(target.packages || [])];
   const needsPkgsArg = pkgs.length > 0;
   const args = needsPkgsArg ? "{ nixberryModules, pkgs, ... }:" : "{ nixberryModules, ... }:";
@@ -175,16 +161,9 @@ function renderCustomConfigModule(target) {
     lines.push(`              ${imp}`);
   }
   lines.push(`            ];`);
-  for (const sl of serviceLines) {
-    lines.push(`            ${sl}`);
-  }
   if (tcpPorts.size > 0) {
     const sorted = [...tcpPorts].sort((a, b) => a - b);
     lines.push(`            networking.firewall.allowedTCPPorts = [ ${sorted.join(" ")} ];`);
-  }
-  if (udpPorts.size > 0) {
-    const sorted = [...udpPorts].sort((a, b) => a - b);
-    lines.push(`            networking.firewall.allowedUDPPorts = [ ${sorted.join(" ")} ];`);
   }
   if (pkgs.length > 0) {
     lines.push(`            environment.systemPackages = with pkgs; [`);

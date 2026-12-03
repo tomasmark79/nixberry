@@ -1,7 +1,6 @@
 import {
   BACKEND_META,
   PACKAGE_BLOCKS,
-  SERVICE_BLOCKS,
   createDefaultTarget,
 } from "./presets.js";
 import {
@@ -181,7 +180,6 @@ function renderEditor() {
 
   const isRpi = t.backend === "rpi";
   const targetArch = isRpi ? "aarch64-linux" : "x86_64-linux";
-  const selectedServices = new Set(t.services || []);
   const selectedPackages = new Set(t.packages || []);
   const builtinPkgIds = new Set(PACKAGE_BLOCKS.map((p) => p.id));
   const extraSelectedPackages = (t.packages || []).filter((id) => !builtinPkgIds.has(id));
@@ -241,17 +239,10 @@ function renderEditor() {
 
     <div class="card">
       <div class="card-head">
-        <span class="card-title">3. Services &amp; Packages (Optional)</span>
+        <span class="card-title">3. Extra Packages &amp; Ports (Optional)</span>
       </div>
-      <p class="hint" style="margin-bottom: 10px;">Selecting services or packages automatically generates a custom NixOS module in your flake.</p>
-      <div class="chip-wrap" id="service-package-chips" style="margin-bottom: 10px;">
-        ${SERVICE_BLOCKS.map(
-          (s) => `
-          <button type="button" class="chip ${selectedServices.has(s.id) ? "selected" : ""}" data-service="${s.id}">
-            ${escapeHtml(s.label)}
-          </button>
-        `
-        ).join("")}
+      <p class="hint" style="margin-bottom: 10px;">Adding extra packages or firewall ports generates a custom NixOS module in your flake.</p>
+      <div class="chip-wrap" id="package-chips" style="margin-bottom: 10px;">
         ${PACKAGE_BLOCKS.map(
           (p) => `
           <button type="button" class="chip mono ${selectedPackages.has(p.id) ? "selected" : ""}" data-pkg="${p.id}">
@@ -509,19 +500,6 @@ function renderEditor() {
   els.editorContent.querySelectorAll("[data-role]").forEach((btn) => {
     btn.addEventListener("click", () => {
       t.role = btn.dataset.role;
-      renderAll();
-    });
-  });
-
-  els.editorContent.querySelectorAll("[data-service]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.service;
-      t.services = t.services || [];
-      if (t.services.includes(id)) {
-        t.services = t.services.filter((s) => s !== id);
-      } else {
-        t.services.push(id);
-      }
       renderAll();
     });
   });

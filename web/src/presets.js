@@ -51,45 +51,6 @@ export const BACKEND_META = {
   },
 };
 
-export const SERVICE_BLOCKS = [
-  {
-    id: "nginx",
-    label: "Nginx",
-    category: "Web",
-    ports: [80, 443],
-    nix: [
-      "services.nginx.enable = true;",
-    ],
-  },
-  {
-    id: "docker",
-    label: "Docker",
-    category: "Containers",
-    ports: [],
-    nix: [
-      "virtualisation.docker.enable = true;",
-    ],
-  },
-  {
-    id: "tailscale",
-    label: "Tailscale VPN",
-    category: "Networking",
-    ports: [],
-    nix: [
-      "services.tailscale.enable = true;",
-    ],
-  },
-  {
-    id: "postgresql",
-    label: "PostgreSQL",
-    category: "Data",
-    ports: [],
-    nix: [
-      "services.postgresql.enable = true;",
-    ],
-  },
-];
-
 export const PACKAGE_BLOCKS = [
   { id: "curl", label: "curl", group: "Core" },
   { id: "wget", label: "wget", group: "Core" },
@@ -115,7 +76,6 @@ export function createDefaultTarget(overrides = {}) {
     address: "192.168.1.50/24",
     gateway: "192.168.1.1",
     dns: "1.1.1.1, 9.9.9.9",
-    services: [],
     packages: [],
     extraPorts: "",
     ...overrides,
