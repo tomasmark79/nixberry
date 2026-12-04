@@ -54,7 +54,13 @@ class CompletionTests(unittest.TestCase):
         (self.root / 'management/rpi').mkdir(parents=True)
         for name in ('security.nix', 'normalize-target.nix', 'network.nix'):
             shutil.copyfile(self.recipe / 'management/rpi' / name, self.root / 'management/rpi' / name)
-        for name in ('default.nix', 'root-filesystem.nix', 'security.nix', 'vm-network.nix', 'configurations.nix', 'operations.nix', 'backup-policy.nix', 'completion-targets.nix', 'completion-snapshots.nix', 'shell-path.sh', 'messages.sh'):
+        for name in (
+            'default.nix', 'mk-registry.nix', 'root-filesystem.nix',
+            'security.nix', 'vm-network.nix', 'configurations.nix',
+            'load-configurations.nix', 'operations.nix', 'backup-policy.nix',
+            'completion-targets.nix', 'completion-snapshots.nix',
+            'shell-path.sh', 'messages.sh',
+        ):
             shutil.copyfile(Path(__file__).with_name(name), self.root / 'management/deployment' / name)
         (self.root / 'configurations').mkdir()
         (self.root / 'flake.nix').write_text('{}')
