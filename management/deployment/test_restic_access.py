@@ -163,6 +163,24 @@ class AccessTests(unittest.TestCase):
                 self.assertEqual(cache_file.stat().st_size, 100000)
         self.assertEqual(list((self.root / 'runtime').iterdir()), [])
 
+    def test_bounded_stdout_rejects_stdin_input_and_kills_child_on_interrupt(self):
+        import sys
+        reader = restic_backup.Restic(self.value, owner_uid=os.geteuid(), repository_id=self.value['repositoryId'], read_only=True)
+        with self.assertRaises(ValueError):
+            reader.run(['dump'], input='data', max_output=1024)
+        pid_file = self.root / 'child.pid'
+        script = (f'import os, sys, time; from pathlib import Path; '
+                  f'Path({str(pid_file)!r}).write_text(str(os.getpid())); '
+                  f'sys.stdout.write("ready\\n"); sys.stdout.flush(); time.sleep(60)')
+        with patch.object(reader, 'command', return_value=[sys.executable, '-c', script]), \
+                patch('restic_backup.require_tmpfs'), \
+                patch('restic_backup.os.read', side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                reader.run(['dump'], max_output=1024)
+        if pid_file.exists():
+            with self.assertRaises(ProcessLookupError):
+                os.kill(int(pid_file.read_text()), 0)
+
     def test_receipt_and_sealed_recipe_identity_are_checked_before_output_is_reserved(self):
         recipe = self.root / 'recipe'
         recipe.mkdir()

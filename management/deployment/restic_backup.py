@@ -1,7 +1,6 @@
 """Back up configuration-owned application data directly into an encrypted Restic repository."""
 import backup_identity
 import hashlib
-import contextlib
 from datetime import datetime
 import json
 import os
@@ -247,6 +246,12 @@ class Restic:
             forward_stderr(b''.join(stderr_chunks))
             raise
         finally:
+            if process.poll() is None:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
             if process.stdout and not process.stdout.closed:
                 process.stdout.close()
             if process.stderr and not process.stderr.closed:
@@ -265,7 +270,9 @@ class Restic:
         environment.update(TMPDIR=self.settings['runtimeDirectory'], LC_ALL='C')
         if max_output is None and self.read_only and not discard:
             max_output = 16 * 1024 * 1024
-        if max_output is not None and input is None:
+        if max_output is not None:
+            if input is not None:
+                raise ValueError(_("Bounded Restic stdout does not support standard input."))
             # Bound stdout directly without RLIMIT_FSIZE so Restic can cache packs larger than max_output.
             return self._run_bounded(self.command() + arguments, binary=binary,
                                      environment=environment, max_output=max_output)

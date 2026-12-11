@@ -4242,3 +4242,6 @@ msgstr "Terminálová relace neběží."
 
 msgid "Unsupported terminal mode."
 msgstr "Nepodporovaný režim terminálu."
+
+msgid "Bounded Restic stdout does not support standard input."
+msgstr "Omezený standardní výstup Restic nepodporuje standardní vstup."
