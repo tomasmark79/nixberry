@@ -48,7 +48,7 @@ msgstr ""
 msgid "--address applies to RPi plan/reproduce or unlock; --erase-existing only applies to RPi plan/reproduce."
 msgstr ""
 
-#: deployment/restic_backup.py:663
+#: deployment/restic_backup.py:722
 msgid "--apply only applies to Restic backup capture, staging, retention or repository initialization."
 msgstr ""
 
@@ -64,7 +64,7 @@ msgstr ""
 msgid "--configuration only applies to new-*-vm; edit configuration in the declaration of an existing target."
 msgstr ""
 
-#: deployment/restic_backup.py:667
+#: deployment/restic_backup.py:726
 msgid "--dry-run only applies to Restic backup capture, staging, maintenance or repository initialization."
 msgstr ""
 
@@ -116,7 +116,7 @@ msgstr ""
 msgid "--port, --no-open, --recipe and --token-file only apply to ui."
 msgstr ""
 
-#: deployment/restic_backup.py:671
+#: deployment/restic_backup.py:730
 msgid "--receive-sha256 only applies to recovery archive staging."
 msgstr ""
 
@@ -124,7 +124,7 @@ msgstr ""
 msgid "--security only applies to new-*-vm; edit security in existing declarations."
 msgstr ""
 
-#: deployment/restic_backup.py:665
+#: deployment/restic_backup.py:724
 msgid "--snapshot only applies to Restic backup verification."
 msgstr ""
 
@@ -140,11 +140,11 @@ msgstr ""
 msgid "--ssh applies to server management and cannot be combined with --host or new-*."
 msgstr ""
 
-#: deployment/restic_backup.py:659
+#: deployment/restic_backup.py:718
 msgid "--statistics only applies to Restic backup freshness checks."
 msgstr ""
 
-#: deployment/restic_backup.py:669
+#: deployment/restic_backup.py:728
 msgid "--system only applies to recovery archive staging or Restic retention."
 msgstr ""
 
@@ -424,7 +424,7 @@ msgstr ""
 msgid "Applied restoration requires the managed nixberry-restore system service."
 msgstr ""
 
-#: deployment/restic_backup.py:655
+#: deployment/restic_backup.py:714
 msgid "Apply Restic application backup"
 msgstr ""
 
@@ -462,7 +462,7 @@ msgstr ""
 msgid "Available memory: {available:.1f} %"
 msgstr ""
 
-#: deployment/restic_backup.py:643
+#: deployment/restic_backup.py:702
 msgid "Back up configuration-owned application data directly into an encrypted Restic repository."
 msgstr ""
 
@@ -528,7 +528,7 @@ msgstr ""
 msgid "Backup source name for restoration into a distinct target; Restic access also supports preserved sources"
 msgstr ""
 
-#: deployment/restic_backup.py:62
+#: deployment/restic_backup.py:63
 msgid "Backup storage, runtime files and credentials must stay outside application data paths."
 msgstr ""
 
@@ -815,11 +815,11 @@ msgstr ""
 msgid "Configuration directory or VM generation does not match."
 msgstr ""
 
-#: deployment/restic_backup.py:646
+#: deployment/restic_backup.py:705
 msgid "Configuration-owned Restic policy file"
 msgstr ""
 
-#: deployment/restic_backup.py:647
+#: deployment/restic_backup.py:706
 msgid "Configuration-owned backup maintenance policy file"
 msgstr ""
 
@@ -852,7 +852,7 @@ msgstr ""
 msgid "Conflicting file and directory paths in recovery recipe archive."
 msgstr ""
 
-#: deployment/restic_backup.py:441 deployment/restic_backup.py:568
+#: deployment/restic_backup.py:500 deployment/restic_backup.py:627
 msgid "Conflicting logical application paths in the captured backup."
 msgstr ""
 
@@ -1293,7 +1293,7 @@ msgstr ""
 msgid "Expected exactly one ESP and one Linux partition."
 msgstr ""
 
-#: deployment/restic_backup.py:649
+#: deployment/restic_backup.py:708
 msgid "Expected running NixOS generation for recovery staging or retention"
 msgstr ""
 
@@ -1331,7 +1331,7 @@ msgstr ""
 msgid "Failed to load token file {path}: {error}"
 msgstr ""
 
-#: deployment/restic_backup.py:648 deployment/restore_target.py:164
+#: deployment/restic_backup.py:707 deployment/restore_target.py:164
 msgid "Full Restic completion snapshot ID"
 msgstr ""
 
@@ -1464,7 +1464,7 @@ msgstr ""
 msgid "Include SSD erasure during RPi recovery"
 msgstr ""
 
-#: deployment/restic_backup.py:653
+#: deployment/restic_backup.py:712
 msgid "Include completed restore-point count and latest logical backup size"
 msgstr ""
 
@@ -1493,7 +1493,7 @@ msgstr ""
 msgid "Incomplete extraction of {name}: {value2} bytes instead of {value3}."
 msgstr ""
 
-#: deployment/restic_backup.py:174
+#: deployment/restic_backup.py:175
 msgid "Independent backup access permits only repository identity, inventory and payload reads."
 msgstr ""
 
@@ -1509,7 +1509,7 @@ msgstr ""
 msgid "Independent backup-check with backupAccess requires maxAgeSeconds."
 msgstr ""
 
-#: deployment/restic_backup.py:656
+#: deployment/restic_backup.py:715
 msgid "Inspect backup readiness without stopping writers"
 msgstr ""
 
@@ -1632,7 +1632,7 @@ msgstr ""
 msgid "Interrupted capture needs writer recovery before Restic retention."
 msgstr ""
 
-#: deployment/restic_backup.py:337 deployment/restic_backup.py:489 deployment/snapshots.py:412 deployment/snapshots.py:438 deployment/snapshots.py:448 deployment/snapshots.py:563
+#: deployment/restic_backup.py:396 deployment/restic_backup.py:548 deployment/snapshots.py:412 deployment/snapshots.py:438 deployment/snapshots.py:448 deployment/snapshots.py:563
 msgid "Interrupted capture needs writer recovery before another snapshot."
 msgstr ""
 
@@ -1670,7 +1670,7 @@ msgstr ""
 msgid "Invalid Restic backup access context or source identity."
 msgstr ""
 
-#: deployment/restic_backup.py:519 deployment/restic_backup.py:524 deployment/restic_backup.py:528 deployment/restic_backup.py:530
+#: deployment/restic_backup.py:578 deployment/restic_backup.py:583 deployment/restic_backup.py:587 deployment/restic_backup.py:589
 msgid "Invalid Restic backup inventory."
 msgstr ""
 
@@ -1678,7 +1678,7 @@ msgstr ""
 msgid "Invalid Restic backup maintenance policy."
 msgstr ""
 
-#: deployment/restic_backup.py:47 deployment/restic_backup.py:69
+#: deployment/restic_backup.py:48 deployment/restic_backup.py:70
 msgid "Invalid Restic backup policy."
 msgstr ""
 
@@ -1686,7 +1686,7 @@ msgstr ""
 msgid "Invalid Restic backup statistics."
 msgstr ""
 
-#: deployment/restic_backup.py:606
+#: deployment/restic_backup.py:665
 msgid "Invalid Restic completion receipt."
 msgstr ""
 
@@ -1962,7 +1962,7 @@ msgstr ""
 msgid "Local Raspberry Pi SSD installation:\n  plan/reproduce TARGET --local-disk /dev/disk/by-id/ID prepares an attached SSD on Linux.\n  Unencrypted targets only; requires sudo and ARM binfmt emulation on x86.\n  --apply authorizes writes; --erase-existing additionally authorizes erasing existing data.\n  No RPi connection is made. Verify physical boot and restore application state separately."
 msgstr ""
 
-#: deployment/restic_backup.py:78
+#: deployment/restic_backup.py:79
 msgid "Local Restic repositories do not accept SFTP settings."
 msgstr ""
 
@@ -2271,7 +2271,7 @@ msgstr ""
 msgid "Payload restoration requires a new private staging directory."
 msgstr ""
 
-#: deployment/restic_backup.py:179
+#: deployment/restic_backup.py:180
 msgid "Payload restoration requires a read-only reader and a full snapshot ID."
 msgstr ""
 
@@ -2407,7 +2407,7 @@ msgstr ""
 msgid "Print destination readiness as technical JSON"
 msgstr ""
 
-#: deployment/restic_backup.py:651
+#: deployment/restic_backup.py:710
 msgid "Print technical backup metadata as JSON"
 msgstr ""
 
@@ -2539,7 +2539,7 @@ msgstr ""
 msgid "Reading the image during transfer failed: {value1}"
 msgstr ""
 
-#: deployment/restic_backup.py:650
+#: deployment/restic_backup.py:709
 msgid "Receive a sealed recipe archive from standard input with this SHA256 identity"
 msgstr ""
 
@@ -2560,19 +2560,19 @@ msgstr ""
 msgid "Recover pending capture writers before restoring application data."
 msgstr ""
 
-#: deployment/restic_backup.py:295
+#: deployment/restic_backup.py:354
 msgid "Recovery archive transfer exceeded its time limit."
 msgstr ""
 
-#: deployment/restic_backup.py:339 deployment/restic_backup.py:358
+#: deployment/restic_backup.py:398 deployment/restic_backup.py:417
 msgid "Recovery configuration changed while staging; no binding was published."
 msgstr ""
 
-#: deployment/restic_backup.py:368
+#: deployment/restic_backup.py:427
 msgid "Recovery configuration is missing; provision the recipe archive and run backup-stage."
 msgstr ""
 
-#: deployment/restic_backup.py:285
+#: deployment/restic_backup.py:344
 msgid "Recovery configuration requires a valid running NixOS system generation."
 msgstr ""
 
@@ -2585,7 +2585,7 @@ msgstr ""
 msgid "Recovery recipe archive does not match its sealed file manifest."
 msgstr ""
 
-#: deployment/recovery_recipe.py:103 deployment/recovery_recipe.py:151 deployment/recovery_recipe.py:162 deployment/restic_backup.py:301
+#: deployment/recovery_recipe.py:103 deployment/recovery_recipe.py:151 deployment/recovery_recipe.py:162 deployment/restic_backup.py:360
 msgid "Recovery recipe archive exceeds its size limit."
 msgstr ""
 
@@ -2609,11 +2609,11 @@ msgstr ""
 msgid "Recovery requires portable pinned flake inputs."
 msgstr ""
 
-#: deployment/restic_backup.py:315
+#: deployment/restic_backup.py:374
 msgid "Recovery staging requires the explicit expected NixOS system path."
 msgstr ""
 
-#: deployment/restic_backup.py:320 deployment/restic_backup.py:326 deployment/restic_backup.py:682
+#: deployment/restic_backup.py:379 deployment/restic_backup.py:385 deployment/restic_backup.py:741
 msgid "Recovery transfer requires a full SHA256 archive identity."
 msgstr ""
 
@@ -2675,7 +2675,7 @@ msgstr ""
 msgid "Repeated creation was incorrectly allowed."
 msgstr ""
 
-#: deployment/restic_backup.py:382
+#: deployment/restic_backup.py:441
 msgid "Repository initialization requires a new repository identity file."
 msgstr ""
 
@@ -2767,15 +2767,15 @@ msgstr ""
 msgid "Restic backup inventory changed during retention; no snapshots were deleted."
 msgstr ""
 
-#: deployment/restic_backup.py:661
+#: deployment/restic_backup.py:720
 msgid "Restic backup operations require root and protected runtime credentials."
 msgstr ""
 
-#: deployment/restic_backup.py:673
+#: deployment/restic_backup.py:732
 msgid "Restic backup was interrupted; checking writer recovery."
 msgstr ""
 
-#: deployment/restic_backup.py:227
+#: deployment/restic_backup.py:233 deployment/restic_backup.py:256 deployment/restic_backup.py:286
 msgid "Restic command failed; inspect retained repository state before retrying."
 msgstr ""
 
@@ -2783,15 +2783,15 @@ msgstr ""
 msgid "Restic configurations prepare recovery code before activation and stage it after verification."
 msgstr ""
 
-#: deployment/restic_backup.py:274
+#: deployment/restic_backup.py:333
 msgid "Restic did not return one complete snapshot identity."
 msgstr ""
 
-#: deployment/restic_backup.py:193 deployment/restic_backup.py:224
+#: deployment/restic_backup.py:206 deployment/restic_backup.py:209 deployment/restic_backup.py:236 deployment/restic_backup.py:240 deployment/restic_backup.py:263 deployment/restic_backup.py:283
 msgid "Restic exceeded its configured time limit."
 msgstr ""
 
-#: deployment/restic_backup.py:74 deployment/restic_backup.py:81
+#: deployment/restic_backup.py:75 deployment/restic_backup.py:82
 msgid "Restic requires an absolute local repository or an explicitly pinned SFTP repository."
 msgstr ""
 
@@ -2819,11 +2819,11 @@ msgstr ""
 msgid "Restic retention requires the current source machine identity."
 msgstr ""
 
-#: deployment/restic_backup.py:110 deployment/restic_backup.py:113
+#: deployment/restic_backup.py:111 deployment/restic_backup.py:114
 msgid "Restic runtime files require trusted ownership, safe permissions and bounded size."
 msgstr ""
 
-#: deployment/restic_backup.py:35
+#: deployment/restic_backup.py:36
 msgid "Restic runtime paths must stay outside the Nix store and device filesystems."
 msgstr ""
 
@@ -2835,7 +2835,7 @@ msgstr ""
 msgid "Restic storage reads require --backup-access PRIVATE_CONTEXT_FILE; the source is not contacted."
 msgstr ""
 
-#: deployment/restic_backup.py:120
+#: deployment/restic_backup.py:121
 msgid "Restic temporary data must use a tmpfs runtime directory."
 msgstr ""
 
@@ -2983,7 +2983,7 @@ msgstr ""
 msgid "Runtime encryption keys require an encrypted RPi target."
 msgstr ""
 
-#: deployment/restic_backup.py:89
+#: deployment/restic_backup.py:90
 msgid "SFTP backups require an explicit SSH key, host-key file and port."
 msgstr ""
 
@@ -3049,7 +3049,7 @@ msgstr ""
 msgid "Select a full Restic receipt ID for verification or source recovery."
 msgstr ""
 
-#: deployment/restic_backup.py:591
+#: deployment/restic_backup.py:650
 msgid "Select a full Restic snapshot ID from the Restic backup inventory."
 msgstr ""
 
@@ -3260,11 +3260,11 @@ msgstr ""
 msgid "Status queries are not implemented for this host type."
 msgstr ""
 
-#: deployment/restic_backup.py:264
+#: deployment/restic_backup.py:323
 msgid "Storage SFTP readiness check exceeded its time limit."
 msgstr ""
 
-#: deployment/restic_backup.py:267
+#: deployment/restic_backup.py:326
 msgid "Storage SFTP trust or authentication failed before writer shutdown."
 msgstr ""
 
@@ -3523,7 +3523,7 @@ msgstr ""
 msgid "The RPi network adapter does not match the declaration."
 msgstr ""
 
-#: deployment/restic_backup.py:245
+#: deployment/restic_backup.py:304
 msgid "The Restic repository identity does not match its configured pin."
 msgstr ""
 
@@ -4057,7 +4057,7 @@ msgstr ""
 msgid "The encrypted VM's boot is not verified. If it is waiting for a passphrase, run unlock TARGET --address IP in a terminal, then repeat install --apply."
 msgstr ""
 
-#: deployment/restic_backup.py:554 deployment/restic_backup.py:560 deployment/restic_backup.py:564 deployment/restic_backup.py:572 deployment/restic_backup.py:576 deployment/restic_backup.py:581 deployment/restic_backup.py:610
+#: deployment/restic_backup.py:613 deployment/restic_backup.py:619 deployment/restic_backup.py:623 deployment/restic_backup.py:631 deployment/restic_backup.py:635 deployment/restic_backup.py:640 deployment/restic_backup.py:669
 msgid "The encrypted capture manifest does not match its completion receipt."
 msgstr ""
 
@@ -4439,7 +4439,7 @@ msgstr ""
 msgid "The pending restore belongs to a different source, destination or filesystem layout."
 msgstr ""
 
-#: deployment/restic_backup.py:238 deployment/restic_backup.py:399
+#: deployment/restic_backup.py:297 deployment/restic_backup.py:458
 msgid "The pinned Restic repository identity is invalid."
 msgstr ""
 
@@ -4492,11 +4492,11 @@ msgstr ""
 msgid "The private verified application stage changed during restoration."
 msgstr ""
 
-#: deployment/restic_backup.py:309
+#: deployment/restic_backup.py:368
 msgid "The received recovery archive belongs to a different source, system or policy."
 msgstr ""
 
-#: deployment/restic_backup.py:322
+#: deployment/restic_backup.py:381
 msgid "The received recovery archive does not match its expected SHA256 identity."
 msgstr ""
 
@@ -4554,7 +4554,7 @@ msgstr ""
 msgid "The running system does not match the recipe.\nExpected system: {system}"
 msgstr ""
 
-#: deployment/restic_backup.py:317
+#: deployment/restic_backup.py:376
 msgid "The running system does not match the recovery configuration being staged."
 msgstr ""
 
@@ -4566,11 +4566,11 @@ msgstr ""
 msgid "The script contains a reserved input terminator."
 msgstr ""
 
-#: deployment/restic_backup.py:638
+#: deployment/restic_backup.py:697
 msgid "The sealed recovery recipe does not match this source and capture."
 msgstr ""
 
-#: deployment/restic_backup.py:597
+#: deployment/restic_backup.py:656
 msgid "The selected Restic snapshot is not a completion receipt for this source."
 msgstr ""
 
@@ -4610,7 +4610,7 @@ msgstr ""
 msgid "The source operation timed out; inspect writer recovery before retrying."
 msgstr ""
 
-#: deployment/restic_backup.py:373
+#: deployment/restic_backup.py:432
 msgid "The staged recovery configuration is stale or does not match this backup policy."
 msgstr ""
 
@@ -4830,11 +4830,11 @@ msgstr ""
 msgid "The upload already exists."
 msgstr ""
 
-#: deployment/restic_backup.py:462
+#: deployment/restic_backup.py:521
 msgid "The uploaded backup manifest does not match the capture."
 msgstr ""
 
-#: deployment/restic_backup.py:465 deployment/restic_backup.py:632
+#: deployment/restic_backup.py:524 deployment/restic_backup.py:691
 msgid "The uploaded recovery configuration does not match the capture."
 msgstr ""
 

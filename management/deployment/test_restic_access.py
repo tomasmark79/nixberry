@@ -151,6 +151,18 @@ class AccessTests(unittest.TestCase):
                 reader.run(['dump'], max_output=1024)
         self.assertEqual(list((self.root / 'runtime').iterdir()), [])
 
+    def test_bounded_stdout_does_not_block_writing_larger_cache_packs(self):
+        import sys
+        reader = restic_backup.Restic(self.value, owner_uid=os.geteuid(), repository_id=self.value['repositoryId'], read_only=True)
+        with patch('restic_backup.require_tmpfs'):
+            with reader as active:
+                cache_file = Path(active._cache_dir) / 'pack'
+                script = f'from pathlib import Path; Path({str(cache_file)!r}).write_bytes(b"p" * 100000); print("ok")'
+                with patch.object(active, 'command', return_value=[sys.executable, '-c', script]):
+                    self.assertEqual(active.run(['dump'], max_output=1024), 'ok\n')
+                self.assertEqual(cache_file.stat().st_size, 100000)
+        self.assertEqual(list((self.root / 'runtime').iterdir()), [])
+
     def test_receipt_and_sealed_recipe_identity_are_checked_before_output_is_reserved(self):
         recipe = self.root / 'recipe'
         recipe.mkdir()

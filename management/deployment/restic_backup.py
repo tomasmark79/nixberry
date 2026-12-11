@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import select
+import selectors
 import shlex
 import signal
 import stat
@@ -187,6 +188,75 @@ class Restic:
             arguments += ['--include', '!' + literal_pattern(hidden)]
         return self._execute(arguments, discard=True)
 
+    def _run_bounded(self, command, *, binary, environment, max_output):
+        directory = snapshots.secure_directory(self.settings['runtimeDirectory'], create=True, owner_uid=self.owner_uid)
+        require_tmpfs(directory)
+        stdout_chunks, stderr_chunks = [], []
+        stdout_size = 0
+        exceeded = False
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, start_new_session=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=environment)
+        try:
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout, selectors.EVENT_READ, 'stdout')
+                selector.register(process.stderr, selectors.EVENT_READ, 'stderr')
+                while selector.get_map():
+                    remaining = self.deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError(_("Restic exceeded its configured time limit."))
+                    events = selector.select(remaining)
+                    if not events:
+                        raise TimeoutError(_("Restic exceeded its configured time limit."))
+                    for key, _mask in events:
+                        chunk = os.read(key.fd, 65536)
+                        if not chunk:
+                            selector.unregister(key.fileobj)
+                            key.fileobj.close()
+                            continue
+                        if key.data == 'stdout':
+                            stdout_size += len(chunk)
+                            if stdout_size > max_output:
+                                exceeded = True
+                                break
+                            stdout_chunks.append(chunk)
+                        else:
+                            stderr_chunks.append(chunk)
+                    if exceeded:
+                        break
+            if exceeded:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                forward_stderr(b''.join(stderr_chunks))
+                raise RuntimeError(_("Restic command failed; inspect retained repository state before retrying."))
+            remaining = self.deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(_("Restic exceeded its configured time limit."))
+            try:
+                returncode = process.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                raise TimeoutError(_("Restic exceeded its configured time limit.")) from None
+        except TimeoutError:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+            forward_stderr(b''.join(stderr_chunks))
+            raise
+        finally:
+            if process.stdout and not process.stdout.closed:
+                process.stdout.close()
+            if process.stderr and not process.stderr.closed:
+                process.stderr.close()
+        forward_stderr(b''.join(stderr_chunks))
+        if returncode:
+            raise RuntimeError(_("Restic command failed; inspect retained repository state before retrying."))
+        contents = b''.join(stdout_chunks)
+        return contents if binary else contents.decode('utf-8')
+
     def _execute(self, arguments, *, input=None, binary=False, discard=False, max_output=None):
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
@@ -195,30 +265,19 @@ class Restic:
         environment.update(TMPDIR=self.settings['runtimeDirectory'], LC_ALL='C')
         if max_output is None and self.read_only and not discard:
             max_output = 16 * 1024 * 1024
+        if max_output is not None and input is None:
+            # Bound stdout directly without RLIMIT_FSIZE so Restic can cache packs larger than max_output.
+            return self._run_bounded(self.command() + arguments, binary=binary,
+                                     environment=environment, max_output=max_output)
         try:
             # SFTP StartForeground uses /dev/tty even with redirected standard
             # streams. Detach unattended jobs from the caller's terminal.
-            with contextlib.ExitStack() as stack:
-                options = {}
-                output = None
-                if max_output is not None:
-                    import resource
-                    directory = snapshots.secure_directory(self.settings['runtimeDirectory'], create=True, owner_uid=self.owner_uid)
-                    require_tmpfs(directory)
-                    output = stack.enter_context(tempfile.TemporaryFile(dir=directory))
-                    def bounded_file():
-                        resource.setrlimit(resource.RLIMIT_FSIZE, (max_output, max_output))
-                    options['preexec_fn'] = bounded_file
-                result = subprocess.run(self.command() + arguments, input=input,
-                                        stdin=subprocess.DEVNULL if input is None else None,
-                                        start_new_session=True,
-                                        stdout=output if output is not None else subprocess.DEVNULL if discard else subprocess.PIPE,
-                                        stderr=subprocess.PIPE, text=not binary,
-                                        timeout=remaining, env=environment, **options)
-                if output is not None:
-                    output.seek(0)
-                    contents = output.read(max_output + 1)
-                    result.stdout = contents if binary else contents.decode('utf-8')
+            result = subprocess.run(self.command() + arguments, input=input,
+                                    stdin=subprocess.DEVNULL if input is None else None,
+                                    start_new_session=True,
+                                    stdout=subprocess.DEVNULL if discard else subprocess.PIPE,
+                                    stderr=subprocess.PIPE, text=not binary,
+                                    timeout=remaining, env=environment)
         except subprocess.TimeoutExpired as failure:
             forward_stderr(failure.stderr)
             raise TimeoutError(_("Restic exceeded its configured time limit.")) from None
