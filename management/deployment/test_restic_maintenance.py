@@ -16,7 +16,9 @@ class MaintenanceTests(unittest.TestCase):
         self.selection = {'sourceId': 'vm-demo-source', 'machineId': 'a' * 32, 'keepLast': 2,
                           'keep': ['b' * 64], 'remove': ['c' * 64], 'payloads': ['d' * 64],
                           'untouchedMachines': []}
-        self.reader = SimpleNamespace(deadline=123, read_only=True)
+        self.reader = Mock(deadline=123, read_only=True)
+        self.reader.__enter__ = Mock(return_value=self.reader)
+        self.reader.__exit__ = Mock(return_value=False)
         self.writer = Mock()
         self.events = []
         self.writer.run.side_effect = lambda args, **kwargs: self.events.append(('write', args))

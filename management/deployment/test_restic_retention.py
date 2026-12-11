@@ -19,7 +19,8 @@ class RetentionTests(unittest.TestCase):
         foreign = 'f' * 64
         self.entries[foreign] = ({'payloadId': 'e' * 64, 'createdAt': 1000}, {'machineId': 'b' * 32})
         self.history = list(self.entries)
-        def receipt(reader, identifier):
+        def receipt(reader, identifier, *, verified_snapshot=False):
+            self.assertTrue(verified_snapshot)
             record, manifest = self.entries[identifier]
             return reader, copy.deepcopy(record), copy.deepcopy(manifest)
         for item in (patch('restic_retention.restic_backup.inventory_reader', side_effect=lambda reader:

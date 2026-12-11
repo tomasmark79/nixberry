@@ -345,6 +345,29 @@ class ResticHealthTests(unittest.TestCase):
         self.assertFalse(any(call[0] == 'dump' and call[-1] == '/' for call, _ in self.calls))
         self.assertIn('--no-lock', self.reader.command())
 
+    def test_multi_snapshot_check_verifies_repository_once_and_skips_redundant_snapshot_lookups(self):
+        self.add_capture(9900)
+        self.add_capture(9800)
+        self.add_capture(9700)
+        self.assertEqual(self.check()['status'], 'ok')
+        self.assertEqual([call for call, _ in self.calls if call == ['cat', 'config']], [['cat', 'config']])
+        snapshot_calls = [call for call, _ in self.calls if call[0] == 'snapshots']
+        self.assertEqual(snapshot_calls, [['snapshots', '--tag', restic_backup.RECEIPT + ',source:' + self.settings['sourceId']]])
+
+    def test_reader_context_uses_ephemeral_tmpfs_cache_directory_and_cleans_it_up(self):
+        self.assertIn('--no-cache', self.reader.command())
+        with patch('restic_backup.require_tmpfs') as checked_tmpfs:
+            with self.reader as active:
+                command = active.command()
+                self.assertNotIn('--no-cache', command)
+                index = command.index('--cache-dir')
+                cache_dir = Path(command[index + 1])
+                self.assertEqual(cache_dir.parent, Path(self.settings['runtimeDirectory']))
+                self.assertTrue(cache_dir.is_dir())
+            checked_tmpfs.assert_called_once()
+        self.assertFalse(cache_dir.exists())
+        self.assertIn('--no-cache', self.reader.command())
+
 
 if __name__ == '__main__':
     unittest.main()

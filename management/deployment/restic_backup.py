@@ -127,10 +127,31 @@ class Restic:
         self.repository_id = repository_id
         self.read_only = read_only
         self.deadline = time.monotonic() + settings['timeoutSeconds']
+        self._repository_verified = False
+        self._cache_context = None
+        self._cache_dir = None
+
+    def __enter__(self):
+        if self._cache_context is None:
+            directory = snapshots.secure_directory(self.settings['runtimeDirectory'], create=True, owner_uid=self.owner_uid)
+            require_tmpfs(directory)
+            self._cache_context = tempfile.TemporaryDirectory(prefix='restic-cache-', dir=directory)
+            self._cache_dir = self._cache_context.name
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        if self._cache_context is not None:
+            try:
+                self._cache_context.cleanup()
+            finally:
+                self._cache_context = None
+                self._cache_dir = None
+        return False
 
     def command(self):
         value = self.settings
-        command = ['restic', '--repo', value['repository'], '--password-file', value['passwordFile'], '--no-cache', '--json']
+        cache = ['--cache-dir', self._cache_dir] if self._cache_dir is not None else ['--no-cache']
+        command = ['restic', '--repo', value['repository'], '--password-file', value['passwordFile'], *cache, '--json']
         if self.read_only:
             command.append('--no-lock')
         if value['ssh'] is not None:
@@ -207,6 +228,8 @@ class Restic:
         return result.stdout
 
     def repository(self):
+        if self._repository_verified:
+            return
         value = self.settings
         private_file(value['passwordFile'], owner_uid=self.owner_uid)
         expected = self.repository_id if self.repository_id is not None else private_file(
@@ -220,6 +243,7 @@ class Restic:
         actual = json.loads(self.run(['cat', 'config']))
         if not isinstance(actual, dict) or actual.get('id') != expected:
             raise RuntimeError(_("The Restic repository identity does not match its configured pin."))
+        self._repository_verified = True
 
     def transport(self):
         # Restic retries backend open failures, including SSH authentication and
@@ -561,15 +585,16 @@ def receipt(value, identifier):
     return receipt_reader(Restic(policy(value)), identifier)
 
 
-def receipt_reader(restic, identifier):
+def receipt_reader(restic, identifier, *, verified_snapshot=False):
     settings = restic.settings
     if not isinstance(identifier, str) or not ID.fullmatch(identifier):
         raise ValueError(_("Select a full Restic snapshot ID from the Restic backup inventory."))
     restic.repository()
-    records = json.loads(restic.run(['snapshots', identifier]))
-    if (not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict)
-            or records[0].get('id') != identifier or not tagged(records[0], settings['sourceId'])):
-        raise ValueError(_("The selected Restic snapshot is not a completion receipt for this source."))
+    if not verified_snapshot:
+        records = json.loads(restic.run(['snapshots', identifier]))
+        if (not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], dict)
+                or records[0].get('id') != identifier or not tagged(records[0], settings['sourceId'])):
+            raise ValueError(_("The selected Restic snapshot is not a completion receipt for this source."))
     record = json.loads(restic.run(['dump', identifier, '/nixberry-receipt.json']))
     required = {'format', 'sourceId', 'attemptId', 'createdAt', 'payloadId', 'manifestPath', 'manifestSha256'}
     if (not isinstance(record, dict) or set(record) != required or record['format'] not in FORMATS

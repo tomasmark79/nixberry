@@ -27,8 +27,9 @@ def check(settings, maintenance, *, include_statistics=False):
     maintenance = policy(maintenance)
     if maintenance['maxAgeSeconds'] is None:
         raise ValueError(_("Configure nixberry.backup.restic.maxAgeSeconds before checking Restic backup freshness."))
-    return restic_health.check(reader(settings), max_age_seconds=maintenance['maxAgeSeconds'],
-                               expected_machine_id=snapshots.machine_id(), include_statistics=include_statistics)
+    with reader(settings) as storage:
+        return restic_health.check(storage, max_age_seconds=maintenance['maxAgeSeconds'],
+                                   expected_machine_id=snapshots.machine_id(), include_statistics=include_statistics)
 
 
 def prune(settings, maintenance, expected_system, *, apply=False):
@@ -41,27 +42,27 @@ def prune(settings, maintenance, expected_system, *, apply=False):
         if restic_backup.running_system() != expected_system or snapshots.machine_id() != machine:
             raise RuntimeError(_("The source generation or machine identity changed; Restic retention was refused."))
     current()
-    storage = reader(settings)
-    def selection():
-        return restic_retention.plan(storage, keep_last=maintenance['keepLast'], machine_id=machine)
-    if not apply:
-        return {'applied': False, **selection()}
-    with snapshots.lock(settings['capture']) as state:
-        current()
-        if snapshots.pending(settings['capture'], state):
-            raise RuntimeError(_("Interrupted capture needs writer recovery before Restic retention."))
-        report = selection()
-        verified = None
-        if report['remove']:
-            # Metadata authenticates the deletion candidates. Fully read one
-            # retained capture and its sealed recipe before deleting anything.
-            verified = report['keep'][0]
-            restic_backup.verify_reader(storage, verified)
-            if selection() != report:
-                raise RuntimeError(_("Restic backup inventory changed during retention; no snapshots were deleted."))
+    with reader(settings) as storage:
+        def selection():
+            return restic_retention.plan(storage, keep_last=maintenance['keepLast'], machine_id=machine)
+        if not apply:
+            return {'applied': False, **selection()}
+        with snapshots.lock(settings['capture']) as state:
             current()
-            writer = restic_backup.Restic(settings)
-            writer.deadline = storage.deadline
-            writer.repository()
-            writer.run(['forget', '--prune', '--', *report['remove'], *report['payloads']])
-        return {'applied': True, 'verifiedSnapshotId': verified, **report}
+            if snapshots.pending(settings['capture'], state):
+                raise RuntimeError(_("Interrupted capture needs writer recovery before Restic retention."))
+            report = selection()
+            verified = None
+            if report['remove']:
+                # Metadata authenticates the deletion candidates. Fully read one
+                # retained capture and its sealed recipe before deleting anything.
+                verified = report['keep'][0]
+                restic_backup.verify_reader(storage, verified)
+                if selection() != report:
+                    raise RuntimeError(_("Restic backup inventory changed during retention; no snapshots were deleted."))
+                current()
+                writer = restic_backup.Restic(settings)
+                writer.deadline = storage.deadline
+                writer.repository()
+                writer.run(['forget', '--prune', '--', *report['remove'], *report['payloads']])
+            return {'applied': True, 'verifiedSnapshotId': verified, **report}

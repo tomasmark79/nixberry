@@ -14,7 +14,8 @@ def plan(reader, *, keep_last, machine_id, now=None):
     now = time.time() if now is None else now
     groups, other = {}, set()
     for item in restic_backup.inventory_reader(reader)['snapshots']:
-        selected_reader, record, manifest = restic_backup.receipt_reader(reader, item['snapshotId'])
+        selected_reader, record, manifest = restic_backup.receipt_reader(
+            reader, item['snapshotId'], verified_snapshot=True)
         if manifest['machineId'] != machine_id:
             other.add(manifest['machineId'])
             continue

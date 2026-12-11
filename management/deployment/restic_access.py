@@ -80,16 +80,16 @@ def run(path, target, action, *, snapshot=None, output=None, apply=False, dry_ru
             result['maxAgeSeconds'] = max_age_seconds
         return result
     runtime(value)
-    reader = restic_backup.Restic(value, owner_uid=os.geteuid(), repository_id=value['repositoryId'], read_only=True)
-    if action == 'backups':
-        return restic_backup.inventory_reader(reader)
-    if action == 'backup-check':
-        return restic_health.check(reader, max_age_seconds=max_age_seconds)
-    if action == 'verify-backup':
-        return restic_backup.verify_reader(reader, snapshot)
-    reader, receipt, manifest = restic_backup.receipt_reader(reader, snapshot)
-    archive, record = restic_backup.recipe_reader(reader, receipt, manifest)
-    recovery_recipe.unpack(archive, destination)
-    return {'target': target, 'sourceId': value['sourceId'], 'snapshotId': snapshot,
-            'systemPath': record['systemPath'], 'destination': str(destination),
-            'state': 'recorded-source-recovered', 'applied': True}
+    with restic_backup.Restic(value, owner_uid=os.geteuid(), repository_id=value['repositoryId'], read_only=True) as reader:
+        if action == 'backups':
+            return restic_backup.inventory_reader(reader)
+        if action == 'backup-check':
+            return restic_health.check(reader, max_age_seconds=max_age_seconds)
+        if action == 'verify-backup':
+            return restic_backup.verify_reader(reader, snapshot)
+        reader, receipt, manifest = restic_backup.receipt_reader(reader, snapshot)
+        archive, record = restic_backup.recipe_reader(reader, receipt, manifest)
+        recovery_recipe.unpack(archive, destination)
+        return {'target': target, 'sourceId': value['sourceId'], 'snapshotId': snapshot,
+                'systemPath': record['systemPath'], 'destination': str(destination),
+                'state': 'recorded-source-recovered', 'applied': True}

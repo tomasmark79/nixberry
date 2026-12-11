@@ -39,7 +39,8 @@ def check(reader, *, max_age_seconds, now=None, expected_machine_id=None, includ
     payloads = set()
     for item in restic_backup.inventory_reader(reader)['snapshots']:
         identifier = item['snapshotId']
-        authenticated_reader, receipt, manifest = restic_backup.receipt_reader(reader, identifier)
+        authenticated_reader, receipt, manifest = restic_backup.receipt_reader(
+            reader, identifier, verified_snapshot=True)
         if expected_machine_id is not None and manifest['machineId'] != expected_machine_id:
             continue
         payloads.add(receipt['payloadId'])
