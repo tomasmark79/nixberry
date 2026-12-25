@@ -66,33 +66,52 @@ def selected_recipe(frozen, name, target, hosts, *, sources=()):
     with tempfile.TemporaryDirectory(prefix='nixberry-recovery-') as temporary:
         root = Path(temporary) / 'recipe'
         root.mkdir(mode=0o700)
-        for entry in PUBLIC:
-            source = frozen / entry
-            if source.exists() or source.is_symlink():
-                copy_source(source, root / entry, alias_root=source if entry == 'management' else None)
-        for kind in ('vm', 'rpi'):
-            copy_source(frozen / 'machines' / kind / 'default.nix', root / 'machines' / kind / 'default.nix')
-        copy_source(frozen / 'admin.pub', root / 'admin.pub')
         kind = 'rpi' if target['backend'] == 'rpi' else 'vm'
-        relative = Path('machines') / kind / (name + '.nix')
-        copy_source(frozen / relative, root / relative)
-        selected_sources = set(sources)
-        for selected in (configuration,):
-            candidates = [path for path in (frozen / 'configurations' / (selected + '.nix'),
-                          frozen / 'configurations' / selected) if path.exists() or path.is_symlink()]
-            if len(candidates) != 1:
-                raise ValueError(_("Recovery requires one regular source for each selected configuration."))
-            selected_sources.add(candidates[0].name)
-        for selected in sorted(selected_sources):
-            if (not isinstance(selected, str) or not selected or Path(selected).name != selected
-                    or selected in ('.', '..') or IGNORE(str(frozen / 'configurations'), [selected])):
-                raise ValueError(_("Recovery requires one regular source for each selected configuration."))
-            copy_source(frozen / 'configurations' / selected, root / 'configurations' / selected)
         host = target.get('host') if target['backend'] != 'rpi' and not target.get('offline') else None
         selected_hosts = {host: hosts[host]} if host is not None else {}
-        # Encode JSON as one quoted Nix string; host values cannot interpolate Nix.
-        encoded = json.dumps(json.dumps(selected_hosts, ensure_ascii=False), ensure_ascii=False).replace('${', r'\${')
-        (root / 'hosts.local.nix').write_text('builtins.fromJSON ' + encoded + '\n')
+        if (frozen / 'management').is_dir():
+            for entry in PUBLIC:
+                source = frozen / entry
+                if source.exists() or source.is_symlink():
+                    copy_source(source, root / entry, alias_root=source if entry == 'management' else None)
+            for machine_kind in ('vm', 'rpi'):
+                copy_source(frozen / 'machines' / machine_kind / 'default.nix', root / 'machines' / machine_kind / 'default.nix')
+            copy_source(frozen / 'admin.pub', root / 'admin.pub')
+            relative = Path('machines') / kind / (name + '.nix')
+            copy_source(frozen / relative, root / relative)
+            selected_sources = set(sources)
+            for selected in (configuration,):
+                candidates = [path for path in (frozen / 'configurations' / (selected + '.nix'),
+                              frozen / 'configurations' / selected) if path.exists() or path.is_symlink()]
+                if len(candidates) != 1:
+                    raise ValueError(_("Recovery requires one regular source for each selected configuration."))
+                selected_sources.add(candidates[0].name)
+            for selected in sorted(selected_sources):
+                if (not isinstance(selected, str) or not selected or Path(selected).name != selected
+                        or selected in ('.', '..') or IGNORE(str(frozen / 'configurations'), [selected])):
+                    raise ValueError(_("Recovery requires one regular source for each selected configuration."))
+                copy_source(frozen / 'configurations' / selected, root / 'configurations' / selected)
+            # Encode JSON as one quoted Nix string; host values cannot interpolate Nix.
+            encoded = json.dumps(json.dumps(selected_hosts, ensure_ascii=False), ensure_ascii=False).replace('${', r'\${')
+            (root / 'hosts.local.nix').write_text('builtins.fromJSON ' + encoded + '\n')
+        else:
+            entries = sorted(frozen.iterdir())
+            ignored = set(IGNORE(str(frozen), [entry.name for entry in entries]))
+            for entry in entries:
+                if entry.name in ignored or entry.name in ('hosts.local.nix', 'machines'):
+                    continue
+                copy_source(entry, root / entry.name)
+            if (frozen / 'machines').is_dir():
+                for machine_kind in ('vm', 'rpi'):
+                    loader = frozen / 'machines' / machine_kind / 'default.nix'
+                    if loader.exists() or loader.is_symlink():
+                        copy_source(loader, root / 'machines' / machine_kind / 'default.nix')
+                selected_target = frozen / 'machines' / kind / (name + '.nix')
+                if selected_target.exists() or selected_target.is_symlink():
+                    copy_source(selected_target, root / 'machines' / kind / (name + '.nix'))
+            if (frozen / 'hosts.nix').exists() or selected_hosts:
+                encoded = json.dumps(json.dumps(selected_hosts, ensure_ascii=False), ensure_ascii=False).replace('${', r'\${')
+                (root / 'hosts.local.nix').write_text('builtins.fromJSON ' + encoded + '\n')
         yield str(root)
 
 

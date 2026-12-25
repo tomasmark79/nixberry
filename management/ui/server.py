@@ -17,13 +17,14 @@ import queue
 import re
 import secrets
 import shlex
+import shutil
 import signal
 import struct
 import subprocess
 import sys
 import termios
 import threading
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 import webbrowser
 
 _DEPLOYMENT_DIR = Path(__file__).resolve().parents[1] / "deployment"
@@ -1347,6 +1348,14 @@ def resolve_cli(recipe: Path, explicit: str | None) -> list[str]:
     launcher = recipe / "nixberry"
     if launcher.is_file() and os.access(launcher, os.X_OK):
         return [str(launcher)]
+    if (recipe / "flake.nix").is_file() and shutil.which("nix"):
+        return [
+            "nix",
+            "run",
+            "--no-write-lock-file",
+            "path:" + quote(os.fspath(recipe), safe="/") + "#nixberry",
+            "--",
+        ]
     return ["nixberry"]
 
 

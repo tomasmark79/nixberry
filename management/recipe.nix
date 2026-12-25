@@ -35,7 +35,9 @@ let
     let
       resolvedHosts = loadAttrOrPath hosts;
       resolvedVmTargets = loadAttrOrPath vmTargets;
-      resolvedRpiTargets = loadAttrOrPath rpiTargets;
+      resolvedRpiTargets = builtins.mapAttrs (_: import ./rpi/normalize-target.nix) (
+        loadAttrOrPath rpiTargets
+      );
       resolvedConfigurations = import ./deployment/load-configurations.nix {
         directories =
           lib.optional includeBuiltinConfigurations ../configurations

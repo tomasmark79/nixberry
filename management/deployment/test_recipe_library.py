@@ -299,6 +299,49 @@ class RecipeLibraryTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("require adminKeyFile or non-empty adminKeys", result.stderr)
 
+    def test_external_recipe_normalizes_named_rpi_network(self):
+        ext = self.root / "ext-named-rpi"
+        ext.mkdir()
+        (ext / "flake.nix").write_text(f'''{{
+  inputs.nixberry.url = {json.dumps(self.nixberry_uri)};
+  outputs = {{ nixberry, ... }}:
+    nixberry.lib.mkRecipe {{
+      adminKeys = [ {json.dumps(TEST_KEY_1)} ];
+      rpiTargets = {{
+        rpi-multi = {{
+          hostName = "rpi-multi";
+          hardwareSerial = "20000000deadbeef";
+          installerAddress = "192.168.79.61";
+          diskDevice = "/dev/disk/by-id/usb-TEST-MULTI";
+          diskSerial = "SSD-MULTI-01";
+          rootGiB = 32;
+          network = {{
+            primary = "lan0";
+            recoveryInterface = "lan0";
+            dns = [ "1.1.1.1" ];
+            interfaces = {{
+              lan0 = {{ mac = "2c:cf:67:aa:bb:10"; address = "192.168.79.1/24"; }};
+              wan0 = {{ mac = "60:7d:09:11:e9:10"; address = "10.40.50.25/24"; gateway = "10.40.50.1"; }};
+            }};
+          }};
+        }};
+      }};
+    }};
+}}
+''')
+        result = nix_eval(f'''
+          let f = builtins.getFlake {json.dumps("path:" + str(ext))}; in {{
+            address = f.nixberryDeployment.targets.rpi-multi.spec.address;
+            lanMac = f.nixberryDeployment.targets.rpi-multi.spec.lanMac;
+            drv = f.nixberrySystems.rpi-multi.config.system.build.toplevel.drvPath;
+          }}
+        ''')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["address"], "192.168.79.1/24")
+        self.assertEqual(data["lanMac"], "2c:cf:67:aa:bb:10")
+        self.assertTrue(data["drv"].endswith(".drv"))
+
 
 if __name__ == "__main__":
     unittest.main()

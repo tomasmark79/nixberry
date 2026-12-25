@@ -478,6 +478,16 @@ class ServerChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             ui_server.load_or_create_token_file(link_path)
 
+    def test_resolve_cli_external_flake_without_launcher(self):
+        ext = Path(self.temp.name) / "external recipe"
+        ext.mkdir()
+        (ext / "flake.nix").write_text("{}\n", encoding="utf-8")
+        cmd = ui_server.resolve_cli(ext, None)
+        self.assertEqual(cmd[:3], ["nix", "run", "--no-write-lock-file"])
+        self.assertEqual(cmd[3], f"path:{ext.as_posix().replace(' ', '%20')}#nixberry")
+        self.assertEqual(cmd[4], "--")
+        self.assertEqual(ui_server.resolve_cli(ext, "custom-cli --flag"), ["custom-cli", "--flag"])
+
 
 if __name__ == "__main__":
     unittest.main()

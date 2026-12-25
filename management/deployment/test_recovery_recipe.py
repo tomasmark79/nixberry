@@ -283,3 +283,41 @@ class RecoveryProjectionTests(unittest.TestCase):
             original = projection(str(root), 'rpi-demo-source')
             with selected_recipe(root, 'rpi-demo-source', target, {}) as selected:
                 self.assertEqual(projection(selected, 'rpi-demo-source'), original)
+
+    def test_external_recipe_seals_selected_target_and_validates(self):
+        import recovery_recipe
+        with tempfile.TemporaryDirectory() as temporary:
+            ext = Path(temporary) / 'ext'
+            (ext / 'machines/rpi').mkdir(parents=True)
+            (ext / 'machines/vm').mkdir(parents=True)
+            (ext / 'flake.nix').write_text('{}\n')
+            (ext / 'flake.lock').write_text('{"nodes":{"root":{}},"root":"root","version":7}\n')
+            (ext / 'admin.pub').write_text('ssh-ed25519 AAAA test\n')
+            (ext / 'default.nix').write_text('{}\n')
+            (ext / 'machines/rpi/default.nix').write_text('{}\n')
+            (ext / 'machines/vm/default.nix').write_text('{}\n')
+            (ext / 'machines/rpi/broucek.nix').write_text('{ hostName = "broucek"; }\n')
+            (ext / 'machines/rpi/other.nix').write_text('{ hostName = "other"; }\n')
+            target = {'backend': 'rpi', 'configuration': 'broucek', 'offline': False}
+            with recovery_recipe.selected_recipe(ext, 'broucek', target, {}) as selected:
+                archive = Path(temporary) / 'recovery.tar'
+                metadata = {
+                    'format': recovery_recipe.FORMAT,
+                    'sourceId': 'rpi:test',
+                    'target': 'broucek',
+                    'systemPath': '/nix/store/' + '0' * 32 + '-nixos-system-broucek-26.05',
+                    'policySha256': 'a' * 64,
+                }
+                recovery_recipe.pack(selected, metadata, archive)
+                payload = archive.read_bytes()
+                record = recovery_recipe.validate(payload)
+                self.assertIn('flake.nix', record['files'])
+                self.assertIn('flake.lock', record['files'])
+                self.assertIn('admin.pub', record['files'])
+                self.assertIn('default.nix', record['files'])
+                self.assertIn('machines/rpi/broucek.nix', record['files'])
+                self.assertNotIn('machines/rpi/other.nix', record['files'])
+                unpacked = Path(temporary) / 'unpacked'
+                recovery_recipe.unpack(payload, unpacked)
+                self.assertTrue((unpacked / 'recipe/machines/rpi/broucek.nix').is_file())
+                self.assertFalse((unpacked / 'recipe/machines/rpi/other.nix').exists())
