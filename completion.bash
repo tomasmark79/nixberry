@@ -13,7 +13,7 @@ _nixberry_complete() {
     local skip_value=0 i
     local recipe
     COMPREPLY=()
-    recipe=$(_nixberry_recipe_dir "$_nixberry_completion_recipe" 2>/dev/null) || return 0
+    recipe=$(_nixberry_recipe_dir "${NIXBERRY_DEFAULT_RECIPE:-$_nixberry_completion_recipe}" 2>/dev/null) || return 0
     local -a actions=(
         list show status ssh probe plan create install provision reset
         new-libvirt-vm new-hyperv-vm new-proxmox-vm new-virtualbox-vm new-vmware-vm
@@ -184,17 +184,19 @@ _nixberry_complete() {
             list|show|export|status|doctor) ;;
             *)
                 # Read capabilities through Nix rather than parsing declarations with regex.
-                # Without Nix or with invalid declarations, do not guess target capabilities.
-                [[ -f $recipe/management/deployment/completion-targets.nix ]] || return 0
-                command -v nix >/dev/null 2>&1 || return 0
-                local direct=0
-                [[ ${used[--host]-} || ${used[--ssh]-} ]] && direct=1
-                while IFS= read -r name || [[ -n $name ]]; do
-                    [[ -n $name && $name == "$current"* ]] && COMPREPLY+=("$name")
-                done < <(NIXBERRY_COMPLETION_ACTION="$action" NIXBERRY_COMPLETION_DIRECT="$direct" \
-                    nix eval --offline --impure --raw --option allow-import-from-derivation false \
-                    --file "$recipe/management/deployment/completion-targets.nix" 2>/dev/null)
-                return 0 ;;
+                # Without Nix or with invalid declarations in a NixBerry checkout, do not guess capabilities.
+                # External mkRecipe flakes (no completion-targets.nix) fall through to machines/.
+                if [[ -f $recipe/management/deployment/completion-targets.nix ]]; then
+                    command -v nix >/dev/null 2>&1 || return 0
+                    local direct=0
+                    [[ ${used[--host]-} || ${used[--ssh]-} ]] && direct=1
+                    while IFS= read -r name || [[ -n $name ]]; do
+                        [[ -n $name && $name == "$current"* ]] && COMPREPLY+=("$name")
+                    done < <(NIXBERRY_COMPLETION_ACTION="$action" NIXBERRY_COMPLETION_DIRECT="$direct" \
+                        nix eval --offline --impure --raw --option allow-import-from-derivation false \
+                        --file "$recipe/management/deployment/completion-targets.nix" 2>/dev/null)
+                    return 0
+                fi ;;
         esac
         # Only regular declarations, matching Nix loaders; never cache this inventory.
         for file in "$recipe"/machines/vm/*.nix "$recipe"/machines/rpi/*.nix; do

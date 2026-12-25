@@ -321,6 +321,33 @@ NIXBERRY_RECIPE=/missing-nixberry-recipe
         self.assertEqual(self.complete("export", "kozlonix", "--output", "--"), [])
         self.assertEqual(self.complete("ssh", "kozlonix", "--", "--"), [])
 
+    def test_external_mkrecipe_completes_targets_without_completion_targets_nix(self):
+        external = Path(self.tmp.name) / "external-flake"
+        (external / "machines/rpi").mkdir(parents=True)
+        (external / "machines/vm").mkdir(parents=True)
+        (external / "flake.nix").write_text("{}\n")
+        (external / "machines/rpi/broucek.nix").write_text('{ hostName = "broucek"; }\n')
+        (external / "machines/rpi/rpilab.nix").write_text('{ hostName = "rpilab"; }\n')
+        for env_key in ("NIXBERRY_RECIPE", "NIXBERRY_DEFAULT_RECIPE"):
+            for words, cword in (
+                (["nixberry", "diff", ""], 2),
+                (["nvdiffberry", ""], 1),
+                (["nixberryedit", ""], 1),
+            ):
+                script = '''
+source "$1/completion.bash"
+COMP_WORDS=("${@:2}")
+COMP_CWORD="$CWORD"
+if [[ ${COMP_WORDS[0]} == nixberry ]]; then _nixberry_complete; else _nixberry_complete_shortcut; fi
+printf '%s\\n' "${COMPREPLY[@]}"
+'''
+                result = subprocess.run(
+                    [shutil.which("bash"), "--noprofile", "--norc", "-c", script, "test", str(self.root), *words],
+                    env={"PATH": "", "CWORD": str(cword), env_key: str(external)},
+                    capture_output=True, text=True, check=True,
+                )
+                self.assertEqual(sorted(line for line in result.stdout.splitlines() if line), ["broucek", "rpilab"])
+
 
 if __name__ == "__main__":
     unittest.main()
