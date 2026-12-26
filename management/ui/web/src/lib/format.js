@@ -36,11 +36,25 @@ export function formatDelta(value) {
   return (value > 0 ? "+" : "") + formatBytes(value);
 }
 
-export function formatUtc(timestamp) {
+const pragueDateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Prague",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZoneName: "short"
+});
+
+export function formatTimestamp(timestamp) {
   if (!timestamp) return "—";
   const date = new Date(typeof timestamp === "number" ? timestamp * 1000 : timestamp);
   if (Number.isNaN(date.getTime())) return String(timestamp);
-  return date.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+  const parts = Object.fromEntries(
+    pragueDateTimeFormatter.formatToParts(date).map((part) => [part.type, part.value])
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute} ${parts.timeZoneName}`;
 }
 
 export function extractInterfaces(target) {

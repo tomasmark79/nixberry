@@ -12,7 +12,7 @@
     extractInterfaces,
     formatBytes,
     formatDelta,
-    formatUtc,
+    formatTimestamp,
     groupLabel,
     platformLabel
   } from "./lib/format.js";
@@ -1865,7 +1865,7 @@
                         {#each targetData.backups.snapshots as snap}
                           <tr>
                             <td class="mono whitespace-nowrap">{snap.snapshotId}</td>
-                            <td class="mono whitespace-nowrap" style="color: var(--text-muted);">{formatUtc(snap.createdAt)}</td>
+                            <td class="mono whitespace-nowrap" style="color: var(--text-muted);">{formatTimestamp(snap.createdAt)}</td>
                             <td class="whitespace-nowrap"><span class="pill">{snap.state}</span></td>
                           </tr>
                         {/each}
@@ -1945,7 +1945,7 @@
                       {#each cleanupReport.targets[selectedName].generations as g}
                         <tr>
                           <td class="mono whitespace-nowrap">#{g.generation}</td>
-                          <td class="mono whitespace-nowrap" style="color: var(--text-muted);">{formatUtc(g.timestamp)}</td>
+                          <td class="mono whitespace-nowrap" style="color: var(--text-muted);">{formatTimestamp(g.timestamp)}</td>
                           <td class="mono whitespace-nowrap">{formatBytes(g.closureBytes)}</td>
                           <td><span class="pill {g.classification === 'protected' ? 'green' : 'amber'}">{g.classification}</span></td>
                           <td class="mono break-words" style="color: var(--text-muted);">{(g.protectedBy || []).join(", ") || "—"}</td>
