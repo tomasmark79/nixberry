@@ -1,0 +1,75 @@
+name: Bump version
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bump-version-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bump-version:
+    if: "!startsWith(github.event.head_commit.message, 'chore(release):') && github.actor != 'github-actions[bot]'"
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Increment patch version if VERSION was not changed manually
+        run: |
+          if git rev-parse --verify HEAD~1 >/dev/null 2>&1 && \
+             [ -n "$(git diff --name-only HEAD~1 HEAD -- VERSION)" ]; then
+            echo "VERSION was updated manually in this push; skipping auto-bump."
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          version_file = Path("VERSION")
+          current = version_file.read_text(encoding="utf-8").strip()
+          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", current)
+          if not match:
+              raise SystemExit(f"Unsupported VERSION format: {current!r}")
+          major, minor, patch = map(int, match.groups())
+          new_version = f"{major}.{minor}.{patch + 1}"
+          version_file.write_text(new_version + "\n", encoding="utf-8")
+
+          index_html = Path("web/index.html")
+          if index_html.is_file():
+              text = index_html.read_text(encoding="utf-8")
+              updated, count = re.subn(
+                  r'(<span class="badge" id="version-badge">)v[^<]+(</span>)',
+                  rf"\1v{new_version}\2",
+                  text,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit("Could not find version-badge in web/index.html")
+              index_html.write_text(updated, encoding="utf-8")
+
+          with open("new_version.txt", "w", encoding="utf-8") as fh:
+              fh.write(new_version)
+          PY
+
+          if [ ! -f new_version.txt ]; then
+            exit 0
+          fi
+
+          python3 web/sync-metadata.py
+          NEW_VERSION=$(cat new_version.txt)
+          rm -f new_version.txt
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION web/src/metadata.json web/index.html
+          git commit -m "chore(release): bump version to v${NEW_VERSION} [skip ci]"
+          git push
