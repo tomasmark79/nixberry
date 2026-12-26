@@ -89,6 +89,7 @@ class ConfigurationChecks(unittest.TestCase):
             '{ demo = { backend = "libvirt"; configuration = "web"; spec.name = "demo"; }; }')
         (self.root / "management/rpi").mkdir(parents=True, exist_ok=True)
         shutil.copyfile(Path(__file__).resolve().parents[1] / "rpi/security.nix", self.root / "management/rpi/security.nix")
+        shutil.copyfile(Path(__file__).resolve().parents[1] / "rpi/normalize-target.nix", self.root / "management/rpi/normalize-target.nix")
         targets = self.root / "machines/rpi"
         targets.mkdir(parents=True)
         (targets / "default.nix").write_text('{ pi = { configuration = "web"; hostName = "pi"; backup.enable = false; }; }')
