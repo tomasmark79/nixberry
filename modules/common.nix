@@ -32,6 +32,17 @@
   nix.settings.max-jobs = 1;
   nix.settings.cores = 4;
 
+  # Keep Nix store and systemd journals bounded across all NixBerry machines.
+  nix.gc = {
+    automatic = lib.mkDefault true;
+    dates = lib.mkDefault "weekly";
+    options = lib.mkDefault "--delete-older-than 30d";
+  };
+  nix.optimise.automatic = lib.mkDefault true;
+  services.journald.extraConfig = lib.mkDefault ''
+    SystemMaxUse=500M
+  '';
+
   networking.firewall.enable = true;
 
   environment.systemPackages = with pkgs; [
