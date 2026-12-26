@@ -19,6 +19,6 @@ assert mode == "none" || port != 22
   || throw "Early-boot SSH must use a different port from ordinary SSH (22).";
 assert imageDirectory == null || (builtins.isString imageDirectory && builtins.substring 0 1 imageDirectory == "/"
   && !(builtins.match ".*[\n\r].*" imageDirectory != null)
-  && !(builtins.substring 0 11 imageDirectory == "/nix/store/"))
+  && builtins.substring 0 11 imageDirectory != "/nix/store/")
   || throw "VM security.imageDirectory must be an absolute runtime path outside the Nix store.";
 { inherit mode unlock port imageDirectory; }

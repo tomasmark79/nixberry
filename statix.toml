@@ -1,0 +1,4 @@
+# Modules keep `{ ... }:` even when they do not currently use arguments.
+# Separate services.foo and services.bar blocks group settings by concern.
+# Explicit `x = a.x;` is often clearer than `inherit (a) x;` in package files.
+disabled = ["empty_pattern", "repeated_keys", "manual_inherit_from"]

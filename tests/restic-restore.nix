@@ -2,7 +2,6 @@
 { pkgs }:
 let
   lib = pkgs.lib;
-  tools = import ../management/deployment/capture-package.nix { inherit pkgs; };
   controller = import ../management/deployment/package.nix {
     inherit pkgs;
     registry = { instances = { }; targets = { }; hosts = { }; };

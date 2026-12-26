@@ -7,7 +7,7 @@ let
   bounded = name: maximum: builtins.isInt normalized.monitor.${name}
     && normalized.monitor.${name} >= 1 && normalized.monitor.${name} <= maximum;
   absolute = value: builtins.isString value && builtins.match "/[^[:cntrl:]]*" value != null
-    && !(builtins.substring 0 11 value == "/nix/store/");
+    && builtins.substring 0 11 value != "/nix/store/";
   enabled = backup.enable or false;
   normalized = {
     enable = enabled;

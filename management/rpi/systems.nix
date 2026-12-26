@@ -79,7 +79,7 @@ let
         })
       ];
     };
-  rpiSystems = builtins.mapAttrs (_: target: mkRpi target) rpiTargets;
+  rpiSystems = builtins.mapAttrs (_: mkRpi) rpiTargets;
   rpiDiskTools = builtins.mapAttrs (
     name: system:
     import ./disk-package.nix {

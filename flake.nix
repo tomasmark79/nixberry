@@ -90,7 +90,35 @@
         path = ./templates/default;
         description = "External NixBerry recipe flake using nixberry.lib.mkRecipe";
       };
+      formatter.x86_64-linux = vmPkgs.writeShellScriptBin "fmt" ''
+        set -euo pipefail
+        if [ "$#" -eq 0 ]; then
+          set -- .
+        fi
+        ${vmPkgs.findutils}/bin/find "$@" -type f \
+          -not -path '*/result/*' -not -path '*/.git/*' \
+          -name '*.nix' -exec ${vmPkgs.nixfmt}/bin/nixfmt {} +
+        ${vmPkgs.findutils}/bin/find "$@" -type f \
+          -not -path '*/result/*' -not -path '*/.git/*' \
+          -name '*.sh' -exec ${vmPkgs.shfmt}/bin/shfmt -ln bash -i 2 -w {} +
+      '';
       checks.x86_64-linux = {
+        nix-lint =
+          vmPkgs.runCommand "nixberry-nix-lint"
+            {
+              nativeBuildInputs = [
+                vmPkgs.statix
+                vmPkgs.deadnix
+              ];
+            }
+            ''
+              cp -r ${./.} source
+              chmod -R u+w source
+              cd source
+              statix check --config statix.toml .
+              deadnix --fail --no-lambda-pattern-names .
+              touch "$out"
+            '';
         router = import ./tests/router.nix {
           pkgs = vmPkgs;
           inherit emcx hstrSource nixoncpp;
@@ -132,6 +160,7 @@
         packages = with vmPkgs; [
           actionlint
           bash
+          deadnix
           gettext
           git
           jq
@@ -142,6 +171,7 @@
           python3
           ruff
           shellcheck
+          statix
         ];
       };
     };

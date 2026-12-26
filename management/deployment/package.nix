@@ -119,11 +119,11 @@ let
             if backend == "libvirt" then "vm" else backend
           }-${action}";
         })
-        ([
+        [
           "create"
           "install"
           "provision"
-        ])
+        ]
     )
   ) (pkgs.lib.filterAttrs (_: target: !target.offline) registry.instances);
   manifest = pkgs.writeText "nixberry-deployment.json" (

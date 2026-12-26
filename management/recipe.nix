@@ -82,8 +82,6 @@ let
         configurations = resolvedConfigurations;
       };
       inherit (rpi)
-        mkRpi
-        mkRpiManifest
         rpiSystems
         rpiDiskTools
         rpiRecoveries

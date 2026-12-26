@@ -16,7 +16,7 @@ from messages import _, ArgumentParser, error, info, success
 TOOLS = (
     "nix", "nix-instantiate", "nix-build", "nix-store", "git", "bash", "msgfmt",
     "jq", "xmllint", "nvd", "pwsh", "ruff", "shellcheck", "actionlint",
-    "ssh", "sftp", "ssh-keygen",
+    "statix", "deadnix", "ssh", "sftp", "ssh-keygen",
 )
 SUITES = (
     "management/deployment", "management/libvirt", "management/hyperv",
@@ -78,6 +78,8 @@ def syntax_checks(recipe, files, environment):
             "}; if($failed){exit 1}"
         )
         run(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], recipe, environment)
+    run(["statix", "check", "--config", "statix.toml", "."], recipe, environment, label="statix")
+    run(["deadnix", "--fail", "--no-lambda-pattern-names", "."], recipe, environment, label="deadnix")
     run(["ruff", "check", "--select", "F821,F822,F823", "--exclude", "campaign_host.py", "management"],
         recipe, environment, label="python-names")
     run(["shellcheck", "-s", "bash", "--severity=error", *shell], recipe, environment, label="shellcheck")

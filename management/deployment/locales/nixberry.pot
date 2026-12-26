@@ -289,11 +289,11 @@ msgstr ""
 msgid "Additional libvirt networks must use NAT or isolated forwarding."
 msgstr ""
 
-#: ui/server.py:365
+#: ui/server.py:366
 msgid "Address is only supported for plan actions."
 msgstr ""
 
-#: ui/server.py:248
+#: ui/server.py:249
 msgid "Address is only supported for unlock and reproduce terminal sessions."
 msgstr ""
 
@@ -330,7 +330,7 @@ msgstr ""
 msgid "All inventory checks passed; no VMs or hosts were contacted."
 msgstr ""
 
-#: deployment/check_ci.py:141
+#: deployment/check_ci.py:143
 msgid "All selected CI checks passed."
 msgstr ""
 
@@ -573,7 +573,7 @@ msgstr ""
 msgid "CD-ROM does not match."
 msgstr ""
 
-#: deployment/check_ci.py:112
+#: deployment/check_ci.py:114
 #, python-brace-format
 msgid "CI recipe copy: {path}."
 msgstr ""
@@ -752,7 +752,7 @@ msgstr ""
 msgid "Choose a new backup schedule directory outside the recipe."
 msgstr ""
 
-#: deployment/scaffold.py:49 ui/server.py:264
+#: deployment/scaffold.py:49 ui/server.py:265
 msgid "Choose a new target name: 1–40 lowercase letters, digits and hyphens, starting with a letter."
 msgstr ""
 
@@ -852,7 +852,7 @@ msgstr ""
 msgid "Configuring the serial console to capture potential kernel panics…"
 msgstr ""
 
-#: deployment/recovery_recipe.py:179
+#: deployment/recovery_recipe.py:198
 msgid "Conflicting file and directory paths in recovery recipe archive."
 msgstr ""
 
@@ -934,7 +934,7 @@ msgstr ""
 msgid "Could not request VM shutdown."
 msgstr ""
 
-#: ui/server.py:1147
+#: ui/server.py:1148
 msgid "Could not verify target before deployment."
 msgstr ""
 
@@ -954,7 +954,7 @@ msgstr ""
 msgid "Created (UTC)"
 msgstr ""
 
-#: ui/server.py:289
+#: ui/server.py:290
 msgid "Creating a declaration requires explicit confirmation."
 msgstr ""
 
@@ -1004,7 +1004,7 @@ msgstr ""
 msgid "Deploy a prebuilt disk or installation ISO through a unified adapter."
 msgstr ""
 
-#: deployment/dispatch.py:22 deployment/host_agent.py:257 deployment/runtime.py:251 hyperv/host.ps1:44 hyperv/manage.py:95 ui/server.py:280
+#: deployment/dispatch.py:22 deployment/host_agent.py:257 deployment/runtime.py:251 hyperv/host.ps1:44 hyperv/manage.py:95 ui/server.py:281
 msgid "Deployment method must be iso or image."
 msgstr ""
 
@@ -1086,7 +1086,7 @@ msgstr ""
 msgid "Direct SSH to VM: {endpoint}; verifying the SSH key and declared hostname."
 msgstr ""
 
-#: ui/server.py:1414
+#: ui/server.py:1423
 msgid "Directory containing the built static SPA bundle"
 msgstr ""
 
@@ -1186,7 +1186,7 @@ msgstr ""
 msgid "Disko does not match."
 msgstr ""
 
-#: ui/server.py:1424
+#: ui/server.py:1433
 msgid "Do not open the browser automatically"
 msgstr ""
 
@@ -1280,7 +1280,7 @@ msgstr ""
 msgid "Encrypted image prepared. Keep the passphrase separately; verify a complete locked boot and remote unlock before relying on it."
 msgstr ""
 
-#: ui/server.py:1151
+#: ui/server.py:1152
 msgid "Encrypted targets require interactive terminal deployment."
 msgstr ""
 
@@ -1313,11 +1313,11 @@ msgstr ""
 msgid "Explicit verified destination machine ID"
 msgstr ""
 
-#: ui/server.py:754
+#: ui/server.py:755
 msgid "Export output path differs from the verified plan."
 msgstr ""
 
-#: ui/server.py:338
+#: ui/server.py:339
 msgid "Export requires a valid output directory path."
 msgstr ""
 
@@ -1330,7 +1330,7 @@ msgstr ""
 msgid "Extract a translation template from Python, Bash and PowerShell without extra dependencies."
 msgstr ""
 
-#: ui/server.py:1444
+#: ui/server.py:1453
 #, python-brace-format
 msgid "Failed to load token file {path}: {error}"
 msgstr ""
@@ -1509,7 +1509,7 @@ msgstr ""
 msgid "Independent backup reads do not accept --apply."
 msgstr ""
 
-#: ui/server.py:351
+#: ui/server.py:352
 msgid "Independent backup-check with backupAccess requires maxAgeSeconds."
 msgstr ""
 
@@ -1738,7 +1738,7 @@ msgstr ""
 msgid "Invalid backup policy in the target declaration."
 msgstr ""
 
-#: ui/server.py:347
+#: ui/server.py:348
 msgid "Invalid backupAccess path."
 msgstr ""
 
@@ -1755,7 +1755,7 @@ msgstr ""
 msgid "Invalid closure metadata received for comparison."
 msgstr ""
 
-#: ui/server.py:277
+#: ui/server.py:278
 msgid "Invalid configuration name."
 msgstr ""
 
@@ -1779,7 +1779,7 @@ msgstr ""
 msgid "Invalid host hostname."
 msgstr ""
 
-#: ui/server.py:274
+#: ui/server.py:275
 msgid "Invalid host name."
 msgstr ""
 
@@ -1795,7 +1795,7 @@ msgstr ""
 msgid "Invalid ip route response."
 msgstr ""
 
-#: ui/server.py:220
+#: ui/server.py:221
 msgid "Invalid local disk path."
 msgstr ""
 
@@ -1815,7 +1815,7 @@ msgstr ""
 msgid "Invalid private restore transaction directory."
 msgstr ""
 
-#: deployment/recovery_recipe.py:190
+#: deployment/recovery_recipe.py:209
 msgid "Invalid recovery recipe archive."
 msgstr ""
 
@@ -1855,7 +1855,7 @@ msgstr ""
 msgid "Invalid test host name."
 msgstr ""
 
-#: ui/server.py:209 ui/server.py:213
+#: ui/server.py:210 ui/server.py:214
 msgid "Invalid unlock address."
 msgstr ""
 
@@ -1944,7 +1944,7 @@ msgstr ""
 msgid "Linked configuration is not a directory with a regular default.nix: {path}."
 msgstr ""
 
-#: ui/server.py:1457
+#: ui/server.py:1466
 #, python-brace-format
 msgid "Listening on 127.0.0.1:{port}"
 msgstr ""
@@ -1983,11 +1983,11 @@ msgstr ""
 msgid "Local SSD: {device}; serial: {serial}; capacity: {capacity} bytes."
 msgstr ""
 
-#: ui/server.py:366
+#: ui/server.py:367
 msgid "Local disk is only supported for plan actions."
 msgstr ""
 
-#: ui/server.py:249
+#: ui/server.py:250
 msgid "Local disk is only supported for reproduce terminal sessions."
 msgstr ""
 
@@ -1999,7 +1999,7 @@ msgstr ""
 msgid "Loopback TCP port for ui on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
-#: ui/server.py:1409
+#: ui/server.py:1418
 msgid "Loopback TCP port on 127.0.0.1 (0 picks a free port)"
 msgstr ""
 
@@ -2142,7 +2142,7 @@ msgstr ""
 msgid "No unpublished restore transaction exists to abort."
 msgstr ""
 
-#: ui/server.py:1435
+#: ui/server.py:1444
 #, python-brace-format
 msgid "Not a NixBerry recipe directory (missing flake.nix): {recipe}"
 msgstr ""
@@ -2177,7 +2177,7 @@ msgstr ""
 msgid "Offline declaration: edit capacity and deployment parameters in the file before export."
 msgstr ""
 
-#: deployment/scaffold.py:39 ui/server.py:271
+#: deployment/scaffold.py:39 ui/server.py:272
 msgid "Offline preparation cannot be combined with --host."
 msgstr ""
 
@@ -2209,7 +2209,7 @@ msgstr ""
 msgid "Only verify the plan without writing"
 msgstr ""
 
-#: ui/server.py:1458
+#: ui/server.py:1467
 #, python-brace-format
 msgid "Open: {url}"
 msgstr ""
@@ -2251,7 +2251,7 @@ msgstr ""
 msgid "Outputs transferred and verified. Partitions, the active system and RPi boot state were not changed."
 msgstr ""
 
-#: ui/server.py:1419
+#: ui/server.py:1428
 msgid "Override nixberry CLI command"
 msgstr ""
 
@@ -2263,7 +2263,7 @@ msgstr ""
 msgid "Part of the diagnostic response is missing."
 msgstr ""
 
-#: ui/server.py:1403
+#: ui/server.py:1412
 msgid "Path to the NixBerry recipe directory (defaults to NIXBERRY_RECIPE or cwd)"
 msgstr ""
 
@@ -2287,15 +2287,15 @@ msgstr ""
 msgid "Pinned installation manifest does not match."
 msgstr ""
 
-#: ui/server.py:750
+#: ui/server.py:751
 msgid "Plan job did not complete successfully."
 msgstr ""
 
-#: ui/server.py:748
+#: ui/server.py:749
 msgid "Plan job does not match the requested target or operation."
 msgstr ""
 
-#: ui/server.py:752
+#: ui/server.py:753
 msgid "Plan job has already been consumed; run a fresh plan."
 msgstr ""
 
@@ -2530,7 +2530,7 @@ msgstr ""
 msgid "Read or create a persistent bearer token file (0600) for ui"
 msgstr ""
 
-#: ui/server.py:1429
+#: ui/server.py:1438
 msgid "Read or create a persistent bearer token file (0600) instead of a per-session token"
 msgstr ""
 
@@ -2551,7 +2551,7 @@ msgstr ""
 msgid "Receive bounded restore credentials through SSH standard input"
 msgstr ""
 
-#: ui/server.py:1456
+#: ui/server.py:1465
 #, python-brace-format
 msgid "Recipe: {recipe}"
 msgstr ""
@@ -2585,11 +2585,11 @@ msgstr ""
 msgid "Recovery interface: {interface}"
 msgstr ""
 
-#: deployment/recovery_recipe.py:187
+#: deployment/recovery_recipe.py:206
 msgid "Recovery recipe archive does not match its sealed file manifest."
 msgstr ""
 
-#: deployment/recovery_recipe.py:103 deployment/recovery_recipe.py:151 deployment/recovery_recipe.py:162 deployment/restic_backup.py:367
+#: deployment/recovery_recipe.py:122 deployment/recovery_recipe.py:170 deployment/recovery_recipe.py:181 deployment/restic_backup.py:367
 msgid "Recovery recipe archive exceeds its size limit."
 msgstr ""
 
@@ -2597,7 +2597,7 @@ msgstr ""
 msgid "Recovery recipe source must not contain symbolic links."
 msgstr ""
 
-#: deployment/recovery_recipe.py:107 deployment/recovery_recipe.py:55
+#: deployment/recovery_recipe.py:126 deployment/recovery_recipe.py:55
 msgid "Recovery recipes require regular source files and directories."
 msgstr ""
 
@@ -2605,11 +2605,11 @@ msgstr ""
 msgid "Recovery requires a new output directory; existing data is never overwritten."
 msgstr ""
 
-#: deployment/recovery_recipe.py:84 deployment/recovery_recipe.py:89
+#: deployment/recovery_recipe.py:87 deployment/recovery_recipe.py:92
 msgid "Recovery requires one regular source for each selected configuration."
 msgstr ""
 
-#: deployment/recovery_recipe.py:139 deployment/recovery_recipe.py:146 deployment/recovery_recipe.py:172
+#: deployment/recovery_recipe.py:158 deployment/recovery_recipe.py:165 deployment/recovery_recipe.py:191
 msgid "Recovery requires portable pinned flake inputs."
 msgstr ""
 
@@ -2621,7 +2621,7 @@ msgstr ""
 msgid "Recovery transfer requires a full SHA256 archive identity."
 msgstr ""
 
-#: ui/server.py:745
+#: ui/server.py:746
 msgid "Referenced plan job was not found."
 msgstr ""
 
@@ -2683,7 +2683,7 @@ msgstr ""
 msgid "Repository initialization requires a new repository identity file."
 msgstr ""
 
-#: deployment/check_ci.py:107
+#: deployment/check_ci.py:109
 #, python-brace-format
 msgid "Required CI tools are missing: {tools}."
 msgstr ""
@@ -2741,7 +2741,7 @@ msgstr ""
 msgid "Reset requires an unambiguous apply mode."
 msgstr ""
 
-#: ui/server.py:325
+#: ui/server.py:326
 msgid "Reset requires confirming the exact target name."
 msgstr ""
 
@@ -2919,7 +2919,7 @@ msgstr ""
 msgid "Root filesystem for a new VM declaration; defaults to ext4"
 msgstr ""
 
-#: deployment/runtime.py:311 deployment/scaffold.py:37 hyperv/manage.py:50 libvirt/install.py:84 ui/server.py:283
+#: deployment/runtime.py:311 deployment/scaffold.py:37 hyperv/manage.py:50 libvirt/install.py:84 ui/server.py:284
 msgid "Root filesystem must be ext4 or btrfs."
 msgstr ""
 
@@ -2939,7 +2939,7 @@ msgstr ""
 msgid "Run diff through the nixberry launcher with a complete pinned recipe."
 msgstr ""
 
-#: deployment/check_ci.py:101
+#: deployment/check_ci.py:103
 msgid "Run isolated NixBerry CI checks without contacting hosts."
 msgstr ""
 
@@ -3035,7 +3035,7 @@ msgstr ""
 msgid "Secure Boot is not disabled."
 msgstr ""
 
-#: ui/server.py:286
+#: ui/server.py:287
 msgid "Security mode must be none or luks."
 msgstr ""
 
@@ -3074,7 +3074,7 @@ msgstr ""
 msgid "Select an explicit snapshot ID from the local snapshot inventory."
 msgstr ""
 
-#: deployment/check_ci.py:103
+#: deployment/check_ci.py:105
 msgid "Select regression checks, inventory checks, or both."
 msgstr ""
 
@@ -3129,7 +3129,7 @@ msgstr ""
 msgid "Show help and exit"
 msgstr ""
 
-#: ui/server.py:1464
+#: ui/server.py:1473
 msgid "Shutting down."
 msgstr ""
 
@@ -3235,7 +3235,7 @@ msgstr ""
 msgid "Staging, recovery or interrupted creation; review is required."
 msgstr ""
 
-#: ui/server.py:1394
+#: ui/server.py:1403
 msgid "Start the local NixBerry Mission Control web UI."
 msgstr ""
 
@@ -3393,7 +3393,7 @@ msgstr ""
 msgid "Target: {value1}\nPlatform: {value2}"
 msgstr ""
 
-#: ui/server.py:576
+#: ui/server.py:577
 msgid "Terminal session is not running."
 msgstr ""
 
@@ -4870,15 +4870,15 @@ msgstr ""
 msgid "There is not enough storage space for the image and declared VM capacity."
 msgstr ""
 
-#: ui/server.py:341
+#: ui/server.py:342
 msgid "This action does not accept an output path."
 msgstr ""
 
-#: ui/server.py:345
+#: ui/server.py:346
 msgid "This action does not accept backupAccess."
 msgstr ""
 
-#: ui/server.py:356
+#: ui/server.py:357
 msgid "This action does not accept maxAgeSeconds."
 msgstr ""
 
@@ -5041,15 +5041,15 @@ msgstr ""
 msgid "Unsafe capture state file."
 msgstr ""
 
-#: deployment/recovery_recipe.py:159
+#: deployment/recovery_recipe.py:178
 msgid "Unsafe or duplicate entry in recovery recipe archive."
 msgstr ""
 
-#: deployment/recovery_recipe.py:132 deployment/recovery_recipe.py:177
+#: deployment/recovery_recipe.py:151 deployment/recovery_recipe.py:196
 msgid "Unsafe path in recovery recipe archive."
 msgstr ""
 
-#: deployment/scaffold.py:47 ui/server.py:267
+#: deployment/scaffold.py:47 ui/server.py:268
 msgid "Unsupported backend for a new declaration."
 msgstr ""
 
@@ -5065,7 +5065,7 @@ msgstr ""
 msgid "Unsupported nvd metadata query."
 msgstr ""
 
-#: ui/server.py:237 ui/server.py:261 ui/server.py:317
+#: ui/server.py:238 ui/server.py:262 ui/server.py:318
 #, python-brace-format
 msgid "Unsupported parameters: {params}."
 msgstr ""
@@ -5078,7 +5078,7 @@ msgstr ""
 msgid "Unsupported special file in application restoration."
 msgstr ""
 
-#: ui/server.py:239
+#: ui/server.py:240
 msgid "Unsupported terminal mode."
 msgstr ""
 
@@ -5293,7 +5293,7 @@ msgstr ""
 msgid "Waiting for the installation VM to shut down gracefully; the ISO remains attached."
 msgstr ""
 
-#: ui/server.py:1149
+#: ui/server.py:1150
 msgid "Web deployment only supports managed VM targets."
 msgstr ""
 
@@ -5327,11 +5327,11 @@ msgstr ""
 msgid "Without --apply, no target connection, build or system change is performed."
 msgstr ""
 
-#: ui/server.py:323
+#: ui/server.py:324
 msgid "Write operations require a verified planJobId."
 msgstr ""
 
-#: ui/server.py:321
+#: ui/server.py:322
 msgid "Write operations require explicit confirmation."
 msgstr ""
 
@@ -5371,15 +5371,15 @@ msgstr ""
 msgid "configured"
 msgstr ""
 
-#: ui/server.py:367
+#: ui/server.py:368
 msgid "eraseExisting is only supported for plan actions."
 msgstr ""
 
-#: ui/server.py:250
+#: ui/server.py:251
 msgid "eraseExisting is only supported for reproduce terminal sessions."
 msgstr ""
 
-#: ui/server.py:227
+#: ui/server.py:228
 msgid "eraseExisting must be a boolean."
 msgstr ""
 
@@ -5399,11 +5399,11 @@ msgstr ""
 msgid "management not configured"
 msgstr ""
 
-#: ui/server.py:353
+#: ui/server.py:354
 msgid "maxAgeSeconds must be an integer between 1 and 31536000."
 msgstr ""
 
-#: ui/server.py:358
+#: ui/server.py:359
 msgid "maxAgeSeconds requires backupAccess for backup-check."
 msgstr ""
 
