@@ -348,6 +348,25 @@ printf '%s\\n' "${COMPREPLY[@]}"
                 )
                 self.assertEqual(sorted(line for line in result.stdout.splitlines() if line), ["broucek", "rpilab"])
 
+    def test_external_rpi_only_mkrecipe_completes_without_vm_directory(self):
+        external = Path(self.tmp.name) / "rpi-only-flake"
+        (external / "machines/rpi").mkdir(parents=True)
+        (external / "flake.nix").write_text("{}\n")
+        (external / "machines/rpi/broucek.nix").write_text('{ hostName = "broucek"; }\n')
+        script = '''
+source "$1/completion.bash"
+COMP_WORDS=(nixberry update "")
+COMP_CWORD=2
+_nixberry_complete
+printf '%s\\n' "${COMPREPLY[@]}"
+'''
+        result = subprocess.run(
+            [shutil.which("bash"), "--noprofile", "--norc", "-c", script, "test", str(self.root)],
+            env={"PATH": "", "NIXBERRY_DEFAULT_RECIPE": str(external)},
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(sorted(line for line in result.stdout.splitlines() if line), ["broucek"])
+
 
 if __name__ == "__main__":
     unittest.main()
