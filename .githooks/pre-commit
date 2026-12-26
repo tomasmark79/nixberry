@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root=$(git rev-parse --show-toplevel)
+git_dir=$(git rev-parse --git-dir)
+cd "$repo_root"
+
+# Bump only on direct commits to main (skip detached HEAD and feature branches).
+branch=$(git symbolic-ref --short HEAD 2>/dev/null || true)
+[[ $branch == main ]] || exit 0
+
+# Skip automatic bumps during merges, rebases, or cherry-picks.
+for marker in MERGE_HEAD rebase-merge rebase-apply CHERRY_PICK_HEAD; do
+  [[ -e $git_dir/$marker ]] && exit 0
+done
+
+# Nothing staged -> nothing to bump.
+git diff --cached --quiet && exit 0
+
+# Respect manual version bumps (e.g. minor/major updates already staged in VERSION).
+if git diff --cached --name-only -- VERSION | grep -qx 'VERSION'; then
+  exit 0
+fi
+
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+version_file = Path("VERSION")
+current = version_file.read_text(encoding="utf-8").strip()
+match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", current)
+if not match:
+    raise SystemExit(f"Unsupported VERSION format: {current!r}")
+major, minor, patch = map(int, match.groups())
+new_version = f"{major}.{minor}.{patch + 1}"
+version_file.write_text(new_version + "\n", encoding="utf-8")
+
+index_html = Path("web/index.html")
+if index_html.is_file():
+    text = index_html.read_text(encoding="utf-8")
+    updated, count = re.subn(
+        r'(<span class="badge" id="version-badge">)v[^<]+(</span>)',
+        rf"\1v{new_version}\2",
+        text,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("Could not find version-badge in web/index.html")
+    index_html.write_text(updated, encoding="utf-8")
+
+print(f"[nixberry pre-commit] Version bumped: {current} -> {new_version}")
+PY
+
+python3 web/sync-metadata.py
+git add VERSION web/src/metadata.json web/index.html
