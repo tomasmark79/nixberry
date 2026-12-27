@@ -2,8 +2,9 @@
   description = "NixBerry — declarative NixOS server deployment and management for VMs and Raspberry Pi 5";
 
   inputs = {
-    # nixos-anywhere uses the same revision as the installation SD.
-    nixpkgs.url = "github:NixOS/nixpkgs/7a0f122f5090cf4c2ade2a13a0e229d4e19ba71f";
+    # Follow nixos-raspberrypi's nixpkgs so disko, nixos-anywhere, emcx and
+    # installation media share one pinned revision.
+    nixpkgs.follows = "nixos-raspberrypi/nixpkgs";
     # Selected applications may use unstable independently of the system base.
     unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Upstream package; dependencies share the pinned NixBerry base.
@@ -40,7 +41,6 @@
 
   outputs =
     {
-      nixpkgs,
       unstable,
       nixoncpp,
       emcx,
