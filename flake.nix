@@ -76,7 +76,7 @@
     selfRecipe
     // {
       lib = {
-        inherit (recipeLib) mkRecipe;
+        inherit (recipeLib) mkRecipe mkNixLintCheck;
       };
       nixosModules = {
         common = ./modules/common.nix;
@@ -90,35 +90,11 @@
         path = ./templates/default;
         description = "External NixBerry recipe flake using nixberry.lib.mkRecipe";
       };
-      formatter.x86_64-linux = vmPkgs.writeShellScriptBin "fmt" ''
-        set -euo pipefail
-        if [ "$#" -eq 0 ]; then
-          set -- .
-        fi
-        ${vmPkgs.findutils}/bin/find "$@" -type f \
-          -not -path '*/result/*' -not -path '*/.git/*' \
-          -name '*.nix' -exec ${vmPkgs.nixfmt}/bin/nixfmt {} +
-        ${vmPkgs.findutils}/bin/find "$@" -type f \
-          -not -path '*/result/*' -not -path '*/.git/*' \
-          -name '*.sh' -exec ${vmPkgs.shfmt}/bin/shfmt -ln bash -i 2 -w {} +
-      '';
       checks.x86_64-linux = {
-        nix-lint =
-          vmPkgs.runCommand "nixberry-nix-lint"
-            {
-              nativeBuildInputs = [
-                vmPkgs.statix
-                vmPkgs.deadnix
-              ];
-            }
-            ''
-              cp -r ${./.} source
-              chmod -R u+w source
-              cd source
-              statix check --config statix.toml .
-              deadnix --fail --no-lambda-pattern-names .
-              touch "$out"
-            '';
+        nix-lint = recipeLib.mkNixLintCheck {
+          src = ./.;
+          name = "nixberry-nix-lint";
+        };
         router = import ./tests/router.nix {
           pkgs = vmPkgs;
           inherit emcx hstrSource nixoncpp;
@@ -153,8 +129,15 @@
             };
           };
       };
-      checks.aarch64-linux.dosbox-pure = import ./tests/dosbox-pure.nix {
-        pkgs = nixos-raspberrypi.inputs.nixpkgs.legacyPackages.aarch64-linux;
+      checks.aarch64-linux = {
+        nix-lint = recipeLib.mkNixLintCheck {
+          src = ./.;
+          system = "aarch64-linux";
+          name = "nixberry-nix-lint";
+        };
+        dosbox-pure = import ./tests/dosbox-pure.nix {
+          pkgs = nixos-raspberrypi.inputs.nixpkgs.legacyPackages.aarch64-linux;
+        };
       };
       devShells.x86_64-linux.ci = vmPkgs.mkShellNoCC {
         packages = with vmPkgs; [

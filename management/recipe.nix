@@ -14,6 +14,52 @@ let
   version = lib.removeSuffix "\n" (builtins.readFile ../VERSION);
   deploymentSource = import ./deployment/source-package.nix { pkgs = vmPkgs; };
   uiPackage = import ./ui/package.nix { pkgs = vmPkgs; };
+  mkFormatter =
+    system:
+    let
+      pkgs = nixos-raspberrypi.inputs.nixpkgs.legacyPackages.${system};
+    in
+    pkgs.writeShellScriptBin "fmt" ''
+      set -euo pipefail
+      if [ "$#" -eq 0 ]; then
+        set -- .
+      fi
+      ${pkgs.findutils}/bin/find "$@" -type f \
+        -not -path '*/result/*' -not -path '*/.git/*' \
+        -name '*.nix' -exec ${pkgs.nixfmt}/bin/nixfmt {} +
+      ${pkgs.findutils}/bin/find "$@" -type f \
+        -not -path '*/result/*' -not -path '*/.git/*' \
+        -name '*.sh' -exec ${pkgs.shfmt}/bin/shfmt -ln bash -i 2 -w {} +
+    '';
+  mkNixLintCheck =
+    {
+      src,
+      system ? "x86_64-linux",
+      name ? "nix-lint",
+      statixConfig ? "statix.toml",
+    }:
+    let
+      pkgs = nixos-raspberrypi.inputs.nixpkgs.legacyPackages.${system};
+    in
+    pkgs.runCommand name
+      {
+        nativeBuildInputs = [
+          pkgs.statix
+          pkgs.deadnix
+        ];
+      }
+      ''
+        cp -r ${src} source
+        chmod -R u+w source
+        cd source
+        if [ -n ${lib.escapeShellArg statixConfig} ] && [ -f ${lib.escapeShellArg statixConfig} ]; then
+          statix check --config ${lib.escapeShellArg statixConfig} .
+        else
+          statix check .
+        fi
+        deadnix --fail --no-lambda-pattern-names .
+        touch "$out"
+      '';
   loadAttrOrPath =
     value:
     if builtins.isPath value then
@@ -101,7 +147,8 @@ let
         mkPortableImage
         vmImages
         ;
-      images = vmImages // builtins.mapAttrs (_: _: rpiInstaller.config.system.build.sdImage) resolvedRpiTargets;
+      images =
+        vmImages // builtins.mapAttrs (_: _: rpiInstaller.config.system.build.sdImage) resolvedRpiTargets;
       deploymentTools = import ./deployment/package.nix {
         pkgs = vmPkgs;
         registry = deployment;
@@ -231,6 +278,10 @@ let
           ) rpiInstaller.config.environment.systemPackages
         );
       };
+      formatter = lib.genAttrs [
+        "x86_64-linux"
+        "aarch64-linux"
+      ] mkFormatter;
       apps.x86_64-linux = {
         nixberry-source = {
           type = "app";
@@ -279,5 +330,5 @@ let
     };
 in
 {
-  inherit mkRecipe mkRpiCheck;
+  inherit mkRecipe mkRpiCheck mkNixLintCheck;
 }

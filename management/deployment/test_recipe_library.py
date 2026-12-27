@@ -39,6 +39,8 @@ class RecipeLibraryTests(unittest.TestCase):
           let f = builtins.getFlake {json.dumps(self.nixberry_uri)}; in {{
             metadata = f.nixberryMetadata;
             hasMkRecipe = builtins.isFunction f.lib.mkRecipe;
+            hasMkNixLintCheck = builtins.isFunction f.lib.mkNixLintCheck;
+            formatterSystems = builtins.attrNames f.formatter;
             moduleNames = builtins.attrNames f.nixosModules;
             hasDefaultTemplate = builtins.hasAttr "default" f.templates;
             hasInternal = builtins.hasAttr "_internal" f;
@@ -47,6 +49,8 @@ class RecipeLibraryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(result.stdout)
         self.assertTrue(data["hasMkRecipe"])
+        self.assertTrue(data["hasMkNixLintCheck"])
+        self.assertEqual(sorted(data["formatterSystems"]), ["aarch64-linux", "x86_64-linux"])
         self.assertTrue(data["hasDefaultTemplate"])
         self.assertFalse(data["hasInternal"])
         self.assertEqual(

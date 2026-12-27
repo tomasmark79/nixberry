@@ -27,7 +27,7 @@
     "none",
     "luks"
   ],
-  "version": "0.3.5",
+  "version": "0.3.6",
   "vmBackends": [
     "libvirt",
     "hyperv",
