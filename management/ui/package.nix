@@ -6,6 +6,8 @@ let
     source = pkgs.runCommand "nixberry-ui-backend-src" { } ''
       mkdir -p "$out"
       cp ${../deployment/messages.py} "$out/messages.py"
+      cp ${./cli_builders.py} "$out/cli_builders.py"
+      cp ${./sessions.py} "$out/sessions.py"
       cp ${./server.py} "$out/server.py"
     '';
   };
