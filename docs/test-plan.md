@@ -17,8 +17,8 @@ nix develop --no-write-lock-file path:.#ci --command python3 management/deployme
 
 The locked `ci` shell supplies tools while retaining the installed Nix client.
 The runner checks catalogue freshness before compilation, Python/Nix/Bash/
-PowerShell/workflow syntax, unresolved names, shell errors, all Python suites and
-isolated inventory variants. Missing tools, failed tests and skipped tests fail
+PowerShell/workflow syntax, `statix` and `deadnix` Nix lint checks, unresolved
+names, shell errors, all Python suites and isolated inventory variants. Missing tools, failed tests and skipped tests fail
 the run. It builds management tools and small fixtures, not guest systems/media.
 Select `--suite regression` or `--suite inventory` to narrow the run.
 
@@ -41,6 +41,7 @@ python3 -m unittest discover -s management/libvirt -p 'test_*.py'
 python3 -m unittest discover -s management/hyperv -p 'test_*.py'
 python3 -m unittest discover -s management/rpi -p 'test_*.py'
 python3 -m unittest discover -s management/proxmox/lab -p 'test_*.py'
+python3 -m unittest discover -s management/ui -p 'test_*.py' # UI backend tests (not in check_ci.py).
 python3 management/deployment/check_inventory.py
 ```
 
@@ -73,6 +74,7 @@ checks relevant to the change:
 
 | `checks.x86_64-linux.NAME` | What to verify |
 | --- | --- |
+| `nix-lint` | `statix` and `deadnix` checks via `lib.mkNixLintCheck`. Also available for `aarch64-linux`. |
 | `rpi-local-ssd` | Real partitioning of a disposable disk, ARM binfmt, closure/boot-file installation, mount protection and explicit repeated erase. |
 | `snapshots` | Actual Btrfs capture, stable read-only view, writer recovery, nested-root refusal, mounted-reference protection and both update-generation locks. |
 | `restic-backup` | Btrfs/ext4 sources with SFTP storage, explicit init/staging, source-timer execution, strict-host-key refusal, complete payload authentication, maintenance and source-loss reads. |

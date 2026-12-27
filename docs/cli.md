@@ -81,7 +81,7 @@ Preparation accepts `--json`; unlocking is interactive. Neither command accepts
 | `doctor [TARGET]` | Operational diagnostics without building the target system. |
 | `verify TARGET` | Identity, installation, services and recipe consistency checks. |
 | `cleanup [TARGET]` | Preview generations, VMs and images; deletes nothing. |
-| `ui [--port PORT] [--no-open] [--token-file PATH]` | Start the local web UI on `127.0.0.1` with a per-session or persistent token file (Plan → Apply gates and VM declaration wizard). |
+| `ui [--port PORT] [--no-open] [--recipe PATH] [--token-file PATH]` | Start the local web UI on `127.0.0.1` with a per-session or persistent token file (Plan → Apply gates and VM declaration wizard). |
 
 Without a target, `status`, `doctor` and `cleanup` cover the whole inventory.
 `list`, `show` and read-only probes do not need system or media builds.
@@ -241,6 +241,8 @@ See [bundle contents and handoff](offline.md).
 | --- | --- |
 | `--help`, `--version` | Tool help and version. |
 | `--method image|iso` | VM `new-*`, `show`, `plan`, `create`, `install`, `provision`, `reproduce`, `export`. |
+| `--filesystem ext4|btrfs` | Only `new-*` (root filesystem for the new VM declaration). |
+| `--security none|luks|confidential` | Only `new-*` (security mode for the new VM declaration). |
 | `--configuration NAME` | Only `new-*`; edit the declaration for an existing target. |
 | `--offline` | Only `new-*` without `--host`. |
 | `--ssh root@HOST[:PORT]` | Offline VM system management, local Btrfs snapshots, Restic backup maintenance and prepared restore; providers use declared access. |
@@ -256,6 +258,7 @@ See [bundle contents and handoff](offline.md).
 | `--erase-existing` | Only RPi `plan` and `reproduce`. |
 | `--key-file FILE` | VM `prepare-image`, or encrypted RPi `plan`/`reproduce`; otherwise prompt on execution. |
 | `--initrd-key-file FILE` | Encrypted RPi `plan`/`reproduce`; private SSH key matching `security.initrdHostKey`. |
+| `--port PORT`, `--no-open`, `--recipe PATH`, `--token-file PATH` | Only `ui`. |
 | `--json` | `list`, `show`, `status`, `probe`, `plan`, `reset`, `verify`, `update`, `diff`, `diffg`, `new-*`, `doctor`, `cleanup`, `export`, `prepare-image`, and all snapshot and backup commands described above. |
 
 `--apply` and `--dry-run` are mutually exclusive. Read-only diagnostics

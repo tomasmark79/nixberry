@@ -14,8 +14,10 @@
 | Hardware and boot | `platforms/rpi/`, `platforms/vm/` |
 | Physical RPi and SSD | [machines/rpi/](../machines/rpi/default.nix) |
 | Public Nix outputs and composition entry point | [flake.nix](../flake.nix) |
+| Reusable recipe composer, shared formatter and lint helper | [management/recipe.nix](../management/recipe.nix) |
 | Physical system, recovery media and tool composition | [management/rpi/systems.nix](../management/rpi/systems.nix) |
 | VM system, installation media and tool composition | [management/vm/systems.nix](../management/vm/systems.nix) |
+| Local web UI backend and SPA | [management/ui/server.py](../management/ui/server.py), [cli_builders.py](../management/ui/cli_builders.py), [sessions.py](../management/ui/sessions.py), `management/ui/web/` |
 | Registry and CLI | [management/deployment/](../management/deployment/default.nix) |
 | CLI arguments, command names and help | [cli_args.py](../management/deployment/cli_args.py) |
 | Shared VM adapters | [portable.py](../management/deployment/portable.py), [host_agent.py](../management/deployment/host_agent.py) |
@@ -140,12 +142,14 @@ checkout-relative path:
 }
 ```
 
-The common base adds only Git and `nvd` to the standard NixOS tools. Each configuration
-owns its additional host packages through `environment.systemPackages`.
-For a larger configuration, put this list in its own `packages.nix` and import
-it from `default.nix`. Container packages remain in the container's setup.
-The `default`, `router`, `retrogaming`, `lab-network`, `lab-reverse` and
-`lab-security` recipes also import [server-tools.nix](../modules/server-tools.nix)
+The common base adds Git, `nvd` and `tmux` to the standard NixOS tools, and
+enables default weekly Nix GC (`--delete-older-than 30d`), automatic store
+optimisation and a `500M` systemd journal limit (each overridable via
+`lib.mkDefault`). Each configuration owns its additional host packages through
+`environment.systemPackages`. For a larger configuration, put this list in its
+own `packages.nix` and import it from `default.nix`. Container packages remain
+in the container's setup. The `default`, `router` and `retrogaming`
+configurations also import [server-tools.nix](../modules/server-tools.nix)
 for EMCX, HSTR, NixonCpp, dix, htop, btop and fastfetch.
 To add a tool to one recipe, edit its configuration. To add it to all recipes
 that select the console tools, edit `server-tools.nix`.
@@ -376,9 +380,10 @@ External repositories can consume NixBerry as a flake input through
 
 `mkRecipe` exposes the full set of NixBerry outputs (`nixberryDeployment`,
 `nixberrySystems`, `nixberryImages`, `nixberryInstallers`, `nixberryTools`,
-`nixberryConfigurations`, `nixberryMetadata`, `packages`, and `apps` including
-`nixberry` and `nixberry-ui`). RPi targets inherit recipe-level `adminKeyFile`
-or `adminKeys` when they do not declare their own.
+`nixberryConfigurations`, `nixberryMetadata`, `formatter` for `x86_64-linux`
+and `aarch64-linux`, `packages`, and `apps` including `nixberry` and
+`nixberry-ui`). RPi targets inherit recipe-level `adminKeyFile` or `adminKeys`
+when they do not declare their own.
 
 Initialize a minimal external recipe from the built-in template:
 
@@ -386,8 +391,10 @@ Initialize a minimal external recipe from the built-in template:
 nix flake init -t github:tomasmark79/nixberry
 ```
 
-Reusable modules are also exported directly under `nixosModules` (`common`,
-`server-tools`, `emcx`, `hstr`, `router`, `retrogaming`).
+The flake also exports `lib.mkNixLintCheck` (shared `statix` and `deadnix`
+check helper for `x86_64-linux` and `aarch64-linux`) and reusable modules under
+`nixosModules` (`common`, `server-tools`, `emcx`, `hstr`, `router`,
+`retrogaming`).
 
 A static browser-based recipe generator built on `lib.mkRecipe` lives in
 [web/](../web/README.md).
