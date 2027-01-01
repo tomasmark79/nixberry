@@ -18,6 +18,11 @@
   } from "./lib/format.js";
 
   let meta = $state({ recipe: "", version: "", phase: 3, readOnly: false });
+  let versionBadge = $derived.by(() => {
+    const v = (meta.version || "").trim();
+    if (!v) return "";
+    return /^\d/.test(v) ? `v${v}` : v;
+  });
   let mainView = $state("fleet"); // "fleet" | "topology"
   let topologyHosts = $state({});
   let targetsMap = $state({});
@@ -1396,8 +1401,12 @@
   <header class="flex items-center justify-between max-sm:overflow-x-auto px-4 gap-3 border-b" style="background: var(--bg-elev); border-color: var(--border);">
     <div class="flex items-center gap-2.5 font-semibold min-w-0 max-sm:shrink-0 max-sm:min-w-max">
       <img src={nixberryLogo} alt="" class="w-7 h-7 shrink-0 object-contain" />
-      <span>NixBerry</span>
-      <span class="pill accent mono hidden lg:inline-flex">Phase 3 · Mission Control</span>
+      <div class="flex items-center gap-2 font-bold text-[15px] shrink-0">
+        <span>NixBerry <span class="hidden sm:inline">Mission Control</span></span>
+        {#if versionBadge}
+          <span class="pill accent mono" title={`NixBerry ${versionBadge}`}>{versionBadge}</span>
+        {/if}
+      </div>
       <div class="segmented shrink-0">
         <button
           class="btn {mainView === 'fleet' ? 'primary' : 'ghost'}"

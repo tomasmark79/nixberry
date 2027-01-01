@@ -488,6 +488,27 @@ class ServerChecks(unittest.TestCase):
         self.assertEqual(cmd[4], "--")
         self.assertEqual(ui_server.resolve_cli(ext, "custom-cli --flag"), ["custom-cli", "--flag"])
 
+    def test_meta_version_prefers_env_and_falls_back_to_repo_version(self):
+        import os
+        from unittest.mock import patch
+
+        empty_recipe = Path(self.temp.name) / "private-recipe"
+        empty_recipe.mkdir()
+        expected_repo_version = (Path(ui_server.__file__).resolve().parents[2] / "VERSION").read_text(encoding="utf-8").strip()
+
+        with patch.dict(os.environ, {"NIXBERRY_VERSION": "9.8.7"}):
+            self.assertEqual(ui_server.nixberry_version(empty_recipe), "9.8.7")
+            with self._req("/api/meta", token=self.token) as resp:
+                self.assertEqual(resp.status, 200)
+                meta = json.loads(resp.read())
+            self.assertEqual(meta["version"], "9.8.7")
+
+        env_without_version = {k: v for k, v in os.environ.items() if k != "NIXBERRY_VERSION"}
+        with patch.dict(os.environ, env_without_version, clear=True):
+            resolved = ui_server.nixberry_version(empty_recipe)
+            self.assertEqual(resolved, expected_repo_version)
+            self.assertNotEqual(resolved, "development")
+
 
 if __name__ == "__main__":
     unittest.main()

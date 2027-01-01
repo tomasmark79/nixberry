@@ -54,6 +54,18 @@ from messages import _, ArgumentParser, error as report_error, info
 from sessions import Job, NixBerryRunner, TerminalSession
 
 
+def nixberry_version(recipe: Path) -> str:
+    env_version = os.environ.get("NIXBERRY_VERSION", "").strip()
+    if env_version:
+        return env_version
+    for candidate in (recipe / "VERSION", Path(__file__).resolve().parents[2] / "VERSION"):
+        if candidate.is_file():
+            value = candidate.read_text(encoding="utf-8").strip()
+            if value:
+                return value
+    return "development"
+
+
 def make_handler(runner: NixBerryRunner):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -147,11 +159,9 @@ def make_handler(runner: NixBerryRunner):
             lang = self._lang(parsed)
 
             if parsed.path == "/api/meta":
-                version_file = runner.recipe / "VERSION"
-                version = version_file.read_text().strip() if version_file.is_file() else "development"
                 self._send_json(200, {
                     "recipe": str(runner.recipe),
-                    "version": version,
+                    "version": nixberry_version(runner.recipe),
                     "phase": 3,
                     "readOnly": False,
                     "actions": sorted(READ_ONLY_ACTIONS.keys()),
