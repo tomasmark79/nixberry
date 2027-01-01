@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 "Unified management of declared RPi and VMs: operations, deployment and offline export."
 
-from datetime import datetime, timezone
+from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -64,6 +64,12 @@ def size(value):
         value /= 1024
 
 
+def format_timestamp(value):
+    moment = datetime.fromtimestamp(value).astimezone()
+    zone = moment.tzname() or moment.strftime("%z")
+    return f"{moment.strftime('%Y-%m-%d %H:%M')} {zone}".rstrip()
+
+
 def cleanup_table(report):
     info("{note}", note=report["note"])
     for name, result in report["targets"].items():
@@ -71,8 +77,8 @@ def cleanup_table(report):
         if "error" in result:
             report_error("{error}", error=result["error"])
             continue
-        table([_("Generation"), _("Created (UTC)"), _("Closure size"), _("Assessment"), _("Protection")], [
-            [row["generation"], datetime.fromtimestamp(row["timestamp"], timezone.utc).strftime("%Y-%m-%d %H:%M"),
+        table([_("Generation"), _("Created"), _("Closure size"), _("Assessment"), _("Protection")], [
+            [row["generation"], format_timestamp(row["timestamp"]),
              size(row["closureBytes"]), row["classification"], ", ".join(row["protectedBy"]) or "—"]
             for row in result["generations"]])
         info("{note}", note=result["note"])
@@ -204,8 +210,8 @@ def main(argv=None):
                                    output=args.output, apply=args.apply, dry_run=args.dry_run,
                                    **({'max_age_seconds': args.max_age_seconds} if args.action == 'backup-check' else {}))
         if args.action == 'backups' and not args.json and not args.dry_run:
-            table([_("Snapshot"), _("Created (UTC)"), _("State")], [
-                [row['snapshotId'], datetime.fromtimestamp(row['createdAt'], timezone.utc).strftime('%Y-%m-%d %H:%M'), row['state']]
+            table([_("Snapshot"), _("Created"), _("State")], [
+                [row['snapshotId'], format_timestamp(row['createdAt']), row['state']]
                 for row in result.get('snapshots', [])])
         else:
             print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -419,8 +425,8 @@ def main(argv=None):
                             source=args.backup_source, snapshot=args.snapshot, output=args.output,
                             apply=args.apply, dry_run=args.dry_run)
         if args.action == "backups" and not args.json and not args.dry_run:
-            table([_("Snapshot"), _("Created (UTC)"), _("State")], [
-                [row["snapshotId"], datetime.fromtimestamp(row["createdAt"], timezone.utc).strftime("%Y-%m-%d %H:%M"), row["state"]]
+            table([_("Snapshot"), _("Created"), _("State")], [
+                [row["snapshotId"], format_timestamp(row["createdAt"]), row["state"]]
                 for row in result.get("snapshots", [])])
         else:
             print(json.dumps(result, ensure_ascii=False, indent=2))

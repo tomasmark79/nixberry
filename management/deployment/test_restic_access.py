@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -235,3 +236,27 @@ class AccessCliTests(unittest.TestCase):
                 self.assertEqual(cli.main(['backups', 'vm-demo-lost', '--backup-access', '/private/access.json', '--json']), 0)
                 self.assertEqual(json.loads(output.getvalue()), {'snapshots': []})
                 self.assertEqual(run.call_args.args[:3], ('/private/access.json', 'vm-demo-lost', 'backups'))
+
+    def test_backup_table_formats_created_time_in_local_timezone(self):
+        import cli
+        previous_tz = os.environ.get('TZ')
+        try:
+            os.environ['TZ'] = 'Europe/Prague'
+            time.tzset()
+            snapshots = {'snapshots': [{'snapshotId': 'a' * 64, 'createdAt': 1700000000, 'state': 'verified'}]}
+            with tempfile.TemporaryDirectory() as temporary:
+                registry = Path(temporary) / 'registry.json'
+                with patch.dict(os.environ, {'NIXBERRY_DEPLOYMENT': str(registry)}), \
+                        patch('cli.run_restic_access', return_value=snapshots), \
+                        patch('sys.stdout', new_callable=io.StringIO) as output:
+                    self.assertEqual(cli.main(['backups', 'vm-demo-lost', '--backup-access', '/private/access.json']), 0)
+            rendered = output.getvalue()
+            self.assertIn('Created', rendered)
+            self.assertNotIn('Created (UTC)', rendered)
+            self.assertIn('2023-11-14 23:13 CET', rendered)
+        finally:
+            if previous_tz is None:
+                os.environ.pop('TZ', None)
+            else:
+                os.environ['TZ'] = previous_tz
+            time.tzset()

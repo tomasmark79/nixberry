@@ -449,8 +449,8 @@ msgstr "Vytvoření a instalace testovací VM jedním příkazem; bez --apply po
 msgid "Create the VM first using create or reproduce."
 msgstr "Nejdřív vytvoř VM přes create nebo reproduce."
 
-msgid "Created (UTC)"
-msgstr "Vytvořeno (UTC)"
+msgid "Created"
+msgstr "Vytvořeno"
 
 msgid "Creation completed and verified: the VM is running the declared system from disk."
 msgstr "Celé vytvoření dokončené a ověřené: VM běží z deklarovaného systému na disku."

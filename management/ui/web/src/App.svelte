@@ -230,6 +230,11 @@
       : (targetData.verify ? "verify" : (targetData.probe ? "probe" : "verify"))
   );
   let activeJob = $derived(jobs.find((j) => j.id === selectedJobId) || jobs[0] || null);
+  let drawerCommand = $derived(
+    drawerMode === "terminal"
+      ? (terminalSessions.find((s) => s.id === activeTerminalId)?.cmd || "")
+      : (activeJob?.cmd || "")
+  );
   let providerBackupEnabled = $derived(Boolean(selectedTarget?.backup?.enable));
   let needsBackupAccess = $derived(!providerBackupEnabled);
   let currentBackupAccess = $derived(selectedName ? (backupAccessByTarget[selectedName] || "") : "");
@@ -2065,11 +2070,23 @@
             Terminal{#if runningTerminalCount > 0} ({runningTerminalCount}){/if}
           </button>
         </div>
-        <span class="mono text-xs truncate" style="color: var(--text-muted);">
-          {drawerMode === "terminal"
-            ? (terminalSessions.find((s) => s.id === activeTerminalId)?.cmd || "Local PTY terminal")
-            : (activeJob?.cmd || "—")}
-        </span>
+        {#if drawerCommand}
+          <button
+            type="button"
+            class="mono text-xs truncate text-left bg-transparent border-0 rounded px-1.5 py-0.5 -mx-1.5 cursor-pointer transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"
+            style="color: var(--text-muted);"
+            title={`Click to copy: ${drawerCommand}`}
+            aria-label="Copy command to clipboard"
+            onclick={(e) => { e.stopPropagation(); copyCli(drawerCommand); }}
+            onkeydown={(e) => { e.stopPropagation(); }}
+          >
+            {drawerCommand}
+          </button>
+        {:else}
+          <span class="mono text-xs truncate" style="color: var(--text-muted);">
+            {drawerMode === "terminal" ? "Local PTY terminal" : "—"}
+          </span>
+        {/if}
       </div>
       <div class="flex items-center gap-2 shrink-0">
         {#if drawerMode === "terminal"}

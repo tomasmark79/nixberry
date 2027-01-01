@@ -10,12 +10,12 @@ msgstr ""
 msgid "\nConfiguration-owned local snapshots:\n  snapshot TARGET        Plan local capture; --apply briefly stops declared writers and captures Btrfs roots.\n  snapshots TARGET       Read recorded local captures on the verified running source.\n  snapshot-remove TARGET Remove --snapshot ID only with --apply; otherwise show a plan.\n  snapshot-resume TARGET Retry interrupted writer recovery only with --apply.\n  Restic backup capture uses the selected NixOS configuration when no provider is declared.\n  Restic supports ext4 cold capture and Btrfs snapshot or cold capture.\n  Source capture requires the running generation and policy to match the selected recipe.\n  Linux controllers only; list/show/completion do not evaluate NixOS systems.\n\nEncrypted backup commands:\n  backup TARGET          Review coordinated capture; --apply creates an encrypted backup.\n  backups TARGET         List recorded snapshots without contacting the source.\n  verify-backup TARGET   Fully authenticate --snapshot ID without contacting the source.\n  restore TARGET         Plan data recovery with --from SOURCE --snapshot ID; --apply publishes data.\n  recover-source TARGET  Recover configuration with --snapshot ID --output DIR --apply.\n  backup-prune TARGET    Preview keepLast per machine identity; --apply removes verified old copies.\n  backup-schedule TARGET Export controller-side user units with --output DIR; never enables them.\n  backup-check TARGET    Check Restic freshness; independent access requires --max-age-seconds N.\n                         Providers also check run history; --apply records and notifies.\n  backup-monitor TARGET  Export monitoring-only user units with --output DIR; never enables them.\n  backup-stage TARGET    Review selected recovery code; --apply stages it or delegates to an enabled provider.\n\nController-side scheduling:\n  nixberry backup-schedule TARGET --output NEW_DIRECTORY --dry-run\n  Requires backup.enable = true and backup.schedule in the target declaration.\n  Without --dry-run, writes user service/timer files on this controller, not on TARGET.\n  It does not install or enable units and does not change a server-owned timer.\n  If the server already runs scheduled backups (for example Restic), manage that\n  schedule in its NixOS configuration; keep one capture scheduler.\n\nProvider policy lives in the target declaration; Restic policy belongs to its NixOS configuration.\nKeys remain runtime files outside Git and the Nix store.\nRestore does not create a VM, activate configuration or reboot. See docs/backups.md.\n"
 msgstr ""
 
-#: deployment/cli.py:70
+#: deployment/cli.py:76
 #, python-brace-format
 msgid "\nGeneration: {name}"
 msgstr ""
 
-#: deployment/cli.py:82
+#: deployment/cli.py:88
 #, python-brace-format
 msgid "\nHost: {name}"
 msgstr ""
@@ -24,7 +24,7 @@ msgstr ""
 msgid "\nHyper-V handoff: see HYPERV.txt.\n"
 msgstr ""
 
-#: deployment/cli.py:96
+#: deployment/cli.py:102
 msgid "\nImages in the selected directories:"
 msgstr ""
 
@@ -44,7 +44,7 @@ msgstr ""
 msgid "\nVirtualBox handoff: see VIRTUALBOX.txt.\n"
 msgstr ""
 
-#: deployment/cli.py:322
+#: deployment/cli.py:328
 msgid "--address applies to RPi plan/reproduce or unlock; --erase-existing only applies to RPi plan/reproduce."
 msgstr ""
 
@@ -52,15 +52,15 @@ msgstr ""
 msgid "--apply only applies to Restic backup capture, staging, retention or repository initialization."
 msgstr ""
 
-#: deployment/cli.py:250
+#: deployment/cli.py:256
 msgid "--artifact-root only applies to cleanup."
 msgstr ""
 
-#: deployment/cli.py:202
+#: deployment/cli.py:208
 msgid "--backup-access requires a named source and a storage read operation without server connection options."
 msgstr ""
 
-#: deployment/cli.py:189
+#: deployment/cli.py:195
 msgid "--configuration only applies to new-*-vm; edit configuration in the declaration of an existing target."
 msgstr ""
 
@@ -72,47 +72,47 @@ msgstr ""
 msgid "--erase-existing cannot be combined with --stage."
 msgstr ""
 
-#: deployment/cli.py:191
+#: deployment/cli.py:197
 msgid "--filesystem only applies to new-*-vm; changing an existing filesystem requires a separate installation."
 msgstr ""
 
-#: deployment/cli.py:176
+#: deployment/cli.py:182
 msgid "--from only applies to restore TARGET --from SOURCE."
 msgstr ""
 
-#: deployment/cli.py:182
+#: deployment/cli.py:188
 msgid "--initrd-key-file only applies to encrypted RPi plan/reproduce."
 msgstr ""
 
-#: deployment/cli.py:180
+#: deployment/cli.py:186
 msgid "--key-file applies to prepare-image or encrypted RPi plan/reproduce."
 msgstr ""
 
-#: deployment/cli.py:217
+#: deployment/cli.py:223
 msgid "--local-disk only applies to unencrypted RPi plan/reproduce and cannot be combined with --address or runtime keys."
 msgstr ""
 
-#: deployment/cli.py:172
+#: deployment/cli.py:178
 msgid "--max-age-seconds requires backup-check with independent --backup-access."
 msgstr ""
 
-#: deployment/cli.py:193
+#: deployment/cli.py:199
 msgid "--method applies to new-*, show, plan, create, install, provision, reproduce and export."
 msgstr ""
 
-#: deployment/cli.py:456
+#: deployment/cli.py:462
 msgid "--method is for VMs; RPi uses a recovery SD card."
 msgstr ""
 
-#: deployment/cli.py:187
+#: deployment/cli.py:193
 msgid "--offline applies to new-*-vm without --host."
 msgstr ""
 
-#: deployment/cli.py:252
+#: deployment/cli.py:258
 msgid "--output applies to export, prepare-image, recover-source, backup-schedule and backup-monitor."
 msgstr ""
 
-#: deployment/cli.py:357
+#: deployment/cli.py:363
 msgid "--port, --no-open, --recipe and --token-file only apply to ui."
 msgstr ""
 
@@ -120,7 +120,7 @@ msgstr ""
 msgid "--receive-sha256 only applies to recovery archive staging."
 msgstr ""
 
-#: deployment/cli.py:178
+#: deployment/cli.py:184
 msgid "--security only applies to new-*-vm; edit security in existing declarations."
 msgstr ""
 
@@ -132,11 +132,11 @@ msgstr ""
 msgid "--snapshot only applies to snapshot-remove in the capture tool."
 msgstr ""
 
-#: deployment/cli.py:174
+#: deployment/cli.py:180
 msgid "--snapshot only applies to verify-backup, restore, recover-source and snapshot-remove."
 msgstr ""
 
-#: deployment/cli.py:219
+#: deployment/cli.py:225
 msgid "--ssh applies to server management and cannot be combined with --host or new-*."
 msgstr ""
 
@@ -176,7 +176,7 @@ msgstr ""
 msgid "A capture writer is missing or changing state; no consistent capture is available."
 msgstr ""
 
-#: deployment/cli.py:195
+#: deployment/cli.py:201
 msgid "A command after -- is only available for ssh TARGET -- COMMAND."
 msgstr ""
 
@@ -307,12 +307,12 @@ msgstr ""
 msgid "After boot: {command}"
 msgstr ""
 
-#: deployment/cli.py:291
+#: deployment/cli.py:297
 #, python-brace-format
 msgid "After preparation: {command}"
 msgstr ""
 
-#: deployment/cli.py:298
+#: deployment/cli.py:304
 #, python-brace-format
 msgid "After reviewing: {command}"
 msgstr ""
@@ -334,12 +334,12 @@ msgstr ""
 msgid "All selected CI checks passed."
 msgstr ""
 
-#: deployment/cli.py:384
+#: deployment/cli.py:390
 #, python-brace-format
 msgid "All target statuses: {command}"
 msgstr ""
 
-#: deployment/cli.py:103 deployment/cli.py:86
+#: deployment/cli.py:109 deployment/cli.py:92
 msgid "Allocation"
 msgstr ""
 
@@ -445,7 +445,7 @@ msgstr ""
 msgid "Arguments"
 msgstr ""
 
-#: deployment/cli.py:103 deployment/cli.py:74 deployment/cli.py:86
+#: deployment/cli.py:109 deployment/cli.py:80 deployment/cli.py:92
 msgid "Assessment"
 msgstr ""
 
@@ -511,7 +511,7 @@ msgstr ""
 msgid "Backup notification delivery failed; inspect the protected health report."
 msgstr ""
 
-#: deployment/cli.py:247
+#: deployment/cli.py:253
 msgid "Backup operation unavailable: enable source backup policy and configure live access for capture or restore."
 msgstr ""
 
@@ -532,7 +532,7 @@ msgstr ""
 msgid "Backup storage, runtime files and credentials must stay outside application data paths."
 msgstr ""
 
-#: deployment/cli.py:281
+#: deployment/cli.py:287
 msgid "Before building, check network: DHCP, or mode = \"static\" with address, gateway and dns."
 msgstr ""
 
@@ -548,11 +548,11 @@ msgstr ""
 msgid "Bounded Restic stdout does not support standard input."
 msgstr ""
 
-#: deployment/cli.py:380
+#: deployment/cli.py:386
 msgid "Build/export"
 msgstr ""
 
-#: deployment/cli.py:573
+#: deployment/cli.py:579
 #, python-brace-format
 msgid "Build/export: yes; system management: {value1}"
 msgstr ""
@@ -599,7 +599,7 @@ msgstr ""
 msgid "Campaign operations require a dedicated test name."
 msgstr ""
 
-#: deployment/cli.py:80
+#: deployment/cli.py:86
 #, python-brace-format
 msgid "Cannot determine sizes: {error}"
 msgstr ""
@@ -715,7 +715,7 @@ msgstr ""
 msgid "Captured snapshot identity does not match its declared source."
 msgstr ""
 
-#: deployment/cli.py:345
+#: deployment/cli.py:351
 msgid "Check"
 msgstr ""
 
@@ -765,7 +765,7 @@ msgstr ""
 msgid "Cleaning up the dedicated test target: {name}"
 msgstr ""
 
-#: deployment/cli.py:74
+#: deployment/cli.py:80
 msgid "Closure size"
 msgstr ""
 
@@ -807,7 +807,7 @@ msgstr ""
 msgid "Confidential deployment is unavailable: measured launch and attestation-bound key delivery are not implemented. No VM was created and no key was released."
 msgstr ""
 
-#: deployment/cli.py:380
+#: deployment/cli.py:386
 msgid "Configuration"
 msgstr ""
 
@@ -835,7 +835,7 @@ msgstr ""
 msgid "Configuration-owned destination restore policy file"
 msgstr ""
 
-#: deployment/cli.py:568 deployment/updater.py:165
+#: deployment/cli.py:574 deployment/updater.py:165
 #, python-brace-format
 msgid "Configuration: {configuration}"
 msgstr ""
@@ -860,7 +860,7 @@ msgstr ""
 msgid "Conflicting logical application paths in the captured backup."
 msgstr ""
 
-#: deployment/cli.py:616
+#: deployment/cli.py:622
 #, python-brace-format
 msgid "Connecting: {command}"
 msgstr ""
@@ -950,8 +950,8 @@ msgstr ""
 msgid "Create the VM first using create or reproduce."
 msgstr ""
 
-#: deployment/cli.py:207 deployment/cli.py:422 deployment/cli.py:74
-msgid "Created (UTC)"
+#: deployment/cli.py:213 deployment/cli.py:428 deployment/cli.py:80
+msgid "Created"
 msgstr ""
 
 #: ui/cli_builders.py:273
@@ -966,7 +966,7 @@ msgstr ""
 msgid "Creation did not return a verified powered-off VM."
 msgstr ""
 
-#: deployment/cli.py:615
+#: deployment/cli.py:621
 msgid "Ctrl+C interrupts a remote command. Disconnect a stuck session with Enter, then ~."
 msgstr ""
 
@@ -974,12 +974,12 @@ msgstr ""
 msgid "Current DHCP address of the installation environment, overriding the declaration"
 msgstr ""
 
-#: deployment/cli.py:275
+#: deployment/cli.py:281
 #, python-brace-format
 msgid "Declaration created: {path}"
 msgstr ""
 
-#: deployment/cli.py:273
+#: deployment/cli.py:279
 #, python-brace-format
 msgid "Declaration plan: {path}"
 msgstr ""
@@ -1008,7 +1008,7 @@ msgstr ""
 msgid "Deployment method must be iso or image."
 msgstr ""
 
-#: deployment/cli.py:571 deployment/cli.py:631
+#: deployment/cli.py:577 deployment/cli.py:637
 #, python-brace-format
 msgid "Deployment method: {method}"
 msgstr ""
@@ -1049,7 +1049,7 @@ msgstr ""
 msgid "Destination writers must remain held until application restoration completes."
 msgstr ""
 
-#: deployment/cli.py:345
+#: deployment/cli.py:351
 msgid "Details"
 msgstr ""
 
@@ -1065,19 +1065,19 @@ msgstr ""
 msgid "Direct SSD installation currently supports unencrypted RPi targets only; use recovery media for LUKS."
 msgstr ""
 
-#: deployment/cli.py:230
+#: deployment/cli.py:236
 msgid "Direct SSH backup overrides require configuration-owned capture; providers retain their declared access."
 msgstr ""
 
-#: deployment/cli.py:226
+#: deployment/cli.py:232
 msgid "Direct SSH requires an offline VM declaration without hypervisor management."
 msgstr ""
 
-#: deployment/cli.py:228
+#: deployment/cli.py:234
 msgid "Direct SSH restoration overrides require independent Restic storage access."
 msgstr ""
 
-#: deployment/cli.py:223
+#: deployment/cli.py:229
 msgid "Direct SSH supports system management, local snapshots and Restic backup capture."
 msgstr ""
 
@@ -1222,12 +1222,12 @@ msgstr ""
 msgid "Early-boot unlock address or current RPi recovery address"
 msgstr ""
 
-#: deployment/cli.py:143
+#: deployment/cli.py:149
 #, python-brace-format
 msgid "Early-unlock address: {address}"
 msgstr ""
 
-#: deployment/cli.py:141
+#: deployment/cli.py:147
 #, python-brace-format
 msgid "Early-unlock interface: {interface}"
 msgstr ""
@@ -1321,7 +1321,7 @@ msgstr ""
 msgid "Export requires a valid output directory path."
 msgstr ""
 
-#: deployment/cli.py:603
+#: deployment/cli.py:609
 #, python-brace-format
 msgid "Export: {command}"
 msgstr ""
@@ -1351,7 +1351,7 @@ msgstr ""
 msgid "Generated RPi boot files are missing."
 msgstr ""
 
-#: deployment/cli.py:74
+#: deployment/cli.py:80
 msgid "Generation"
 msgstr ""
 
@@ -1380,7 +1380,7 @@ msgstr ""
 msgid "Guest shutdown failed."
 msgstr ""
 
-#: deployment/cli.py:594
+#: deployment/cli.py:600
 #, python-brace-format
 msgid "Host key alias: {alias}"
 msgstr ""
@@ -1401,7 +1401,7 @@ msgstr ""
 msgid "Hyper-V storage must be an absolute path on a local drive without parent directory components."
 msgstr ""
 
-#: deployment/cli.py:380 deployment/cli.py:43
+#: deployment/cli.py:386 deployment/cli.py:43
 msgid "Hypervisor"
 msgstr ""
 
@@ -1409,7 +1409,7 @@ msgstr ""
 msgid "Hypervisor host for new-*; direct SSH root@HOST[:PORT] for VM management"
 msgstr ""
 
-#: deployment/cli.py:569
+#: deployment/cli.py:575
 #, python-brace-format
 msgid "Hypervisor: {value1}"
 msgstr ""
@@ -1431,7 +1431,7 @@ msgstr ""
 msgid "ISO storage {storage} is inactive on the target node."
 msgstr ""
 
-#: deployment/cli.py:103
+#: deployment/cli.py:109
 msgid "Image"
 msgstr ""
 
@@ -1459,7 +1459,7 @@ msgstr ""
 msgid "Import would overwrite an existing volume."
 msgstr ""
 
-#: deployment/cli.py:584
+#: deployment/cli.py:590
 #, python-brace-format
 msgid "Import: VMID {value1}, storage {value2}, bridge {value3}"
 msgstr ""
@@ -1627,7 +1627,7 @@ msgstr ""
 msgid "Interactive passphrase entry requires a terminal; use --key-file for automation."
 msgstr ""
 
-#: deployment/cli.py:158
+#: deployment/cli.py:164
 #, python-brace-format
 msgid "Interface {name}: MAC {mac}; mode {mode}; address {address}; gateway {gateway}"
 msgstr ""
@@ -1891,11 +1891,11 @@ msgstr ""
 msgid "Keep the runtime password file outside the recipe and Nix store."
 msgstr ""
 
-#: deployment/cli.py:590
+#: deployment/cli.py:596
 msgid "Key verification: strict known_hosts"
 msgstr ""
 
-#: deployment/cli.py:592
+#: deployment/cli.py:598
 #, python-brace-format
 msgid "Known-hosts file: {path}"
 msgstr ""
@@ -1949,7 +1949,7 @@ msgstr ""
 msgid "Listening on 127.0.0.1:{port}"
 msgstr ""
 
-#: deployment/cli.py:605
+#: deployment/cli.py:611
 #, python-brace-format
 msgid "Live status: {command}"
 msgstr ""
@@ -2071,11 +2071,11 @@ msgstr ""
 msgid "Network adapter names and MAC addresses must be unique within a VM."
 msgstr ""
 
-#: deployment/cli.py:599
+#: deployment/cli.py:605
 msgid "Network: DHCP"
 msgstr ""
 
-#: deployment/cli.py:597
+#: deployment/cli.py:603
 #, python-brace-format
 msgid "Network: {value1}, gateway {value2}, DNS {value3}"
 msgstr ""
@@ -2098,7 +2098,7 @@ msgstr ""
 msgid "Newer generation: {path}"
 msgstr ""
 
-#: deployment/cli.py:290 deployment/cli.py:294
+#: deployment/cli.py:296 deployment/cli.py:300
 #, python-brace-format
 msgid "Next step: {command}"
 msgstr ""
@@ -2134,7 +2134,7 @@ msgstr ""
 msgid "No prepared encrypted image metadata was found at {path}. Run {command} first; its output directory must not already exist."
 msgstr ""
 
-#: deployment/cli.py:378
+#: deployment/cli.py:384
 msgid "No targets are declared. Add a host and instance or an RPi target."
 msgstr ""
 
@@ -2168,12 +2168,12 @@ msgstr ""
 msgid "OK {case}: {value2}"
 msgstr ""
 
-#: deployment/cli.py:505
+#: deployment/cli.py:511
 #, python-brace-format
 msgid "Offline bundle ready: {path}"
 msgstr ""
 
-#: deployment/cli.py:283
+#: deployment/cli.py:289
 msgid "Offline declaration: edit capacity and deployment parameters in the file before export."
 msgstr ""
 
@@ -2214,16 +2214,16 @@ msgstr ""
 msgid "Open: {url}"
 msgstr ""
 
-#: deployment/cli.py:248
+#: deployment/cli.py:254
 msgid "Operation unavailable. Set access or use --ssh root@HOST:PORT for system management; hypervisor management requires a declared host."
 msgstr ""
 
-#: deployment/cli.py:626
+#: deployment/cli.py:632
 #, python-brace-format
 msgid "Operation {action} is not implemented for {value2}. Available: {value3}"
 msgstr ""
 
-#: deployment/cli.py:601
+#: deployment/cli.py:607
 #, python-brace-format
 msgid "Operation: {value1}"
 msgstr ""
@@ -2334,11 +2334,11 @@ msgstr ""
 msgid "Plan: {name}, 6 CPUs, 12 GiB RAM, 32 + 64 GiB disks, UEFI and a dedicated NAT network."
 msgstr ""
 
-#: deployment/cli.py:380
+#: deployment/cli.py:386
 msgid "Platform"
 msgstr ""
 
-#: deployment/cli.py:574
+#: deployment/cli.py:580
 #, python-brace-format
 msgid "Platform profile: {value1}"
 msgstr ""
@@ -2402,7 +2402,7 @@ msgstr ""
 msgid "Primary adapter MAC address does not match."
 msgstr ""
 
-#: deployment/cli.py:137 deployment/cli.py:149
+#: deployment/cli.py:143 deployment/cli.py:155
 #, python-brace-format
 msgid "Primary interface: {interface}"
 msgstr ""
@@ -2447,7 +2447,7 @@ msgstr ""
 msgid "Profile does not match."
 msgstr ""
 
-#: deployment/cli.py:103 deployment/cli.py:74
+#: deployment/cli.py:109 deployment/cli.py:80
 msgid "Protection"
 msgstr ""
 
@@ -2507,7 +2507,7 @@ msgstr ""
 msgid "RPi verified: {value1}; recovery: {value2}"
 msgstr ""
 
-#: deployment/cli.py:578
+#: deployment/cli.py:584
 #, python-brace-format
 msgid "RPi: {value1}\nAddress: {value2}"
 msgstr ""
@@ -2580,7 +2580,7 @@ msgstr ""
 msgid "Recovery configuration requires a valid running NixOS system generation."
 msgstr ""
 
-#: deployment/cli.py:138
+#: deployment/cli.py:144
 #, python-brace-format
 msgid "Recovery interface: {interface}"
 msgstr ""
@@ -2629,7 +2629,7 @@ msgstr ""
 msgid "Regenerate shell catalogue with compile_locales.py"
 msgstr ""
 
-#: deployment/cli.py:576
+#: deployment/cli.py:582
 #, python-brace-format
 msgid "Removal allowed: {value}"
 msgstr ""
@@ -2638,7 +2638,7 @@ msgstr ""
 msgid "Removal cancelled; nothing was changed."
 msgstr ""
 
-#: deployment/cli.py:465
+#: deployment/cli.py:471
 msgid "Removal is not allowed. Set allowReset = true; in this VM's declaration in machines/vm/, then review reset TARGET without --apply."
 msgstr ""
 
@@ -2758,7 +2758,7 @@ msgstr ""
 msgid "Resolved reset path: {path} → {resolved}"
 msgstr ""
 
-#: deployment/cli.py:582
+#: deployment/cli.py:588
 #, python-brace-format
 msgid "Resources: {value1} CPUs, {value2} MiB RAM, {value3} GiB disk"
 msgstr ""
@@ -2803,7 +2803,7 @@ msgstr ""
 msgid "Restic restoration controller operations currently require Linux."
 msgstr ""
 
-#: deployment/cli.py:408
+#: deployment/cli.py:414
 msgid "Restic restoration does not accept export or installation options."
 msgstr ""
 
@@ -2811,7 +2811,7 @@ msgstr ""
 msgid "Restic restoration requires a declared target with verified live system access."
 msgstr ""
 
-#: deployment/cli.py:198 deployment/restic_restore.py:50
+#: deployment/cli.py:204 deployment/restic_restore.py:50
 msgid "Restic restore requires a distinct source name and a full Restic receipt ID."
 msgstr ""
 
@@ -2835,7 +2835,7 @@ msgstr ""
 msgid "Restic storage reads and restore accept --backup-access PRIVATE_CONTEXT_FILE, even without the original source declaration."
 msgstr ""
 
-#: deployment/cli.py:415
+#: deployment/cli.py:421
 msgid "Restic storage reads require --backup-access PRIVATE_CONTEXT_FILE; the source is not contacted."
 msgstr ""
 
@@ -2903,7 +2903,7 @@ msgstr ""
 msgid "Restored application roots must not traverse symbolic links."
 msgstr ""
 
-#: deployment/cli.py:345
+#: deployment/cli.py:351
 msgid "Result"
 msgstr ""
 
@@ -2927,7 +2927,7 @@ msgstr ""
 msgid "Run NixBerry with linked configurations captured in its recipe."
 msgstr ""
 
-#: deployment/cli.py:535
+#: deployment/cli.py:541
 msgid "Run RPi reproduction through the nixberry launcher from the project root."
 msgstr ""
 
@@ -2947,7 +2947,7 @@ msgstr ""
 msgid "Run the command from a complete project recipe."
 msgstr ""
 
-#: deployment/cli.py:361 deployment/cli.py:438 deployment/dispatch.py:26
+#: deployment/cli.py:367 deployment/cli.py:444 deployment/dispatch.py:26
 msgid "Run the operation through the nixberry launcher with a complete project recipe."
 msgstr ""
 
@@ -2955,7 +2955,7 @@ msgstr ""
 msgid "Run update through the nixberry launcher with a complete pinned recipe."
 msgstr ""
 
-#: deployment/cli.py:512
+#: deployment/cli.py:518
 msgid "Run verify through the nixberry launcher from the project root."
 msgstr ""
 
@@ -2983,7 +2983,7 @@ msgstr ""
 msgid "Runtime LUKS and initrd SSH secrets are missing; the disk was not changed."
 msgstr ""
 
-#: deployment/cli.py:430 rpi/install.py:108 rpi/local-install.py:33
+#: deployment/cli.py:436 rpi/install.py:108 rpi/local-install.py:33
 msgid "Runtime encryption keys require an encrypted RPi target."
 msgstr ""
 
@@ -3039,7 +3039,7 @@ msgstr ""
 msgid "Security mode must be none or luks."
 msgstr ""
 
-#: deployment/cli.py:572
+#: deployment/cli.py:578
 #, python-brace-format
 msgid "Security: {mode}; unlock: {unlock}"
 msgstr ""
@@ -3061,7 +3061,7 @@ msgstr ""
 msgid "Select a snapshot ID from backups TARGET using --snapshot ID."
 msgstr ""
 
-#: deployment/cli.py:399
+#: deployment/cli.py:405
 #, python-brace-format
 msgid "Select a target: {value1}. Arbitrary addresses are not allowed."
 msgstr ""
@@ -3082,12 +3082,12 @@ msgstr ""
 msgid "Sequential NixBerry integration campaign following docs/test-plan.md."
 msgstr ""
 
-#: deployment/cli.py:579
+#: deployment/cli.py:585
 #, python-brace-format
 msgid "Serial number: {value1}\nDisk: {value2}"
 msgstr ""
 
-#: deployment/cli.py:589
+#: deployment/cli.py:595
 #, python-brace-format
 msgid "Server SSH: {value1}@{value2}:{value3}"
 msgstr ""
@@ -3100,7 +3100,7 @@ msgstr ""
 msgid "Server configuration for new-*; defaults to default, other names from configurations/"
 msgstr ""
 
-#: deployment/cli.py:278 deployment/cli.py:467 deployment/cli.py:496 deployment/cli.py:531
+#: deployment/cli.py:284 deployment/cli.py:473 deployment/cli.py:502 deployment/cli.py:537
 #, python-brace-format
 msgid "Server configuration: {configuration}"
 msgstr ""
@@ -3109,7 +3109,7 @@ msgstr ""
 msgid "Set --run-root outside the recipe to run the campaign."
 msgstr ""
 
-#: deployment/cli.py:441
+#: deployment/cli.py:447
 msgid "Set security.imageDirectory or specify --output for prepare-image."
 msgstr ""
 
@@ -3137,7 +3137,7 @@ msgstr ""
 msgid "Sizes include shared dependencies; they cannot be added or treated as reclaimable space. review means manual assessment, not permission to delete. All retained generations have GC roots."
 msgstr ""
 
-#: deployment/cli.py:207 deployment/cli.py:422
+#: deployment/cli.py:213 deployment/cli.py:428
 msgid "Snapshot"
 msgstr ""
 
@@ -3213,7 +3213,7 @@ msgstr ""
 msgid "Source recovery requires --output NEW_DIRECTORY; other storage reads do not accept it."
 msgstr ""
 
-#: deployment/cli.py:257
+#: deployment/cli.py:263
 #, python-brace-format
 msgid "Specify a new target name: {value1} NAME."
 msgstr ""
@@ -3227,7 +3227,7 @@ msgstr ""
 msgid "Specify one of these options: {arguments}"
 msgstr ""
 
-#: deployment/cli.py:449 deployment/security.py:300
+#: deployment/cli.py:455 deployment/security.py:300
 msgid "Specify the early-boot VM IP address with unlock TARGET --address IP."
 msgstr ""
 
@@ -3247,7 +3247,7 @@ msgstr ""
 msgid "Starting the new Proxmox VM and its automatic installer…"
 msgstr ""
 
-#: deployment/cli.py:207 deployment/cli.py:422 deployment/cli.py:43 deployment/cli.py:86
+#: deployment/cli.py:213 deployment/cli.py:428 deployment/cli.py:43 deployment/cli.py:92
 msgid "State"
 msgstr ""
 
@@ -3332,7 +3332,7 @@ msgstr ""
 msgid "System does not match."
 msgstr ""
 
-#: deployment/cli.py:380
+#: deployment/cli.py:386
 msgid "System management"
 msgstr ""
 
@@ -3353,7 +3353,7 @@ msgstr ""
 msgid "TARGET"
 msgstr ""
 
-#: deployment/cli.py:345 deployment/cli.py:380 deployment/cli.py:43
+#: deployment/cli.py:351 deployment/cli.py:386 deployment/cli.py:43
 msgid "Target"
 msgstr ""
 
@@ -3361,7 +3361,7 @@ msgstr ""
 msgid "Target VHDX does not match."
 msgstr ""
 
-#: deployment/cli.py:385
+#: deployment/cli.py:391
 #, python-brace-format
 msgid "Target details: {command}"
 msgstr ""
@@ -3378,7 +3378,7 @@ msgstr ""
 msgid "Target name, preserved source name for --backup-access, or a new name for new-*"
 msgstr ""
 
-#: deployment/cli.py:519
+#: deployment/cli.py:525
 #, python-brace-format
 msgid "Target {name} verification failed: {error}\nDiagnostics: {doctor}\nRecipe comparison: {diff}"
 msgstr ""
@@ -3388,7 +3388,7 @@ msgstr ""
 msgid "Target: Proxmox lab {address}; preparing the dedicated data disk and staging directory."
 msgstr ""
 
-#: deployment/cli.py:567
+#: deployment/cli.py:573
 #, python-brace-format
 msgid "Target: {value1}\nPlatform: {value2}"
 msgstr ""
@@ -4403,7 +4403,7 @@ msgstr ""
 msgid "The operational target has findings: {checks}. All checks were read-only."
 msgstr ""
 
-#: deployment/cli.py:586
+#: deployment/cli.py:592
 msgid "The operator creates the VM; prepare the image through offline export."
 msgstr ""
 
@@ -4675,7 +4675,7 @@ msgstr ""
 msgid "The system profile does not match after installation."
 msgstr ""
 
-#: deployment/cli.py:477
+#: deployment/cli.py:483
 #, python-brace-format
 msgid "The system update succeeded, but backup provisioning failed. Run: nixberry backup-stage {target} --apply"
 msgstr ""
@@ -4898,11 +4898,11 @@ msgstr ""
 msgid "This lab is reserved for the local Nixon host."
 msgstr ""
 
-#: deployment/capture_controller.py:112 deployment/cli.py:326 deployment/cli.py:328
+#: deployment/capture_controller.py:112 deployment/cli.py:332 deployment/cli.py:334
 msgid "This operation does not accept --apply."
 msgstr ""
 
-#: deployment/cli.py:324
+#: deployment/cli.py:330
 msgid "This operation does not accept --json."
 msgstr ""
 
@@ -5018,7 +5018,7 @@ msgstr ""
 msgid "Unknown option: %s"
 msgstr ""
 
-#: deployment/cli.py:331 deployment/cli.py:389
+#: deployment/cli.py:337 deployment/cli.py:395
 #, python-brace-format
 msgid "Unknown target. Available targets: {value1}"
 msgstr ""
@@ -5106,12 +5106,12 @@ msgstr ""
 msgid "Usage: "
 msgstr ""
 
-#: deployment/cli.py:398
+#: deployment/cli.py:404
 #, python-brace-format
 msgid "Usage: nixberry backup-schedule TARGET --output NEW_DIRECTORY [--dry-run]. Available targets: {targets}."
 msgstr ""
 
-#: deployment/cli.py:499
+#: deployment/cli.py:505
 msgid "Usage: nixberry export TARGET --output NEW_DIRECTORY."
 msgstr ""
 
@@ -5135,7 +5135,7 @@ msgstr ""
 msgid "VHDX type or size does not match."
 msgstr ""
 
-#: deployment/cli.py:86
+#: deployment/cli.py:92
 msgid "VM"
 msgstr ""
 
@@ -5205,7 +5205,7 @@ msgstr ""
 msgid "VM {value1}; IP {address}; SSH available."
 msgstr ""
 
-#: deployment/cli.py:581
+#: deployment/cli.py:587
 #, python-brace-format
 msgid "VM: {value1}"
 msgstr ""
@@ -5248,12 +5248,12 @@ msgstr ""
 msgid "Verified: installation VM, UUID, UEFI, pinned outputs and blank /dev/vda."
 msgstr ""
 
-#: deployment/cli.py:526 deployment/updater.py:250
+#: deployment/cli.py:532 deployment/updater.py:250
 #, python-brace-format
 msgid "Verified: {name}, {hostname}, system on {root}."
 msgstr ""
 
-#: deployment/cli.py:507
+#: deployment/cli.py:513
 msgid "Verify SHA256SUMS before transfer; instructions for the selected medium are in README.txt."
 msgstr ""
 
@@ -5355,7 +5355,7 @@ msgstr ""
 msgid "backup-monitor requires backup.monitor.enable and --output NEW_DIRECTORY."
 msgstr ""
 
-#: deployment/cli.py:246
+#: deployment/cli.py:252
 msgid "backup-schedule requires backup.enable = true and backup.schedule in the target declaration. It exports user units on this controller. If the server already schedules its own backups (for example Restic), manage that schedule in its NixOS configuration."
 msgstr ""
 
@@ -5367,7 +5367,7 @@ msgstr ""
 msgid "backup.afterUpdate must be a boolean."
 msgstr ""
 
-#: deployment/cli.py:381 deployment/cli.py:573
+#: deployment/cli.py:387 deployment/cli.py:579
 msgid "configured"
 msgstr ""
 
@@ -5391,7 +5391,7 @@ msgstr ""
 msgid "knownHostsFile must be an absolute path without control characters."
 msgstr ""
 
-#: deployment/cli.py:372
+#: deployment/cli.py:378
 msgid "list does not accept a target or write mode."
 msgstr ""
 
@@ -5411,11 +5411,11 @@ msgstr ""
 msgid "networkAdapters must contain 1–8 ordered adapters."
 msgstr ""
 
-#: deployment/cli.py:255
+#: deployment/cli.py:261
 msgid "new-* only creates a local declaration; it does not accept these options."
 msgstr ""
 
-#: deployment/cli.py:576 rpi/local-install.py:42
+#: deployment/cli.py:582 rpi/local-install.py:42
 msgid "no"
 msgstr ""
 
@@ -5431,7 +5431,7 @@ msgstr ""
 msgid "pythonCommand must be a command name available in the host PATH."
 msgstr ""
 
-#: deployment/cli.py:417
+#: deployment/cli.py:423
 msgid "recover-source requires --output NEW_DIRECTORY."
 msgstr ""
 
@@ -5447,7 +5447,7 @@ msgstr ""
 msgid "snapshot-remove requires a full local capture ID from snapshots TARGET."
 msgstr ""
 
-#: deployment/cli.py:609
+#: deployment/cli.py:615
 msgid "ssh does not accept --dry-run; use status to check the state."
 msgstr ""
 
@@ -5459,7 +5459,7 @@ msgstr ""
 msgid "transport must be local or ssh."
 msgstr ""
 
-#: deployment/cli.py:381 deployment/cli.py:573
+#: deployment/cli.py:387 deployment/cli.py:579
 msgid "unconfigured"
 msgstr ""
 
@@ -5471,11 +5471,11 @@ msgstr ""
 msgid "unlock requires security.mode = luks."
 msgstr ""
 
-#: deployment/cli.py:382 deployment/cli.py:44 deployment/cli.py:569
+#: deployment/cli.py:388 deployment/cli.py:44 deployment/cli.py:575
 msgid "unmanaged"
 msgstr ""
 
-#: deployment/cli.py:381 deployment/cli.py:576 rpi/local-install.py:42
+#: deployment/cli.py:387 deployment/cli.py:582 rpi/local-install.py:42
 msgid "yes"
 msgstr ""
 
